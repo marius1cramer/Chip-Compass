@@ -5,6 +5,10 @@
 Trainer für No-Limit Hold'em Cash Game, möglichst nah an GTO und an GTO Wizard angelehnt (früher „Poker-Trainer“).
 Läuft als Windows-Programm (Oberfläche im Browser) und als Android-App. Alles läuft lokal, ohne Server im Internet.
 
+## Download
+
+Fertige Programme im Ordner [`downloads/`](downloads/): [Windows (chip-compass-pc.zip)](downloads/chip-compass-pc.zip) und [Android (chip-compass.apk)](downloads/chip-compass.apk).
+
 ## Funktionen
 
 - **Spielen:** Hände am 6- bis 9-Spieler-Tisch, jede Entscheidung wird gegen die Lösung bewertet (EV-Verlust in bb).

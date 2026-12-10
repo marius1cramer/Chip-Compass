@@ -2,16 +2,17 @@
 *.keystore
 *.jks
 
-# Build-Ergebnisse und Daten
+# Build-Ergebnisse und Daten (fertige Programme nur im Ordner downloads/)
 native/build/
 native/ui/
 web/pwa/
 web/node_modules/
-*.apk
 *.exe
 *.db
 *.log
 *.zip
+!downloads/*.zip
+!downloads/*.apk
 native/android/assets/
 
 # Python/Node
