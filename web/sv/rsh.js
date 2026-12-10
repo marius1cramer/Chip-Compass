@@ -1,0 +1,12 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const html=fs.readFileSync('/mnt/user-data/outputs/chip-compass.html','utf8');
+const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://x.test/#charts',beforeParse(w){w.__fast=true;w.scrollTo=()=>{};}});
+const w=dom.window;
+const show=(n,S,o,q)=>w.eval(`(()=>{setPlayers(${n}); return at(${S},()=>{const sp=solveReshove(${o},${q},openSize(${o})); const nm=i=>clsName(i); const list=[]; for(let i=0;i<169;i++){const r=sp.open.r[i],c=sp.open.c[i]; if(r>0||c>0) list.push(nm(i)+(r>0?' R'+r.toFixed(2):'')+(c>0?' C'+c.toFixed(2):''));} let pct=0; for(let i=0;i<169;i++){const a=(i/13)|0,b=i%13; pct+=(sp.open.r[i]+sp.open.c[i])*(a===b?6:a<b?4:12);} return POS[${o}]+' open, '+POS[${q}]+' antwortet: '+(pct/13.26).toFixed(1)+'% | '+list.join(', ');});})()`);
+console.log(show(9,20,0,4));
+console.log(show(6,20,0,1));
+console.log(show(6,25,2,3));
+console.log(show(6,20,3,5));
+console.log(show(6,30,0,3));
+console.log(show(6,15,4,5));
+process.exit(0);

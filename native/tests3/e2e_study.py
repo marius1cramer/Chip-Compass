@@ -1,0 +1,38 @@
+import asyncio, sys
+from playwright.async_api import async_playwright
+W=int(sys.argv[1]) if len(sys.argv)>1 else 1280
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch()
+        pg=await b.new_page(viewport={'width':W,'height':1000})
+        errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
+        await pg.goto('http://127.0.0.1:8377/#study'); await pg.wait_for_timeout(1500); await pg.click('#sy-mode [data-v="sol"]')
+        await pg.fill('#sy-in','Ks7h2d'); await pg.press('#sy-in','Enter'); await pg.dispatch_event('#sy-in','change')
+        await pg.click('#sy-q [data-v="normal"]')
+        await pg.screenshot(path=f'sy_setup_{W}.png',full_page=True)
+        await pg.click('#sy-go')
+        await pg.wait_for_timeout(6000); print('status:',await pg.inner_text('#sy-status'))
+        await pg.wait_for_selector('#sy-acts .syact',timeout=120000)
+        await pg.wait_for_timeout(500)
+        print('status:',await pg.inner_text('#sy-status'))
+        print('acts:',await pg.inner_text('#sy-acts'))
+        await pg.screenshot(path=f'sy_root_{W}.png',full_page=True)
+        await pg.click('#sy-body .cell[data-i="0"]'); await pg.wait_for_timeout(300)
+        await pg.screenshot(path=f'sy_det_{W}.png',full_page=True)
+        for t in ['rng','eq','cat']:
+            await pg.click(f'#sy-tabs [data-v="{t}"]'); await pg.wait_for_timeout(300)
+            await pg.screenshot(path=f'sy_{t}_{W}.png',full_page=True)
+        await pg.click('#sy-tabs [data-v="strat"]')
+        await pg.click('#sy-acts [data-k="0"]'); await pg.wait_for_selector('#sy-trail button'); await pg.wait_for_timeout(800)
+        print('after check:',await pg.inner_text('#sy-nodeinfo'),'|',await pg.inner_text('#sy-acts'))
+        await pg.click('#sy-acts [data-k="0"]'); await pg.wait_for_timeout(1500)
+        print('chance:',await pg.inner_text('#sy-nodeinfo'))
+        await pg.screenshot(path=f'sy_chance_{W}.png',full_page=True)
+        await pg.click('#sy-acts .pk[data-c="13"]'); await pg.wait_for_timeout(1500)
+        print('turn:',await pg.inner_text('#sy-trail'),'|',await pg.inner_text('#sy-acts'))
+        await pg.screenshot(path=f'sy_turn_{W}.png',full_page=True)
+        await pg.click('#sy-trail button[data-i="0"]'); await pg.wait_for_timeout(1500)
+        print('back:',await pg.inner_text('#sy-trail'))
+        print('errors',errs)
+        await b.close()
+asyncio.run(main())

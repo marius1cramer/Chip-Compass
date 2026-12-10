@@ -1,0 +1,26 @@
+Chip Compass (PC-Programm)
+==========================
+
+Starten: Doppelklick auf chip-compass.exe.
+Die Oberfläche öffnet sich im Browser (Edge oder Chrome als eigenes Fenster).
+Das Programm selbst läuft unsichtbar im Hintergrund weiter, auch wenn du das
+Fenster schließt. Erneut öffnen: chip-compass.exe noch einmal starten.
+Beenden: Einstellungen → "Chip Compass beenden". Nach 60 Minuten ohne Nutzung
+beendet es sich von selbst. Probleme stehen in chip-compass-fehler.log.
+
+Nichts zu installieren: Das Programm läuft nur auf diesem Rechner (127.0.0.1)
+und speichert Statistik, Einstellungen und jede gespielte Hand in der Datei
+poker_trainer.db im selben Ordner. Ordner verschieben = Daten mitnehmen.
+
+Umstieg vom alten Poker-Trainer: Den Ordner Chip-Compass neben den alten
+Ordner Poker-Trainer entpacken. Beim ersten Start übernimmt Chip Compass die
+Daten von dort (kopiert, der alte Ordner bleibt unverändert). Sonst einfach
+poker_trainer.db aus dem alten Ordner in den Ordner Chip-Compass kopieren.
+
+Solver: Postflop rechnet das Programm mit vollem Spielbaum (alle Turn- und
+River-Karten, Bets und Raises auf jeder Street) auf allen Prozessorkernen.
+Am Flop dauert eine Lösung je nach Rechner etwa 5 bis 15 Sekunden,
+am Turn wenige Sekunden, am River unter einer Sekunde.
+
+Windows-SmartScreen: Beim ersten Start kann Windows warnen, weil das Programm
+nicht signiert ist. "Weitere Informationen" → "Trotzdem ausführen".

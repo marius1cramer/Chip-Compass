@@ -1,0 +1,10 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const html=fs.readFileSync('/mnt/user-data/outputs/chip-compass.html','utf8');
+const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://x.test/#charts',beforeParse(w){w.__fast=true;w.scrollTo=()=>{};}});
+const w=dom.window;
+setTimeout(()=>{console.log(w.eval(`(()=>{const NM=['A','K','Q','J','T','9','8','7','6','5','4','3','2'],nm=i=>{const a=(i/13)|0,b=i%13; return a===b?NM[a]+NM[a]:a<b?NM[a]+NM[b]+'s':NM[b]+NM[a]+'o';};
+ const sh=a=>[...a].map((v,i)=>[v,i]).filter(x=>x[0]>0.04).sort((x,y)=>y[0]-x[0]).map(([v,i])=>nm(i)+(v<0.95?':'+v.toFixed(2):'')).join(' ');
+ setPlayers(9); const L=[];
+ for(const S of [40,50,100]) at(S,()=>{const x=vs4Spot(3,0); L.push(S+'bb LJ vs UTG-4bet: jam '+sh(x.r)+' | call '+sh(x.c)+' callEq '+!!x.callEq);
+   const g=gradePre(x,13,'allin',{}),g2=gradePre(x,13,'call',{}),g3=gradePre(x,13,'fold',{}); L.push('  AKo allin q'+g.q+' call q'+g2.q+' fold q'+g3.q);});
+ return L.join('\\n');})()`)); process.exit(0);},50);

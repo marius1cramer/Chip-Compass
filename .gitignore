@@ -1,0 +1,19 @@
+# Signaturschlüssel der Android-App (privat, nie hochladen)
+*.keystore
+*.jks
+
+# Build-Ergebnisse und Daten
+native/build/
+native/ui/
+web/pwa/
+web/node_modules/
+*.apk
+*.exe
+*.db
+*.log
+*.zip
+native/android/assets/
+
+# Python/Node
+__pycache__/
+node_modules/

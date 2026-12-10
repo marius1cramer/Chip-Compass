@@ -1,1 +1,44 @@
-# Chip-Compass
+<p align="center"><img src="web/logo/logo.svg" width="120" alt="Chip Compass Logo"></p>
+
+# Chip Compass
+
+Trainer für No-Limit Hold'em Cash Game, möglichst nah an GTO und an GTO Wizard angelehnt (früher „Poker-Trainer“).
+Läuft als Windows-Programm (Oberfläche im Browser) und als Android-App. Alles läuft lokal, ohne Server im Internet.
+
+## Funktionen
+
+- **Spielen:** Hände am 6- bis 9-Spieler-Tisch, jede Entscheidung wird gegen die Lösung bewertet (EV-Verlust in bb).
+- **Drill:** gezielte Preflop- und Postflop-Spots, auch „Preflop realistisch“ (Hände so oft wie am echten Tisch).
+- **Charts:** Preflop-Ranges für Open-Raise, gegen Open, gegen 3-Bet und Open + 3-Bet vor dir;
+  3 bis 200 bb (Push-or-Fold unter 15 bb, Mischzone 15–25 bb, tiefe Stacks 125–200 bb).
+- **Study:** ganzen Spielbaum eines Flops ansehen (Strategie, Ranges, Equity, EV) und Flop-Reports über viele Flops.
+- **Review und Statistik:** Fehler nach Spot-Art, HUD-Werte (VPIP, PFR, 3-Bet, C-Bet …) aus den eigenen Händen, bb verloren pro 100 Entscheidungen.
+
+## Wie es funktioniert
+
+- **Postflop-Solver (C++):** Discounted CFR auf dem vollen Spielbaum (alle Turn- und River-Karten, Bets und Raises auf jeder Street), für zwei und drei Spieler, mit OpenMP auf allen Kernen.
+- **Preflop-Charts:** Referenz-Charts mit GTO-Struktur (Value und Bluffs), Calls über Equity × Realisierung, alle All-in-Knoten exakt über Fold Equity und Pot Odds mit Card Removal; die Realisierung ist mit dem Postflop-Solver kalibriert.
+- **Programm:** kleiner HTTP-Server auf 127.0.0.1:8377 mit SQLite für Hände, Statistik und Einstellungen; die Oberfläche ist eine einzelne HTML-Datei.
+
+## Ordner
+
+| Ordner | Inhalt |
+|---|---|
+| `web/` | Oberfläche (`chip-compass.html`), Study- und Review-Modul, `build.py` (baut PC-Zip und APK), Preflop-Chart-Erzeugung in `web/sv/` |
+| `web/logo/` | Logo und App-Icons als SVG, erzeugt mit `make_logo.py` |
+| `native/core/` | Postflop-Solver (`solver.cpp` für zwei, `solver3.cpp` für drei Spieler) |
+| `native/app/` | Programm: HTTP-Server, Datenbank, Solver-Jobs (`main.cpp`); Fremdbibliotheken SQLite und nlohmann/json |
+| `native/android/` | Android-App (WebView, startet den Solver-Server als eigenen Prozess), `build_apk.sh` |
+| `native/tools/`, `native/calib/` | Hilfsprogramme, Benchmark, Kalibrierung der Preflop-Realisierung |
+| `native/tests3/` | Tests (Playwright und Server-Tests) |
+| `UEBERGABE.md` | ausführliche technische Beschreibung und Änderungsverlauf aller Versionen |
+
+## Bauen
+
+Gebaut wurde unter Linux:
+
+- **Windows-Programm:** MinGW (`x86_64-w64-mingw32-g++-posix`, Programmsymbol per `windres`), siehe `native/build.sh`.
+- **Android-App:** Zig als Cross-Compiler (`aarch64-linux-musl`, statisch) mit LLVM-libomp, dazu aapt, dalvik-exchange, zipalign und apksigner, siehe `native/android/build_apk.sh`. Der Signaturschlüssel liegt nicht im Repository; fehlt er, legt das Skript einen neuen an.
+- **Alles zusammen:** `python3 web/build.py`.
+
+Hinweis: Die Build- und Testskripte enthalten noch die festen Pfade der ursprünglichen Entwicklungsumgebung (`/home/claude/...`, `/mnt/user-data/...`) und müssen für eine andere Umgebung angepasst werden. Details stehen in `UEBERGABE.md`.
