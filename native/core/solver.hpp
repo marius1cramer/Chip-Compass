@@ -96,6 +96,11 @@ class Solver {
   const std::vector<Act>& rootActs() const { return nodes_[0].acts; }
   int rootPlayer() const { return nodes_[0].player; }
   double startStack(int p) const { return s_.stack[p]; }
+  // Population-Modell (Drill „GTO + Population-Exploits“): Die Best-Response-Rechnung (rootEV, view) nimmt für Spieler vil
+  // statt der GTO-Strategie das Spiel der typischen Population (popAdjust). -1 = aus.
+  void setPop(int vil) { popVil_ = vil; }
+  // Wurzelstrategie des Spielers am Zug, angepasst an die Population: [Aktion][Hand]
+  std::vector<std::vector<float>> rootStrategyPop();
   std::atomic<bool> stop{false};
   int threads = 0;
   bool nestPar_ = false;   // gebündelter Flop: auch River-Knoten parallel
@@ -139,6 +144,14 @@ class Solver {
   struct EqCache { std::vector<uint64_t> runs; std::vector<std::vector<uint32_t>> rk[2]; std::vector<std::vector<uint16_t>> ord[2]; };
   std::unordered_map<uint64_t, std::shared_ptr<EqCache>> eqCache_;
   std::mutex eqMx_;
+  // Population-Modell: Handstärke je Hand gegen die Start-Range des Gegners (Mittel über alle River-Boards des Baums),
+  // dazu die Hände aufsteigend nach Stärke
+  int popVil_ = -1;
+  struct HSt { std::vector<float> hs; std::vector<int> ord; };
+  std::unordered_map<uint64_t, std::shared_ptr<HSt>> hsCache_[2];
+  std::mutex hsMx_;
+  std::shared_ptr<HSt> handStrength(int p, uint64_t mask);
+  void popAdjust(const Node& n, int p, const float* reach, float* sig);
 };
 
 }  // namespace pt

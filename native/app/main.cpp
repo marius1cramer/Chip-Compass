@@ -50,7 +50,7 @@ extern const unsigned char UI_HTML[];
 extern const size_t UI_HTML_LEN;
 
 static const int PORT = 8377;
-static const char* VERSION = "103";
+static const char* VERSION = "104";
 static std::string g_dir;  // Ordner der Exe
 static sqlite3* g_db = nullptr;
 static std::mutex g_dbMx;
@@ -205,6 +205,7 @@ struct Job {
   int snapIt = -1;
   std::vector<int> mapIn;  // Index in der Solver-Handliste je Eingabe-Hand des Spielers am Zug (-1 = nicht drin)
   int heroIdx = -1;
+  std::string pop;  // Drill-Exploits: "h" = Spieler am Zug ist der Nutzer (EV gegen die Population), "v" = Gegner am Zug (spielt wie die Population)
   double budgetMs = 8000, target = 0.5;
   int maxIt = 1000;
   std::string err;
@@ -300,10 +301,16 @@ static std::shared_ptr<Job> nextJob() {
 
 static json makeResult(Job& j, double expl) {
   Solver& s = *j.sv;
-  auto st = s.rootStrategy();
-  std::vector<std::vector<float>> ev;
+  auto st = j.pop == "v" ? s.rootStrategyPop() : s.rootStrategy();
+  std::vector<std::vector<float>> ev, evG;
   std::vector<float> eq;
   s.rootEV(ev, eq);
+  if (j.pop == "h") {   // EV gegen die Population: Gegner im ganzen Baum nach dem Population-Modell, du spielst die beste Antwort
+    evG = ev;
+    s.setPop(1 - s.rootPlayer());
+    s.rootEV(ev, eq);
+    s.setPop(-1);
+  }
   int A = int(st.size());
   json r;
   r["it"] = s.iterations();
@@ -318,6 +325,17 @@ static json makeResult(Job& j, double expl) {
     strat.push_back(col);
   }
   r["freq"] = freq; r["ev"] = evh; r["strat"] = strat;
+  if (j.pop == "h" && j.heroIdx >= 0) {
+    // Lösung gegen die Population: beste Aktion nach EV (fast gleich gute teilen sich); GTO-Werte zum Vergleich
+    json evg = json::array(), fp = json::array();
+    float best = -1e30f;
+    for (int a = 0; a < A; a++) best = std::max(best, ev[a][j.heroIdx]);
+    double nb = 0;
+    for (int a = 0; a < A; a++) nb += ev[a][j.heroIdx] >= best - 0.01f ? 1 : 0;
+    for (int a = 0; a < A; a++) { evg.push_back(evG[a][j.heroIdx]); fp.push_back(ev[a][j.heroIdx] >= best - 0.01f ? 1.0 / nb : 0.0); }
+    r["freqG"] = r["freq"]; r["evG"] = evg; r["freq"] = fp; r["pop"] = true;
+  }
+  if (j.pop == "v") r["pop"] = true;
   return r;
 }
 
@@ -765,6 +783,8 @@ static json startSolve(const json& q) {
   jp->id = g_nextId++;
   jp->prefetch = pre; jp->key = key;
   jp->study = q.value("study", false); jp->summary = q.value("summary", false);
+  jp->pop = q.value("pop", std::string());
+  if (jp->pop != "h" && jp->pop != "v") jp->pop.clear();
 
   { std::lock_guard<std::mutex> lk(g_jobsMx); g_jobs[jp->id] = jp; g_cache[key] = jp->id; }
   enqueue(jp);

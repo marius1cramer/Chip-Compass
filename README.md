@@ -12,11 +12,26 @@ Fertige Programme im Ordner [`downloads/`](downloads/): [Windows (chip-compass-p
 ## Funktionen
 
 - **Spielen:** Hände am 6- bis 9-Spieler-Tisch, jede Entscheidung wird gegen die Lösung bewertet (EV-Verlust in bb).
-- **Drill:** gezielte Preflop- und Postflop-Spots, auch „Preflop realistisch“ (Hände so oft wie am echten Tisch).
+- **Drill:** gezielte Preflop- und Postflop-Spots, auch „Preflop realistisch“ (Hände so oft wie am echten Tisch) und
+  „GTO + Population-Exploits“ (Gegner spielen wie die typische Spielerpopulation, bewertet wird die beste Antwort darauf).
 - **Charts:** Preflop-Ranges für Open-Raise, gegen Open, gegen 3-Bet und Open + 3-Bet vor dir;
   3 bis 200 bb (Push-or-Fold unter 15 bb, Mischzone 15–25 bb, tiefe Stacks 125–200 bb).
-- **Study:** ganzen Spielbaum eines Flops ansehen (Strategie, Ranges, Equity, EV) und Flop-Reports über viele Flops.
 - **Review und Statistik:** Fehler nach Spot-Art, HUD-Werte (VPIP, PFR, 3-Bet, C-Bet …) aus den eigenen Händen, bb verloren pro 100 Entscheidungen.
+
+## Population-Exploits im Drill
+
+Recherchierte Abweichungen der Spielerpopulation (Online-Cash, Micro/Small Stakes), so im Modell umgesetzt:
+
+| Street | Was die Population macht | Folge für dich |
+|---|---|---|
+| Preflop | 3-Bets value-lastig, Bluff-3-Bets halb so oft | gegen 3-Bets öfter folden |
+| Preflop | Blinds verteidigen zu wenig gegen Steals (SB 20 %, BB 12 % mehr Folds) | aus CO, BTN und SB etwas mehr stehlen |
+| Preflop | selten 4-Bets außer QQ+/AK, stattdessen Call | 3-Bets lohnen öfter, du wirst seltener aus dem Pot ge-4-bettet |
+| Flop/Turn | Check-Raises meist Value (Bluff-Raises 40 %) | gegen Check-Raises öfter aufgeben |
+| Turn | gegen Bets zu viele Folds, Overbets selten Bluffs | öfter zweite Barrel, gegen Overbets folden |
+| River | große Bets (ab 60 % Pot) und Raises kaum Bluffs (40 % bzw. 30 %) | Bluff-Catcher gegen große Bets und Raises folden |
+
+Preflop rechnet das Chart-Modell die beste Antwort, postflop der Solver (Best Response gegen die angepasste Gegnerstrategie).
 
 ## Wie es funktioniert
 
