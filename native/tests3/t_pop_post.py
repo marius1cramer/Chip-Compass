@@ -24,7 +24,7 @@ async def main():
                     await pg.wait_for_timeout(500)
                 if 'Lösung' in fb:
                     n+=1
-                    if 'gegen die Population' in fb: pop+=1; samples.append(fb[:400].replace('\n',' | '))
+                    if 'gegen die Population' in fb: pop+=1; samples.append(fb[fb.find('Exploit gegen'):][:330].replace('\n',' | '))
             await pg.wait_for_timeout(300)
         print('Postflop-Bewertungen',n,'davon gegen die Population',pop)
         for s in samples[:2]: print(' -',s)

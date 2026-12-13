@@ -65,6 +65,9 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 105 (Exploit-Bewertung postflop relativ zu GTO)
+- Postflop im Exploit-Modus wie preflop: `popRes()` (beim Abholen des Ergebnisses in `startSolveNative`) bewertet je Aktion `Wert = (GTO spielt sie ≥ 5 % ? bester EV dieser Aktionen : min(EV_GTO, bester EV)) + (EV_Population − EV_GTO)`. Damit zählen Rest-Unterschiede der GTO-Lösung zwischen gemischt gespielten Aktionen (Rechenungenauigkeit) nicht als Fehler, nur der Gewinn durch die Population. Beispiel vom Nutzer: T9s am Flop gegen eine Bet, GTO Call 92 % / Raise 6 7 %, EVs 3,2 / 2,9; gegen die Population 3,95 / 3,29. Vorher „Fehler“ (0,67 bb), jetzt Raise 6 0,36 bb hinter Call („Ungenauigkeit“). Das Feedback zeigt den Gewinn je Aktion gegenüber GTO-Gegnern (`res.gain`), die rohen Population-EVs stehen in `res.evP`.
+
 ### Neu in Version 104 (Study entfernt, Drill „GTO + Population-Exploits“, runderes Logo)
 - **Study entfernt** (Tab, Abschnitt `#v-study`, Modul zwischen den alten `STUDY`-Markern, Study-CSS; `src/study.js` und `sync_study.py` sind nicht mehr Teil des Projekts). `.sygrid`/`.sytab` bleiben (Gegner-Range im Drill, HUD-Tabelle). Die Server-Endpunkte `/api/node`, `study:true`, `summary:true` sind noch da, werden aber nicht mehr benutzt.
 - **Drill-Einstellung `SET.L.d.pop`** („GTO + Population-Exploits“): Gegner spielen wie die typische Spielerpopulation, bewertet wird die beste Antwort darauf.

@@ -1993,6 +1993,18 @@ const NBUDGET=[15000,6000,2000],NVBUDGET=[4000,2500,1000];
    (laufende Hand, aktueller Spot) hängen bleiben: beim Warten normaler Zufall, danach wieder der eigene. */
 const RANDOM0=Math.random;
 const holdRnd=async p=>{const g=Math.random; Math.random=RANDOM0; try{return await p;}finally{Math.random=g;}};
+/* Drill-Exploits postflop: wie preflop zählt nur, was die Population gegenüber GTO ändert. Aktionen, die der Solver
+   gegen GTO-Gegner mit mindestens 5 % spielt, gelten dort als gleich gut (der Rest-Unterschied ist Rechenungenauigkeit);
+   dazu kommt je Aktion der Gewinn gegen die Population (EV Population − EV GTO). */
+function popRes(r){
+  if(!r||!r.pop||!r.evG||!r.freqG||!r.ev) return r;
+  const n=r.ev.length; let ref=-1e9;
+  for(let k=0;k<n;k++) if(r.freqG[k]>=0.05) ref=Math.max(ref,r.evG[k]);
+  if(ref<-1e8) ref=Math.max(...r.evG);
+  const gain=r.ev.map((x,k)=>x-r.evG[k]),E=r.evG.map((x,k)=>(r.freqG[k]>=0.05?ref:Math.min(x,ref))+gain[k]);
+  const best=Math.max(...E),top=E.map(x=>x>=best-0.01),nt=top.filter(Boolean).length;
+  return Object.assign({},r,{ev:E,evP:r.ev,gain,freq:top.map(t=>t?1/nt:0)});
+}
 function startSolveNative(q){
   const ha=Math.min(q.hero[0],q.hero[1]),hb=Math.max(q.hero[0],q.hero[1]);
   const pick=(list,force)=>{let mx=0; for(const c of list) if(c.w>mx) mx=c.w;
@@ -2009,7 +2021,7 @@ function startSolveNative(q){
   const H={'Content-Type':'application/json'},job={done:false,native:true}; let id=null;
   const p=fetch('/api/solve',{method:'POST',headers:H,body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(d.error) throw new Error(d.error); id=d.id; job.info=d; return d;});
   job.idp=p.then(()=>id);
-  const get=(mode,wait)=>p.then(()=>fetch(`/api/result?id=${id}&mode=${mode}&wait=${wait||0}`)).then(r=>r.json()).then(r=>{if(r.error) throw new Error(r.error); if(r.done) job.done=true; return r;});
+  const get=(mode,wait)=>p.then(()=>fetch(`/api/result?id=${id}&mode=${mode}&wait=${wait||0}`)).then(r=>r.json()).then(r=>{if(r.error) throw new Error(r.error); if(r.done) job.done=true; return popRes(r);});
   /* Gegner-Rechnungen (eigenes Zeitbudget): gleich das fertige Ergebnis, damit er nicht nach einer unfertigen Lösung handelt */
   job.ready=q.budgetMs?(()=>get('final')):(ms=>new Promise(r=>setTimeout(r,ms||0)).then(()=>get('now')));
   job.settle=()=>get('final');   /* fertige Lösung (Ziel-Genauigkeit oder Zeitbudget) */
@@ -2073,8 +2085,8 @@ function solverQ(res,opts,ci,st,pot,cb){
   q=mixCap(q,freq[ci]);
   return q;
 }
-const POPPOST=['Die Population check-raist am Flop fast nur mit Value und gibt den Turn zu oft auf.',
-  'Am Turn gibt die Population zu oft auf, Check-Raises und Overbets sind meist Value.',
+const POPPOST=['Die Population check-raist fast nur mit Value, gibt den Turn zu oft auf und blufft große Bets am Turn und River selten.',
+  'Die Population gibt den Turn zu oft auf, Check-Raises und Overbets sind meist Value, große River-Bets selten Bluffs.',
   'Große River-Bets und River-Raises der Population sind selten Bluffs.'];
 function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   const ci=opts.indexOf(o),{freq,ev}=res; let bf=0,be=-1e9;
@@ -2102,7 +2114,7 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
    h+=`<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${Math.max(0,loss).toFixed(2).replace('.',',')} bb</b>${loss>0.005?' gegenüber der besten Aktion':''}</p>`;
    if(b0>=0) h+=`<p class="lbl">EV gegenüber ${bi>=0?'Fold':'Check'}: ${opts.map((x,k)=>`${lab(x)} ${f2(ev[k]-ev[b0])} bb`).join(' · ')}</p>`;}
   if(res.pop&&res.freqG){const g2=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1).replace('.',',');
-    h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}${res.evG?` (EV ${opts.map((x,k)=>g2(res.evG[k])).join(' / ')})`:''}.</p>`;}
+    h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain?` Gewinn gegenüber GTO-Gegnern: ${opts.map((x,k)=>`${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.`:''} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;}
   if(mixNote) h+=`<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}. In einer ganz genauen Lösung haben gemischt gespielte Aktionen denselben EV; der EV-Unterschied oben kommt von der noch nicht ganz genauen Rechnung.</p>`;
   if(cbNote) h+=`<p>Als guter Zug gewertet: Kleine C-Bets in Position spielen echte Solver sehr häufig, der vereinfachte Flop-Solver hier unterschätzt sie.</p>`;
   if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.</p>`;
