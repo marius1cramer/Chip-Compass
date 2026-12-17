@@ -23,8 +23,10 @@ struct SizeCfg {
   std::vector<double> bet[3] = {{0.33, 0.75}, {0.5, 1.0}, {0.5, 1.0}};
   // Raise: Zuschlag als Anteil vom Pot nach dem Call
   std::vector<double> raise[3] = {{0.75}, {0.75}, {0.75}};
-  // Raise gegen sehr kleine Bets (bis 20 % Pot, z. B. die 10-%-Bet am Flop), wenn die Street sonst keine Raise-Größe hat
-  std::vector<double> raiseSmall = {0.35};
+  // Raise gegen sehr kleine Bets (bis 20 % Pot), wenn die Street sonst keine Raise-Größe hat. Seit Version 108 aus:
+  // sonst konnte nur die 10-%-Bet normal geraist werden, größere Bets nur per All-in, und die kleine Bet stand schlechter da.
+  // Ein normaler Raise gegen alle Flop-Bets halbiert die Iterationen (getestet), daher für alle Größen gleich: nur All-in.
+  std::vector<double> raiseSmall = {};
   int maxRaises = 2;          // Raises je Street (nach der ersten Bet)
   double allinThresh = 0.67;  // Bet/Raise ab diesem Anteil des Reststacks wird zum All-in
   bool addAllin = true;       // All-in immer zusätzlich anbieten

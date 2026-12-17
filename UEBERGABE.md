@@ -65,6 +65,11 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 108 (Min-Bet fair, ungenaue Rechnungen)
+- `SizeCfg::raiseSmall` ist jetzt leer: In 106 konnte nur die 10-%-Bet normal geraist werden, größere Flop-Bets nur per All-in; dadurch stand die kleine Bet schlechter da (K♠5♠ auf K♦8♣3♥, Pot 5,5: −0,38 statt +0,14 bb gegenüber Check). Ein normaler Raise gegen alle Flop-Bets (getestet mit `raise[0]={0.35}`) halbiert die Iterationen und verdoppelt den Abstand zu GTO, daher gilt für alle Größen gleich: Raise nur als All-in (wie bisher bei ⅓ und ¾).
+- Server: Ist nach dem Zeitbudget der Abstand zu GTO noch über 5 % vom Pot (bzw. über `target`), wird bis zum doppelten Budget weitergerechnet; war er noch nie gemessen, wird er beim Erreichen des Budgets einmal gemessen.
+- Bewertung: `uncPot(res)` = (Abstand − 3) / 200 des Pots, wenn der Abstand über 3 % liegt. Um diesen Anteil wird der Verlust in `solverQ`/`solverGrade` verringert; das Feedback sagt, bis zu welchem bb-Unterschied die EVs nicht aussagekräftig sind. Test `tests3/t_minbet.py`, `tests3/t_minbet2.py`.
+
 ### Neu in Version 107 (Gegner mit denselben Optionen)
 - Der Gegner entscheidet am Zug mit derselben Auswahl wie du: Bets nach `betSizes(st)` plus All-in (bis 4× Pot), gegen eine Bet Fold, Call und Raises auf 2,5×, 4× und All-in (nur bis 3× Pot nach dem Call; höchstens 2 Raises je Street). Die gewählte Option wird mit ihrer Größe übernommen (`vpick`); die Faustregel ohne Solver (`policy`) bleibt bei ⅓/¾ Pot und 2,5×.
 - Im Rechenbaum (Züge nach der aktuellen Entscheidung) gelten weiter die vereinfachten Größen aus `configFor`, für beide Spieler gleich.

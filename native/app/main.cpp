@@ -50,7 +50,7 @@ extern const unsigned char UI_HTML[];
 extern const size_t UI_HTML_LEN;
 
 static const int PORT = 8377;
-static const char* VERSION = "107";
+static const char* VERSION = "108";
 static std::string g_dir;  // Ordner der Exe
 static sqlite3* g_db = nullptr;
 static std::mutex g_dbMx;
@@ -398,7 +398,13 @@ static bool runJobInner(std::shared_ptr<Job> jp) {
       return true;
     }
     double before = elapsed();
-    if (s.iterations() > 0 && before + j.itMs * 3.2 > j.budgetMs) break;
+    // Zeitbudget; ist die Lösung dann noch weit weg (über 5 % vom Pot), bis zum doppelten Budget weiterrechnen
+    if (s.iterations() > 0 && before + j.itMs * 3.2 > j.budgetMs) {
+      if (before + j.itMs * 3.2 > 2 * j.budgetMs) break;
+      if (j.explAt < 0) { j.expl = s.exploitability(); j.explAt = s.iterations(); }   // noch nie geprüft: jetzt einmal
+      if (j.expl <= std::max(5.0, j.target)) break;
+      j.nextCheck = std::min(j.nextCheck, s.iterations() + std::max(2, s.iterations() / 8));   // Abstand öfter prüfen, damit es rechtzeitig endet
+    }
     s.iterate(1);
     double d = elapsed() - before;
     j.itMs = j.itMs == 0 ? d : 0.7 * j.itMs + 0.3 * d;

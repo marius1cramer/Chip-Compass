@@ -2076,10 +2076,13 @@ const STREETM=window.ptNative?[1.2,1.1,1]:[2.5,1.5,1];
    EV-Unterschiede zwischen ihnen kommen nur von der begrenzten Rechengenauigkeit. Spielt der Solver deine Aktion selbst
    zu mindestens 15 %, ist sie höchstens ein guter Zug daneben, ab 5 % höchstens eine Ungenauigkeit. */
 const mixCap=(q,f)=>f>=0.15?Math.min(q,1):f>=0.05?Math.min(q,2):q;
+/* Unsicherheit der Rechnung als Anteil vom Pot: Ist die Lösung noch weit von GTO entfernt (Abstand über 3 % vom Pot),
+   schwanken die EVs; Unterschiede bis zur Hälfte des Überschusses zählen dann nicht als Fehler. */
+const uncPot=res=>res&&res.expl>3?(res.expl-3)/200:0;
 function solverQ(res,opts,ci,st,pot,cb){
   const {freq,ev}=res; let bf=0,be=-1e9;
   for(let k=0;k<opts.length;k++){if(freq[k]>freq[bf]) bf=k; if(ev[k]>be) be=ev[k];}
-  const lp=Math.max(0,be-ev[ci])/pot,m=STREETM[st],o=opts[ci];
+  const lp=Math.max(0,Math.max(0,be-ev[ci])/pot-uncPot(res)),m=STREETM[st],o=opts[ci];
   let q=ci===bf||lp<=0.005?0:lp<=0.015*m||(freq[ci]>=0.05&&lp<=0.04*m)?1:lp<=0.05*m?2:lp<=0.15*m?3:4;
   if(!window.ptNative&&cb&&st===0&&o.a==='bet'&&o.amt<=pot*0.55&&q>1&&lp<=0.15) q=1;
   q=mixCap(q,freq[ci]);
@@ -2091,8 +2094,8 @@ const POPPOST=['Die Population check-raist fast nur mit Value, gibt den Turn zu 
 function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   const ci=opts.indexOf(o),{freq,ev}=res; let bf=0,be=-1e9;
   for(let k=0;k<opts.length;k++){if(freq[k]>freq[bf]) bf=k; if(ev[k]>be) be=ev[k];}
-  const loss=Math.max(0,be-ev[ci]),b=opts[bf];
-  const lp=loss/pot,m=STREETM[st];
+  const loss=Math.max(0,be-ev[ci]),b=opts[bf],unc=uncPot(res);
+  const lp=Math.max(0,loss/pot-unc),m=STREETM[st];
   let q=ci===bf||lp<=0.005?0:lp<=0.015*m||(freq[ci]>=0.05&&lp<=0.04*m)?1:lp<=0.05*m?2:lp<=0.15*m?3:4;
   const q0=q; q=mixCap(q,freq[ci]); const mixNote=q<q0;
   let g=q<=1?'best':q===2?'ok':'bad';
@@ -2117,7 +2120,7 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
     h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain?` Gewinn gegenüber GTO-Gegnern: ${opts.map((x,k)=>`${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.`:''} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;}
   if(mixNote) h+=`<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}. In einer ganz genauen Lösung haben gemischt gespielte Aktionen denselben EV; der EV-Unterschied oben kommt von der noch nicht ganz genauen Rechnung.</p>`;
   if(cbNote) h+=`<p>Als guter Zug gewertet: Kleine C-Bets in Position spielen echte Solver sehr häufig, der vereinfachte Flop-Solver hier unterschätzt sie.</p>`;
-  if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.</p>`;
+  if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.${unc>0?` Die Rechnung ist noch ungenau: EV-Unterschiede bis etwa ${fmt(Math.round(unc*pot*10)/10)} bb sind nicht aussagekräftig und zählen nicht als Fehler.`:''}</p>`;
   return {g,q,loss,t:kind,tt:ci===bf||q<=1?QN[q]:QN[q]+': '+kind,html:h};
 }
 
