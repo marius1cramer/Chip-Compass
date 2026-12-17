@@ -504,7 +504,7 @@ html.lite #d-chart{margin-top:8px}
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="p-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
     <p>Cash Game mit 6 bis 9 Spielern. Die Stack-Größe (3 bis 200 bb) stellst du in „Spielen“ und im Drill über das Zahnrad ein, für beide Bereiche getrennt. Mit „Zufällige Stack-Größe für jeden Spieler“ bekommt jeder Spieler in jeder Hand einen eigenen Stack (deinen eigenen kannst du auf Short, Mid oder Big einschränken); es zählt dann der effektive Stack, also der kleinere der beiden beteiligten Stacks, und der überschüssige Einsatz geht zurück. Das gilt genauso im Drill. Mit der Einstellung „Nur knappe Preflop-Hände austeilen“ bekommst du nur Hände, die in deinem ersten Spot gemischt gespielt werden oder direkt an der Grenze der Range liegen. Nach deiner Preflop-Entscheidung geht es höchstens mit einem Gegner weiter, alle anderen folden.</p>
-    <p>Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Ein All-in mit einem tiefen Stack ist dort zu groß und zählt als Ungenauigkeit; nur wenn der Raise schon 40 % deines Stacks bindet, ist das All-in selbst der Raise.</p>
+    <p>Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Maßstab ist, wie viel Equity du nach dem Raise bräuchtest, um ein All-in von hinten zu callen: unter 25 % bist du festgelegt und das All-in ist selbst der Raise (nur All-in); bei 25 bis 33 % sind Raise und All-in gleich gut; darüber ist ein All-in zu groß und zählt als Ungenauigkeit.</p>
     <p>Preflop wird jede Aktion mit den Charts verglichen (dieselben wie im Bereich Charts). Spielst du eine Aktion der Lösung, ist das richtig. Weichst du ab, zählt, wie viel EV (in bb) das gegenüber der besten Aktion der Lösung kostet.</p>
     <p>Ab 40 bb gelten die normalen Charts. Bei 15 bis 30 bb wird klein geraist, und die 3-Bet ist immer ein All-in. Unter 15 bb wird Push-or-Fold gespielt: All-in oder Fold, dahinter Call oder Fold. Die Ranges für kurze Stacks berechnet ein eingebauter, vereinfachter Solver (ohne Antes, höchstens ein Caller).</p>
     <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bets bis zur Overbet mit 2½ Pot und All-in (am Flop 10 %, ⅓ und ¾ Pot, mindestens 1 bb; am Turn und River ⅓, ½ und ¾ Pot), gegen eine Bet Fold, Call und bis zu drei Raise-Größen. Preflop gibt es pro Aktion eine feste Größe.</p>
@@ -1720,18 +1720,22 @@ function ask(el,opts){
   });
 }
 /* Gegen einen kurzen All-in, hinter dir sitzen noch Spieler: mit den Call-Händen meist isolieren (Raise), seltener callen.
-   Ist der Raise so groß, dass er 40 % deines Stacks bindet, ist das All-in selbst der Isolations-Raise. */
+   Maßstab ist die Equity, die du nach deinem Raise gegen einen All-in von hinten zum Callen brauchst (Version 111):
+   unter 25 % bist du festgelegt, dann ist das All-in selbst der Isolations-Raise (nur All-in);
+   25 bis 33 %: Raise und All-in gleich gut; ab 33 %: All-in ist zu groß. */
 const isoSize=(os,stk)=>Math.min(stk,Math.round(os*2.5*2)/2);
-const isoCommit=(os,stk)=>isoSize(os,stk)>=stk*0.4;
-const _iso=new WeakMap();
-function isoSpot(base){let o=_iso.get(base); if(!o){o={r:base.c.map(x=>x*0.7),c:base.c.map(x=>x*0.3)}; if(base.ev) o.ev={fold:base.ev.fold,call:base.ev.call,raise:base.ev.call,allin:base.ev.call}; _iso.set(base,o);} return o;}
+const isoNeed=(os,stk)=>{const z=isoSize(os,stk); return (stk-z)/(os+2*stk);};
+const isoCommit=(os,stk)=>isoNeed(os,stk)<0.25;
+const isoBigOK=(os,stk)=>isoNeed(os,stk)>=0.33;
+const _iso=new WeakMap(),_isoA=new WeakMap();
+function isoSpot(base,aiEq){const W=aiEq?_isoA:_iso; let o=W.get(base); if(!o){o={r:base.c.map(x=>x*0.7),c:base.c.map(x=>x*0.3)}; if(aiEq) o.aiEq=true; if(base.ev) o.ev={fold:base.ev.fold,call:base.ev.call,raise:base.ev.call,allin:base.ev.call}; W.set(base,o);} return o;}
 function extraNote(act,q,ext){
   if(act==='raise3'&&ext&&ext.s3eq) return q<=1?'<p>Du hast mehr Chips als der Eröffner und hinter dir sitzen tiefe Stacks: Ein kleiner 3-Bet ist hier genauso gut wie der Raise auf seinen ganzen Stack. Dein eigenes All-in wäre zu viel, weil du damit auch gegen die Spieler hinter dir alles riskierst.</p>':'<p>Diese Hand spielt die Lösung nicht als 3-Bet, egal in welcher Größe.</p>';
   if(act==='raise3'&&ext&&ext.evDone) return q<=1?'<p>Der kleine 3-Bet ist hier nach EV fast so gut wie die Aktion der Lösung.</p>':'<p>Der kleine 3-Bet bringt hier weniger als die Aktion der Lösung (siehe EV).</p>';
   if(act==='raise3') return q<=1?'<p>Bei diesem Stack ist ein kleiner 3-Bet mit dieser Hand eine gute Alternative zum All-in.</p>':q===2?'<p>Die Lösung spielt diese Hand weiter, aber mit Call oder All-in, nicht mit einem kleinen 3-Bet. Deshalb ist es eine Ungenauigkeit.</p>':'<p>Mit dieser Hand ist ein 3-Bet hier zu viel.</p>';
   if(act==='limp') return q<=2&&ext&&ext.sbLimp?'<p>Limpen im Small Blind spielen manche Solver; diese Charts spielen dort nur Raise oder Fold.</p>':'<p>Limpen kommt in diesen Charts nicht vor: Spiel die Hand mit einem Raise oder folde sie.</p>';
   if(act==='allin'&&ext&&ext.isoBig) return q<=2?`<p>Weiterspielen ist richtig, aber ein All-in ist viel zu groß: Ein Raise auf ${fmt(ext.isoBig)} bb isoliert genauso gegen die Spieler hinter dir und riskiert weniger.</p>`:'<p>Diese Hand ist zu schwach, um gegen den All-in weiterzuspielen.</p>';
-  if(act==='call'&&ext&&ext.iso&&q>=1&&q<=2) return `<p>Gegen einen kurzen All-in mit Spielern hinter dir ist meist ${ext.commit?'ein All-in':'ein Raise'} besser: Er isoliert, statt die anderen billig mitspielen zu lassen.</p>`;
+  if(act==='call'&&ext&&ext.iso&&q>=1&&q<=2) return `<p>Gegen einen kurzen All-in mit Spielern hinter dir ist meist ${ext.commit?'ein All-in':ext.isoBig?'ein Raise':'ein Raise oder All-in'} besser: Er isoliert, statt die anderen billig mitspielen zu lassen.</p>`;
   if(act==='allin') return q<=1&&ext&&ext.pushOK?'<p>Bei diesem Stack liegt die Hand in der Push-Range, ein All-in ist eine gute Alternative.</p>':'<p>Ein All-in ist hier zu groß: Die Charts spielen eine normale Raise-Größe.</p>';
   return '';
 }
@@ -1905,10 +1909,10 @@ async function playHand(env){
     const iso=stk[hi]>os&&live.length>0,isz=isoSize(os,stk[hi]),
       /* können die Spieler dahinter höchstens den Raise bezahlen, ist All-in dasselbe wie der Raise: nur All-in anbieten */
       commit=iso&&(isoCommit(os,stk[hi])||Math.max(...live.map(q=>stk[q]))<=isz);
-    const spI=iso?isoSpot(r.sp):sp,oo=[F,{k:'call',a:'call',label:'Call',sub:bb(e)}];
+    const big=iso&&!commit&&isoBigOK(os,stk[hi]),spI=iso?isoSpot(r.sp,!commit&&!big):sp,oo=[F,{k:'call',a:'call',label:'Call',sub:bb(e)}];
     if(iso&&commit) oo.push({k:'raise allin',a:'raise',label:'All-in',sub:bb(stk[hi])});
     if(iso&&!commit) oo.push({k:'raise',a:'raise',label:'Raise',sub:bb(isz)},{k:'raise allin',a:'allin',label:'All-in',sub:bb(stk[hi])});
-    const a=await pre(spI,oo,iso?(commit?'All-in':'Iso'):'All-in','open',{iso,commit,isoBig:iso&&!commit?isz:0});
+    const a=await pre(spI,oo,iso?(commit?'All-in':'Iso'):'All-in','open',{iso,commit,isoBig:big?isz:0});
     if(a==='fold') return lost();
     if(a==='raise'||a==='allin'){put(hi,a==='allin'||commit?stk[hi]:isz); draw(); await zz(450); for(const q of live) plog(`${POS[q]} foldet.`);}
     behind(); return go(v,e);
@@ -2509,20 +2513,20 @@ async function newDrill(tries){
   const cands=ts=>{const c=[]; for(const t of ts) for(let p=0;p<N;p++) if((pf<0||pf===p)&&(t==='open'||t==='4bet'?p>=1:p<=N-2)) c.push([t,p]); return c;};
   let cand=cands(types); if(!cand.length) cand=cands(L.rand||L.stack>=PF?['rfi','open','3bet']:['rfi','open']);
   /* jeder Spieler hat seinen eigenen Stack; es zählt der effektive Stack wie in „Spielen“ */
-  let t,h,v,stk,sp0,rl,desc,eff,canR,os,vb,mask,hb4=0,vRange=null,iso=false,isz=0,commit=false,t3=0,s3=false,s3eq=false;
+  let t,h,v,stk,sp0,rl,desc,eff,canR,os,vb,mask,hb4=0,vRange=null,iso=false,isz=0,commit=false,isoB=false,t3=0,s3=false,s3eq=false;
   for(let tr=0;tr<300;tr++){
     [t,h]=cand[rnd(cand.length)];
     stk=POS.map(()=>L.rand?STACKS_R[rnd(STACKS_R.length)]:L.stack); if(L.rand) stk[h]=heroStack(L);
     const E1=p=>{let m=0; for(let q=p+1;q<N;q++) m=Math.max(m,stk[q]); return Math.min(stk[p],m);};
     const oSize=p=>{const e=E1(p); return e<PF?e:at(e,()=>openSize(p));};
-    v=-1; vb=0; mask=undefined; sp0=null; hb4=0; iso=false; isz=0; commit=false; t3=0; s3=false; s3eq=false;
+    v=-1; vb=0; mask=undefined; sp0=null; hb4=0; iso=false; isz=0; commit=false; isoB=false; t3=0; s3=false; s3eq=false;
     if(t==='rfi'){
       eff=E1(h); os=oSize(h); sp0=at(eff,()=>baseRfi(h)); rl=eff<PF?'All-in':'Raise'; canR=true;
       desc=h===0?'Du bist als Erster dran.':`Alle vor dir folden. Du bist am ${POS[h]}.`;
     }else if(t==='open'){
       v=rnd(h); const e1=E1(v); os=oSize(v); eff=Math.min(stk[h],stk[v]); vRange=at(e1,()=>baseRfi(v)).r;
       if(e1<PF){sp0=at(eff,()=>solvePush(v).call[h===N-2?1:h===N-1?2:0]); rl='All-in'; canR=false; iso=stk[h]>os&&stk.some((x,q)=>q>h&&x>0);
-        if(iso){sp0=isoSpot(sp0); isz=isoSize(os,stk[h]); commit=isoCommit(os,stk[h])||Math.max(...stk.filter((x,q)=>q>h&&x>0))<=isz; rl=commit?'All-in':'Raise'; canR=true;}}
+        if(iso){isz=isoSize(os,stk[h]); commit=isoCommit(os,stk[h])||Math.max(...stk.filter((x,q)=>q>h&&x>0))<=isz; isoB=!commit&&isoBigOK(os,stk[h]); sp0=isoSpot(sp0,!commit&&!isoB); rl=commit?'All-in':'Raise'; canR=true;}}
       else if(eff<40){sp0=at(eff,()=>solveReshove(v,h,os).open); rl='All-in'; canR=eff>os; t3=Math.round(os*(h>=N-2?3.5:3)*2)/2; s3eq=stk[h]>eff+0.01&&t3<eff-0.5&&stk.some((x,q)=>q>h&&x>eff); s3=canR&&(t3<eff*0.4||s3eq);}
       else{sp0=at(eff,()=>vsOpenSpot(h,v)); rl='3-Bet'; canR=true;}
       desc=`${POS[v]} ${e1<PF?`geht mit ${fmt(os)} bb All-in`:`raist auf ${fmt(os)} bb`}. Du bist am ${POS[h]}.`;
@@ -2588,7 +2592,7 @@ async function newDrill(tries){
   if(s3) opts.splice(opts.findIndex(o=>o.a==='raise'),0,{k:'raise',a:'raise3',label:'3-Bet',sub:fmt(t3)+' bb'});
   if(t!=='rfi'&&!iso&&v>=0&&stk[h]>eff+0.01) for(const o of opts) if(o.label==='All-in'){o.label='Raise '+fmt(eff)+' bb'; o.sub=POS[v]+' ist dann All-in';}
   const rlShow=rl==='All-in'&&t!=='rfi'&&!iso&&v>=0&&stk[h]>eff+0.01?`Raise auf ${fmt(eff)} bb (${POS[v]} All-in)`:rl;
-  const ext={D:true,S:eff,r3:s3&&t==='open'?{h,v,os,t3,S:eff}:null,small3:s3&&!s3eq?Math.max(sp.r[idx],at(eff,()=>vsOpenSpot(h,v)).r[idx]):null,s3eq:s3&&s3eq,iso,commit,isoBig:iso&&!commit?isz:0,sbLimp:t==='rfi'&&h===N-2,pushOK:t==='rfi'&&rl!=='All-in'&&eff<40&&at(eff,()=>solvePush(h).push).r[idx]>=0.5,pushA:t==='rfi'&&eff>=PF&&eff<PUSHMIX?at(eff,()=>rfiMix(h)).a[idx]:null};
+  const ext={D:true,S:eff,r3:s3&&t==='open'?{h,v,os,t3,S:eff}:null,small3:s3&&!s3eq?Math.max(sp.r[idx],at(eff,()=>vsOpenSpot(h,v)).r[idx]):null,s3eq:s3&&s3eq,iso,commit,isoBig:iso&&isoB?isz:0,sbLimp:t==='rfi'&&h===N-2,pushOK:t==='rfi'&&rl!=='All-in'&&eff<40&&at(eff,()=>solvePush(h).push).r[idx]>=0.5,pushA:t==='rfi'&&eff>=PF&&eff<PUSHMIX?at(eff,()=>rfiMix(h)).a[idx]:null};
   if(tries<40&&opts.every(x=>gradeMine(sp,idx,x.a,ext).q<=1)) return newDrill(tries+1);
   const o=await ask(Dv.acts,opts); if(my!==drillId) return;
   const res=gradeMine(sp,idx,o.a,ext),{g,fr,q}=res; drillG=gWorse(drillG,g); markDec('d',g);

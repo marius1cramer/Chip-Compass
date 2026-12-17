@@ -65,6 +65,10 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 111 (Isolations-Raise gegen kurzen All-in)
+- Vorher: Bindet der Isolations-Raise (2,5-faches des All-ins) 40 % deines Stacks oder mehr, gab es nur All-in. Beispiel: BTN 8 bb All-in, du 50 bb im SB → Raise 20 bb = genau 40 % → kein Raise-Knopf.
+- Jetzt zählt die Equity, die du nach dem Raise zum Callen eines All-ins von hinten bräuchtest: `isoNeed(os,stk)=(stk−Raise)/(os+2·stk)` (der Spieler hinter dir deckt dich). Unter 25 %: festgelegt, nur All-in (`isoCommit`). 25–33 %: Raise und All-in angeboten und gleich bewertet (`isoSpot(base,true)` setzt `aiEq`). Ab 33 %: Raise, All-in ist zu groß (Ungenauigkeit, `isoBigOK`). Beispiel 8 bb All-in: bis ~44 bb nur All-in, 45–~66 bb beides gut, darüber All-in zu groß. Test `tests3/t_iso.py`.
+
 ### Neu in Version 110 (Antworten auf 4-Bets stabil)
 - Problem in 109: Die Suche nach dem Bluff-Faktor `BM` pendelte (Schritte ×1,3 / ÷1,3, die Antwort des 3-Bettors ist steil) und blieb oft auf dem zu hohen Wert stehen. Dann bluffte der 4-Bettor zu viel und der 3-Bettor verteidigte fast alles (A2s–A4s, 44 callen, bis 97 % Verteidigung).
 - `solveDown`: Bisektion auf `BM` im Bereich 0,5 bis `T.bmMax`=2 (höchstens doppelt so viele Bluffs wie die Regel), Ziel Mittel-EV der Bluffs ±TOL/2; genommen wird der Punkt mit dem kleinsten Betrag.
