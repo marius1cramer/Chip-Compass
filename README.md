@@ -36,7 +36,7 @@ Preflop rechnet das Chart-Modell die beste Antwort, postflop der Solver (Best Re
 ## Wie es funktioniert
 
 - **Postflop-Solver (C++):** Discounted CFR auf dem vollen Spielbaum (alle Turn- und River-Karten, Bets und Raises auf jeder Street), für zwei und drei Spieler, mit OpenMP auf allen Kernen.
-- **Preflop-Charts:** Referenz-Charts mit GTO-Struktur (Value und Bluffs), Calls über Equity × Realisierung, alle All-in-Knoten exakt über Fold Equity und Pot Odds mit Card Removal; die Realisierung ist mit dem Postflop-Solver kalibriert.
+- **Preflop-Charts:** Referenz-Charts mit GTO-Struktur (Value und Bluffs), Calls über Equity × Realisierung, alle All-in-Knoten exakt über Fold Equity und Pot Odds mit Card Removal; die Realisierung ist mit dem Postflop-Solver kalibriert (Single-Raised-, 3-Bet- und 4-Bet-Pots; 4-Bet-Pots über 80 repräsentative Flops), 4-Bet-Bluffs stehen im Gleichgewicht mit der Verteidigung.
 - **Programm:** kleiner HTTP-Server auf 127.0.0.1:8377 mit SQLite für Hände, Statistik und Einstellungen; die Oberfläche ist eine einzelne HTML-Datei.
 
 ## Ordner

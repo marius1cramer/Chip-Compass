@@ -35,11 +35,26 @@ T = {
     # 3-Bet-Pots (SPR ~4–6)
     'p3_ip':  table([('p3_bb_btn_100', 1), ('p3_co_btn_100', 1)]),
     'p3_oop': table([('p3_bb_btn_100', 0), ('p3_co_btn_100', 0)]),
+    # 4-Bet-Pots (Version 109, 80 Flops aus tools/flops80.py; zwei Runden gepoolt: r1 mit den v108-Ranges, ohne Zusatz mit den neuen): 100 bb SPR ~1,7–2,2, 50 bb SPR ~0,85. p4 = gemischt, p4c = Caller, p4a = 4-Bettor
+    'p4_ip':  table([('p4_co_btn_100_f80', 1), ('p4_co_btn_100_f80r1', 1), ('p4_btn_bb_100_f80', 1), ('p4_btn_bb_100_f80r1', 1)]),
+    'p4_oop': table([('p4_btn_bb_100_f80', 0), ('p4_btn_bb_100_f80r1', 0), ('p4_co_btn_100_f80', 0), ('p4_co_btn_100_f80r1', 0)]),
+    'p4_ip_lo':  table([('p4_co_btn_50_f80', 1), ('p4_co_btn_50_f80r1', 1)]),
+    'p4_oop_lo': table([('p4_co_btn_50_f80', 0), ('p4_co_btn_50_f80r1', 0)]),
+    'p4c_ip':  table([('p4_co_btn_100_f80', 1), ('p4_co_btn_100_f80r1', 1)]),
+    'p4c_oop': table([('p4_btn_bb_100_f80', 0), ('p4_btn_bb_100_f80r1', 0)]),
+    'p4c_ip_lo': table([('p4_co_btn_50_f80', 1), ('p4_co_btn_50_f80r1', 1)]),
+    'p4a_ip':  table([('p4_btn_bb_100_f80', 1), ('p4_btn_bb_100_f80r1', 1)]),
+    'p4a_oop': table([('p4_co_btn_100_f80', 0), ('p4_co_btn_100_f80r1', 0)]),
+    'p4a_oop_lo': table([('p4_co_btn_50_f80', 0), ('p4_co_btn_50_f80r1', 0)]),
 }
 # 40 bb Caller in Position: Caller-Werte (100 bb) × Verhältnis 40/100 bb beim Eröffner je Klasse
 a, wa = T['srp_ip']; o100, _ = T['srp_ip_opener']; o40, w40 = T['srp40_ip_opener']
 T['srp40_ip'] = ([a[c] * o40[c] / o100[c] if a[c] is not None and o40[c] and o100[c] else a[c] for c in range(169)], [min(wa[c], w40[c]) if o40[c] else wa[c] for c in range(169)])
+# SPR der Messung (für die Interpolation in eqrMeas; ohne Angabe gilt 4,5 für p3)
+SPR = {'p4_ip': 1.9, 'p4_oop': 1.9, 'p4_ip_lo': 0.85, 'p4_oop_lo': 0.85, 'p4c_ip': 2.19, 'p4c_oop': 1.66, 'p4c_ip_lo': 0.85,
+       'p4a_ip': 1.66, 'p4a_oop': 2.19, 'p4a_oop_lo': 0.85}
 out = {k: {'eqr': [None if x is None else round(x, 4) for x in v[0]], 'w': [round(x, 3) for x in v[1]]} for k, v in T.items()}
+for k, v in SPR.items(): out[k]['spr'] = v
 json.dump(out, open(os.path.join(D, 'eqr.json'), 'w'))
 NM = 'AKQJT98765432'
 def name(i):
