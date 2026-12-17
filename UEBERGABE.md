@@ -65,6 +65,13 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 110 (Antworten auf 4-Bets stabil)
+- Problem in 109: Die Suche nach dem Bluff-Faktor `BM` pendelte (Schritte ×1,3 / ÷1,3, die Antwort des 3-Bettors ist steil) und blieb oft auf dem zu hohen Wert stehen. Dann bluffte der 4-Bettor zu viel und der 3-Bettor verteidigte fast alles (A2s–A4s, 44 callen, bis 97 % Verteidigung).
+- `solveDown`: Bisektion auf `BM` im Bereich 0,5 bis `T.bmMax`=2 (höchstens doppelt so viele Bluffs wie die Regel), Ziel Mittel-EV der Bluffs ±TOL/2; genommen wird der Punkt mit dem kleinsten Betrag.
+- Antwort auf die 4-Bet mit eigenem `T.tau4`=0,2 (statt 0,1): knappe Hände werden gemischt, statt zwischen Nachbarn zu kippen (99 Jam, TT Call, 88 Fold).
+- Realisierung in 4-Bet-Pots: Tabellen nach Handgruppen geglättet (`grp`/`smooth` in `tools/eqr_table.py`: Paare hoch/mittel/klein, Ax suited hoch/mittel/Wheel, Ax offsuit, suited Broadways, Suited Connectors, sonstige); fehlende Klassen bekommen das Gruppenmittel. Neue tiefe Messpunkte bei 200 bb (`p4_co_btn_200`, SPR 4,85; `p4_btn_bb_200`, SPR 3,81; 40 Flops aus `tools/flops80.py 40`, Lauf `calib/run_p4c.sh`, ~17 min) als Tabellen `p4c_*_hi`/`p4a_*_hi`. In 4-Bet-Pots (`'c'`/`'a'`) zählen nur noch 4-Bet-Messungen; die 3-Bet-Pot-Tabelle (alte 16 Flops) nur als Ersatz.
+- `tools/scenarios_p4.js`: `P4_STACKS=200 P4_F80=1` erzeugt die tiefen Szenarien. Test `tests3/t_p4b.py` (Verteidigung und Auffälligkeiten über 6–9 Spieler und 50–200 bb).
+
 ### Neu in Version 109 (4-Bet-Pots gemessen, Zahnrad-Einstellungen)
 - Problem: Bei wenig Geld hinter dem Pot (SPR unter ~4,5, also 4-Bet-Pots) zog die Realisierung Richtung 1 (`k=spr/4.5`). Gegen 4-Bets sahen Calls mit dominierten Händen viel zu gut aus (65s bei 50 bb +1,5 bb, AJo bei 100 bb +2,3 bb), IP-3-Bettoren verteidigten in den Charts 94–100 % gegen 4-Bets.
 - Neue Kalibrierung: `tools/scenarios_p4.js` erzeugt 4-Bet-Pot-Szenarien aus den Charts (CO 4-bettet gegen BTN bei 100 und 50 bb, BTN 4-bettet gegen BB bei 100 bb). `tools/flops80.py` zieht 80 repräsentative Flops (alle 1755 Flop-Klassen nach Gewicht, systematisch über Textur und Höhe); die alten 16 Flops waren zu stark auf tiefe, verbundene Boards ausgerichtet (65s IP bei 50 bb: 0,92 mit 16 Flops, 0,70 mit 80). Lauf: `calib/run_p4b.sh` (~10 min), Eingaben `calib/p4_*_f80.json`, Ergebnisse `calib/out_p4_*_f80.json`. Zwei Runden, gepoolt: erst mit den v108-Ranges (`out_p4_*_f80r1.json`), dann mit den daraus entstandenen Charts (`out_p4_*_f80.json`); so bleiben auch Hände gemessen, die nach der Korrektur nicht mehr callen.

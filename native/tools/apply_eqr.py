@@ -9,15 +9,16 @@ TAB = json.dumps(eqr, separators=(',', ':'))
 
 MEAS = r'''
 /* Gemessene Equity-Realisierung je Handklasse (Solver-Kalibrierung, tools/calib):
-   srp = Single-Raised-Pot (100 bb, SPR ~16; srp40: 40 bb, SPR ~7), p3 = 3-Bet-Pot (SPR ~4–6), p4 = 4-Bet-Pot (SPR ~0,85 bzw. ~1,9), ip/oop = Position */
+   srp = Single-Raised-Pot (100 bb, SPR ~16; srp40: 40 bb, SPR ~7), p3 = 3-Bet-Pot (SPR ~4–6), p4 = 4-Bet-Pot (SPR ~0,85 / ~1,9 / ~3,8–4,85; geglättet nach Handgruppen), ip/oop = Position */
 const EQR_T=__TAB__;
 function eqrMeas(i,role,spr,p3){
   const pick=k=>{const t=EQR_T[k]; if(!t||t.eqr[i]==null||!(t.w[i]>0)) return null; return [t.eqr[i],t.w[i]];};
   const ip=role==='ip';
   if(p3){ /* 3-/4-Bet-Pots: Messpunkte nach SPR (50-bb-4-Bet ~0,85, 100-bb-4-Bet ~1,7–2,2, 3-Bet ~4,5), dazwischen linear.
              p3='c': Caller im 4-Bet-Pot, p3='a': 4-Bettor; sonst gemischte Tabellen */
-    const r=p3==='c'||p3==='a'?'p4'+p3:'p4',sd=ip?'_ip':'_oop';
-    const A=[r+sd+'_lo',r+sd,'p3'+sd].map(k=>{const v=pick(k); return v&&[EQR_T[k].spr||4.5,v];}).filter(Boolean);
+    const r4=p3==='c'||p3==='a',r=r4?'p4'+p3:'p4',sd=ip?'_ip':'_oop',an=ks=>ks.map(k=>{const v=pick(k); return v&&[EQR_T[k].spr||4.5,v];}).filter(Boolean).sort((x,y)=>x[0]-y[0]);
+    let A=r4?an([r+sd+'_lo',r+sd,r+sd+'_hi']):an([r+sd+'_lo',r+sd,'p3'+sd]);   /* 4-Bet-Pots: nur 4-Bet-Messungen (50/100/200 bb), 3-Bet-Pot nur als Ersatz */
+    if(!A.length&&r4) A=an(['p3'+sd]);
     if(!A.length) return null;
     const s0=A[0][0],v0=A[0][1][0];
     if(spr<=s0) return [v0>1?1+(v0-1)*spr/s0:1-(1-v0)*Math.min(1,spr/0.85),A[0][1][1]];   /* Mehrwert schrumpft mit dem SPR, der Abschlag erst unter 0,85 */
