@@ -1988,7 +1988,7 @@ function gradePost(a,eq,toCall,pot,st,heroIP,frac,heroAgg){
 /* ---------- Solver-Bewertung ab dem Flop ---------- */
 const cardTxt=c=>'23456789TJQKA'[c>>2]+SUIT[c&3];
 /* Nativer Solver (PC-Programm): voller Spielbaum mit allen Turn- und River-Karten, alle Kombos mit echtem Gewicht */
-const NBUDGET=[15000,6000,2000],NVBUDGET=[4000,2500,1000];
+const NBUDGET=[15000,6000,2000],NVBUDGET=[6000,3500,1500];   /* Gegner hat seit Version 107 dieselben Optionen wie du, daher etwas mehr Zeit */
 /* Vorausrechnungen setzen beim Durchspielen einen festen Zufall. Während einer Wartezeit darf der nicht an anderen Abläufen
    (laufende Hand, aktueller Spot) hängen bleiben: beim Warten normaler Zufall, danach wieder der eigene. */
 const RANDOM0=Math.random;
@@ -2237,20 +2237,23 @@ async function postflop(ctx){
         else{const add=o.to-hb; hs-=add; T.pot+=add; hb=o.to; raises++; actor='v';}
       }else{
         const toCall=hb-vb,c={toCall,pot:T.pot,street:st,agg:ctx.agg==='vill',canRaise:raises<2&&vs>toCall&&hs>0};
-        let act=null;
+        let act=null,vpick=null;
         const live=!ctx.drill||ctx.drill.live,t0=performance.now();
         if(SET.solver&&live){
           /* Gegner entscheidet mit dem Solver: dieselbe Rechnung aus seiner Sicht, Aktion nach der Lösung für seine Hand */
+          /* Gegner hat dieselben Optionen wie du: Bets nach betSizes (Flop 10 %, ⅓, ¾, 1¼, 2½ Pot), All-in, Raises 2,5×, 4× und All-in */
           const vo=[],keys=[];
           if(toCall>0){vo.push({a:'fold'},{a:'call'}); keys.push('fold','call');
-            if(c.canRaise){const R=Math.min(r5(hb*2.5),vb+vs); if(R>hb){vo.push({a:'raise',to:R}); keys.push('raise');}}}
+            if(c.canRaise){const cap=vb+vs; let lastR=hb;
+              for(const m of [2.5,4,999]){const R=m>100?(cap<=(T.pot+toCall)*3?cap:0):Math.min(r5(hb*m),cap); if(R>lastR){lastR=R; vo.push({a:'raise',to:R}); keys.push('raise');}}}}
           else{vo.push({a:'check'}); keys.push('check'); let last=0;
-            for(const [f,k] of [[0.33,'betS'],[0.75,'betB']]){const am=Math.min(vs,r5(T.pot*f)); if(am>last&&hs>0){last=am; vo.push({a:'bet',amt:am}); keys.push(k);}}}
+            if(hs>0){for(const [f] of betSizes(st)){const am=Math.min(vs,r5(T.pot*f)); if(am>last){last=am; vo.push({a:'bet',amt:am}); keys.push('bet');}}
+              if(vs>last&&vs<=T.pot*4){vo.push({a:'bet',amt:vs}); keys.push('bet');}}}
           const vjob=vo.length>1?startSolve({board:board.slice(),street:st,pot:T.pot,stack:[vs,hs],bet:[vb,hb],raises,heroIP:!heroIP,checked:checks>0,opts:vo,hC:vC,vC:hC,hero:vh,cap:[110,110,200],minIt:[25,20,60],budgetMs:NVBUDGET[st],prefetch:!!ctx.dry,pop:POPM?'v':undefined}):null;
           if(vjob){
             const r0=await holdRnd(vjob.ready(0)).catch(()=>null); if(dead()){vjob.stop(); await new Promise(()=>{});}
             if(r0&&r0.freq&&r0.freq.length===keys.length){let x=Math.random(),k=0; for(;k<r0.freq.length-1;k++){if(x<r0.freq[k]) break; x-=r0.freq[k];}
-            act=keys[k]; try{await holdRnd(vjob.finish(k));}catch(e){}}
+            act=keys[k]; vpick=vo[k]; try{await holdRnd(vjob.finish(k));}catch(e){}}
             if(dead()) await new Promise(()=>{});
           }
         }
@@ -2263,8 +2266,8 @@ async function postflop(ctx){
         if(act==='fold') return 'vfold';
         if(act==='call'){vs-=toCall; vb=hb; T.pot+=toCall; plog(`${NAMES[st]}: ${POS[v]} callt.`); return 'next';}
         if(act==='check'){plog(`${NAMES[st]}: ${POS[v]} checkt.`); checks++; if(checks===2) return 'next'; actor='h';}
-        else if(act==='raise'){const R=Math.min(r5(hb*2.5),vb+vs),add=R-vb; vs-=add; T.pot+=add; vb=R; raises++; plog(`${NAMES[st]}: ${POS[v]} raist auf ${fmt(R)} bb.`); actor='h';}
-        else{const amt=Math.min(vs,r5(T.pot*(act==='betS'?0.33:0.75))); vs-=amt; vb=amt; T.pot+=amt; plog(`${NAMES[st]}: ${POS[v]} setzt ${fmt(amt)} bb.`); actor='h';}
+        else if(act==='raise'){const R=vpick&&vpick.to!=null?vpick.to:Math.min(r5(hb*2.5),vb+vs),add=R-vb; vs-=add; T.pot+=add; vb=R; raises++; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'raist auf'} ${fmt(R)} bb.`); actor='h';}
+        else{const amt=vpick&&vpick.amt!=null?vpick.amt:Math.min(vs,r5(T.pot*(act==='betS'?0.33:0.75))); vs-=amt; vb=amt; T.pot+=amt; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'setzt'} ${fmt(amt)} bb.`); actor='h';}
       }
     }
   }

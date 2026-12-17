@@ -65,6 +65,11 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 107 (Gegner mit denselben Optionen)
+- Der Gegner entscheidet am Zug mit derselben Auswahl wie du: Bets nach `betSizes(st)` plus All-in (bis 4× Pot), gegen eine Bet Fold, Call und Raises auf 2,5×, 4× und All-in (nur bis 3× Pot nach dem Call; höchstens 2 Raises je Street). Die gewählte Option wird mit ihrer Größe übernommen (`vpick`); die Faustregel ohne Solver (`policy`) bleibt bei ⅓/¾ Pot und 2,5×.
+- Im Rechenbaum (Züge nach der aktuellen Entscheidung) gelten weiter die vereinfachten Größen aus `configFor`, für beide Spieler gleich.
+- Die Gegner-Rechnung ist mit 7 statt 3 Optionen pro Iteration etwa 1,6-mal so teuer; `NVBUDGET` deshalb von 4 / 2,5 / 1 s auf 6 / 3,5 / 1,5 s (Flop/Turn/River). Test `tests3/t_vmenu.py` (Kosten), `tests3/t_vopts.py` (mitgeschnittene Gegner-Optionen im Spielen).
+
 ### Neu in Version 106 (Flop-Bet 10 % statt ½ Pot)
 - Deine Bet-Optionen kommen aus `betSizes(st)`: Flop 10 % (mindestens 1 bb, dann „Min-Bet“), ⅓, ¾, 1¼, 2½ Pot; Turn und River unverändert ⅓, ½, ¾, 1¼, 2½. Review (`rvOpts`) nutzt dieselben Größen. Gegner-Bets und die Größen im Baum (`configFor`) sind unverändert.
 - Solver: `SizeCfg::raiseSmall` (Standard 0,35 Pot nach dem Call): gegen sehr kleine Bets (bis 20 % Pot) gibt es auch dann einen normalen Raise, wenn die Street sonst nur All-in als Raise hat (Flop in Qualität „normal“). Sonst wäre die 10-%-Bet zu billig. Beispiel 1,5 bb in 17 bb: Raise auf 8,5 bb oder All-in.
