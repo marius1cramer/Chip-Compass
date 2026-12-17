@@ -505,7 +505,7 @@ html.lite #d-chart{margin-top:8px}
     <p>Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Ein All-in mit einem tiefen Stack ist dort zu groß und zählt als Ungenauigkeit; nur wenn der Raise schon 40 % deines Stacks bindet, ist das All-in selbst der Raise.</p>
     <p>Preflop wird jede Aktion mit den Charts verglichen (dieselben wie im Bereich Charts). Spielst du eine Aktion der Lösung, ist das richtig. Weichst du ab, zählt, wie viel EV (in bb) das gegenüber der besten Aktion der Lösung kostet.</p>
     <p>Ab 40 bb gelten die normalen Charts. Bei 15 bis 30 bb wird klein geraist, und die 3-Bet ist immer ein All-in. Unter 15 bb wird Push-or-Fold gespielt: All-in oder Fold, dahinter Call oder Fold. Die Ranges für kurze Stacks berechnet ein eingebauter, vereinfachter Solver (ohne Antes, höchstens ein Caller).</p>
-    <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bets von einem Drittel Pot bis zur Overbet mit 2½ Pot und All-in, gegen eine Bet Fold, Call und bis zu drei Raise-Größen. Preflop gibt es pro Aktion eine feste Größe.</p>
+    <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bets bis zur Overbet mit 2½ Pot und All-in (am Flop 10 %, ⅓ und ¾ Pot, mindestens 1 bb; am Turn und River ⅓, ½ und ¾ Pot), gegen eine Bet Fold, Call und bis zu drei Raise-Größen. Preflop gibt es pro Aktion eine feste Größe.</p>
     <p>Mit „Hand nach der Entscheidung zu Ende spielen“ (Einstellungen für den Drill) geht ein Drill-Spot nach deiner Entscheidung als normale Hand bis zum Showdown weiter. Jede weitere Entscheidung wird ebenfalls bewertet und zählt in die Drill-Statistik, das Ergebnis aber nicht in die Bilanz.</p>
     <p>Mit den Pfeilen unter dem Tisch oder den Pfeiltasten ← und → blätterst du durch die bisherigen Aktionen der laufenden Hand und siehst frühere Bets; Pos1 und Ende springen zum Anfang und zur aktuellen Situation. Im Drill zeigt „Letzte Spots“ die letzten 16 Spots als Kästchen: grün richtig, gelb Ungenauigkeit, rot Fehler (bei zu Ende gespielten Händen zählt die schlechteste Entscheidung). Ein Klick zeigt den Spot mit seiner Bewertung, „Aktueller Spot“ bringt dich zurück. Nach einer Bewertung geht es nach 5 Sekunden zum nächsten Spot; der Countdown hält an, solange du einen vergangenen Spot ansiehst, und „Nächster Spot“ springt sofort weiter.</p>
     <p>Im Drill kannst du auch Flop, Turn und River üben und die Flop-Textur aus Höhe, Farben und Struktur zusammenstellen. Als Pot-Art kannst du einfach geraiste Pots, 3-Bet-Pots und 4-Bet-Pots wählen, immer gegen einen Gegner; die Streets davor spielt der Computer für beide Seiten. Stacks unter 20 bb werden dafür auf 20 bb angehoben, für 3-Bet- und 4-Bet-Pots auf mindestens 40 bb.</p>
@@ -2121,6 +2121,8 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   return {g,q,loss,t:kind,tt:ci===bf||q<=1?QN[q]:QN[q]+': '+kind,html:h};
 }
 
+/* Bet-Größen für dich: am Flop 10 % Pot (mindestens 1 bb) statt ½ Pot, Turn und River wie bisher */
+function betSizes(st){return st===0?[[0.1,'10 % Pot'],[0.33,'⅓ Pot'],[0.75,'¾ Pot'],[1.25,'1¼ Pot'],[2.5,'2½ Pot']]:[[0.33,'⅓ Pot'],[0.5,'½ Pot'],[0.75,'¾ Pot'],[1.25,'1¼ Pot'],[2.5,'2½ Pot']];}
 async function postflop(ctx){
   const {T,d,hi,v,hands,finish,draw,say}=ctx,hero=hands[hi],vh=hands[v];
   const plog=ctx.plog||plogMain,pid=playId,dead=()=>ctx.alive?!ctx.alive():playId!==pid;
@@ -2158,7 +2160,7 @@ async function postflop(ctx){
         if(toCall<=0){
           let last=0;
           opts.push({k:'call',a:'check',label:'Check'});
-          for(const [f,l] of [[0.33,'⅓ Pot'],[0.5,'½ Pot'],[0.75,'¾ Pot'],[1.25,'1¼ Pot'],[2.5,'2½ Pot']]){const am=Math.min(hs,r5(T.pot*f)); if(am>last){last=am; opts.push({k:'raise',a:'bet',amt:am,label:am>=hs?'All-in':'Bet '+fmt(am),sub:am>=hs?fmt(am)+' bb':l});}}
+          for(const [f,l] of betSizes(st)){const am=Math.min(hs,r5(T.pot*f)); if(am>last){last=am; opts.push({k:'raise',a:'bet',amt:am,label:am>=hs?'All-in':'Bet '+fmt(am),sub:am>=hs?fmt(am)+' bb':f===0.1&&T.pot*0.1<1?'Min-Bet':l});}}
           
           if(hs>last&&hs<=T.pot*4) opts.push({k:'raise',a:'bet',amt:hs,label:'All-in',sub:fmt(hs)+' bb'});
           say(`${NAMES[st]}: Du hast ${made}.${checks?` ${POS[v]} checkt.`:''}`);
@@ -3585,7 +3587,7 @@ function rvOpts(c){
   const r5=x=>Math.max(0.5,Math.round(x*2)/2);
   if(toCall<=0){
     opts.push({k:'call',a:'check',label:'Check'}); let last=0;
-    for(const [f,l] of [[0.33,'⅓ Pot'],[0.5,'½ Pot'],[0.75,'¾ Pot'],[1.25,'1¼ Pot'],[2.5,'2½ Pot']]){const am=Math.min(hs,r5(pot*f)); if(am>last){last=am; opts.push({k:'raise',a:'bet',amt:am,label:am>=hs?'All-in':'Bet '+fmt(am),sub:am>=hs?fmt(am)+' bb':l});}}
+    for(const [f,l] of betSizes(c.st)){const am=Math.min(hs,f===0.1?Math.max(1,r5(pot*f)):r5(pot*f)); if(am>last){last=am; opts.push({k:'raise',a:'bet',amt:am,label:am>=hs?'All-in':'Bet '+fmt(am),sub:am>=hs?fmt(am)+' bb':l});}}
     if(hs>last&&hs<=pot*4) opts.push({k:'raise',a:'bet',amt:hs,label:'All-in',sub:fmt(r1(hs))+' bb'});
   }else{
     opts.push({k:'fold',a:'fold',label:'Fold'},{k:'call',a:'call',label:'Call',sub:fmt(r1(Math.min(toCall,hs)))+' bb'});

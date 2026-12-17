@@ -1,4 +1,5 @@
 #include "solver.hpp"
+#include <cstdlib>
 #include <algorithm>
 #include <cstring>
 #include <cmath>
@@ -152,7 +153,8 @@ int Solver::build(int street, uint64_t bmask, double pot0, const double* stackIn
     acts.push_back({2, 0});
     if (raises < cfg.maxRaises && stackIn[me] > toCall + 1e-9 && stackIn[op] > 1e-9) {
       std::vector<double> tos;
-      for (double x : cfg.raise[street]) {
+      const bool small = cfg.raise[street].empty() && toCall <= 0.2 * (curPot - toCall) + 1e-9;
+      for (double x : small ? cfg.raiseSmall : cfg.raise[street]) {
         double to = betIn[op] + x * (curPot + toCall);
         if (to - betIn[me] >= cfg.allinThresh * stackIn[me] + toCall * 0 || to >= capTo) to = capTo;
         tos.push_back(to);
@@ -880,17 +882,20 @@ void Solver::popAdjust(const Node& n, int p, const float* reach, float* sig) {
   }
   const double pot = pot0_ + n.spent[0] + n.spent[1];
   const int st = n.street;
+  // Zum Nachprüfen einzelner Regeln: POKER_POP_RULES als Bitmaske (1 River-Bets, 2 River-Raises, 4 Flop/Turn-Raises,
+  // 8 Turn-Folds, 16 Turn-Overbets), Standard alle
+  static const int rules = [] { const char* e = getenv("POKER_POP_RULES"); return e ? atoi(e) : 31; }();
   for (int a = 0; a < A; a++) {
     const Act& x = n.acts[a];
     float thr = 0, keep = 1; int to = -1;
     if (x.kind == 3) {
       const double frac = pot > 0 ? x.amt / pot : 1;
-      if (st == 2 && frac >= 0.6) { thr = 0.5f; keep = 0.4f; to = iCheck; }
-      else if (st == 1 && frac >= 0.99) { thr = 0.5f; keep = 0.5f; to = iCheck; }
+      if (st == 2 && frac >= 0.6 && (rules & 1)) { thr = 0.5f; keep = 0.4f; to = iCheck; }
+      else if (st == 1 && frac >= 0.99 && (rules & 16)) { thr = 0.5f; keep = 0.5f; to = iCheck; }
     } else if (x.kind == 4) {
-      if (st == 2) { thr = 0.5f; keep = 0.3f; to = iFold; }
-      else { thr = 0.5f; keep = 0.4f; to = -2; }
-    } else if (x.kind == 2 && st == 1 && iFold >= 0) { thr = 0.4f; keep = 0.65f; to = iFold; }
+      if (st == 2) { if (rules & 2) { thr = 0.5f; keep = 0.3f; to = iFold; } }
+      else if (rules & 4) { thr = 0.5f; keep = 0.4f; to = -2; }
+    } else if (x.kind == 2 && st == 1 && iFold >= 0 && (rules & 8)) { thr = 0.4f; keep = 0.65f; to = iFold; }
     if (keep >= 1) continue;
     float* sg = sig + size_t(a) * np;
     for (int j = 0; j < np; j++) {

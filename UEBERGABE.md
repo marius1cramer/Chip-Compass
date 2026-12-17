@@ -65,6 +65,12 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 106 (Flop-Bet 10 % statt ½ Pot)
+- Deine Bet-Optionen kommen aus `betSizes(st)`: Flop 10 % (mindestens 1 bb, dann „Min-Bet“), ⅓, ¾, 1¼, 2½ Pot; Turn und River unverändert ⅓, ½, ¾, 1¼, 2½. Review (`rvOpts`) nutzt dieselben Größen. Gegner-Bets und die Größen im Baum (`configFor`) sind unverändert.
+- Solver: `SizeCfg::raiseSmall` (Standard 0,35 Pot nach dem Call): gegen sehr kleine Bets (bis 20 % Pot) gibt es auch dann einen normalen Raise, wenn die Street sonst nur All-in als Raise hat (Flop in Qualität „normal“). Sonst wäre die 10-%-Bet zu billig. Beispiel 1,5 bb in 17 bb: Raise auf 8,5 bb oder All-in.
+- Folge: Flop-Spots aus dem mitgelieferten Spot-Paket passen nicht mehr (andere Optionen), sie werden beim ersten Mal neu gerechnet und dann gespeichert. Turn und River passen weiter.
+- Zum Nachprüfen des Exploit-Modus: Umgebungsvariable `POKER_POP_RULES` (Bitmaske, 1 River-Bets, 2 River-Raises, 4 Flop/Turn-Raises, 8 Turn-Folds, 16 Turn-Overbets; Standard 31). Test `tests3/t_pop_rules.py`; Ergebnis für A♦Q♥ auf 9♠6♦3♣: der Vorteil der Bet kommt aus weniger Check-Raise-Bluffs und weniger großen Bluffs am Turn/River, die Turn-Fold-Regel spielt dort kaum eine Rolle. Tests `tests3/t_small.py`, `tests3/t_flop10.py`.
+
 ### Neu in Version 105 (Exploit-Bewertung postflop relativ zu GTO)
 - Postflop im Exploit-Modus wie preflop: `popRes()` (beim Abholen des Ergebnisses in `startSolveNative`) bewertet je Aktion `Wert = (GTO spielt sie ≥ 5 % ? bester EV dieser Aktionen : min(EV_GTO, bester EV)) + (EV_Population − EV_GTO)`. Damit zählen Rest-Unterschiede der GTO-Lösung zwischen gemischt gespielten Aktionen (Rechenungenauigkeit) nicht als Fehler, nur der Gewinn durch die Population. Beispiel vom Nutzer: T9s am Flop gegen eine Bet, GTO Call 92 % / Raise 6 7 %, EVs 3,2 / 2,9; gegen die Population 3,95 / 3,29. Vorher „Fehler“ (0,67 bb), jetzt Raise 6 0,36 bb hinter Call („Ungenauigkeit“). Das Feedback zeigt den Gewinn je Aktion gegenüber GTO-Gegnern (`res.gain`), die rohen Population-EVs stehen in `res.evP`.
 

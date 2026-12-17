@@ -50,7 +50,7 @@ extern const unsigned char UI_HTML[];
 extern const size_t UI_HTML_LEN;
 
 static const int PORT = 8377;
-static const char* VERSION = "105";
+static const char* VERSION = "106";
 static std::string g_dir;  // Ordner der Exe
 static sqlite3* g_db = nullptr;
 static std::mutex g_dbMx;
