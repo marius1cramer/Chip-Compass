@@ -503,7 +503,7 @@ html.lite #d-chart{margin-top:8px}
   <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="p-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
-    <p>Cash Game mit 6 bis 9 Spielern. Die Stack-Größe (3 bis 200 bb) stellst du in „Spielen“ und im Drill über das Zahnrad ein, für beide Bereiche getrennt. Mit „Zufällige Stack-Größe für jeden Spieler“ bekommt jeder Spieler in jeder Hand einen eigenen Stack (deinen eigenen kannst du auf Short, Mid oder Big einschränken); es zählt dann der effektive Stack, also der kleinere der beiden beteiligten Stacks, und der überschüssige Einsatz geht zurück. Das gilt genauso im Drill. Mit der Einstellung „Nur knappe Preflop-Hände austeilen“ bekommst du nur Hände, die in deinem ersten Spot gemischt gespielt werden oder direkt an der Grenze der Range liegen. Nach deiner Preflop-Entscheidung geht es höchstens mit einem Gegner weiter, alle anderen folden.</p>
+    <p>Cash Game mit 6 bis 9 Spielern. Die Stack-Größe (3 bis 200 bb) stellst du in „Spielen“ und im Drill über das Zahnrad ein, für beide Bereiche getrennt. Mit „Zufällige Stack-Größe für jeden Spieler“ bekommt jeder Spieler in jeder Hand einen eigenen Stack (deinen eigenen kannst du auf Short, Mid oder Big einschränken); es zählt dann der effektive Stack, also der kleinere der beiden beteiligten Stacks, und der überschüssige Einsatz geht zurück. Das gilt genauso im Drill. Mit „Ab dem Flop spielen“ übernimmt der Computer in „Spielen“ deine Preflop-Entscheidungen nach Chart (ohne Bewertung); ausgeteilt werden nur Hände, mit denen du den Flop siehst, und du spielst ab dem Flop selbst. Mit der Einstellung „Nur knappe Preflop-Hände austeilen“ bekommst du nur Hände, die in deinem ersten Spot gemischt gespielt werden oder direkt an der Grenze der Range liegen. Nach deiner Preflop-Entscheidung geht es höchstens mit einem Gegner weiter, alle anderen folden.</p>
     <p>Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Maßstab ist, wie viel Equity du nach dem Raise bräuchtest, um ein All-in von hinten zu callen: unter 25 % bist du festgelegt und das All-in ist selbst der Raise (nur All-in); bei 25 bis 33 % sind Raise und All-in gleich gut; darüber ist ein All-in zu groß und zählt als Ungenauigkeit.</p>
     <p>Preflop wird jede Aktion mit den Charts verglichen (dieselben wie im Bereich Charts). Spielst du eine Aktion der Lösung, ist das richtig. Weichst du ab, zählt, wie viel EV (in bb) das gegenüber der besten Aktion der Lösung kostet.</p>
     <p>Ab 40 bb gelten die normalen Charts. Bei 15 bis 30 bb wird klein geraist, und die 3-Bet ist immer ein All-in. Unter 15 bb wird Push-or-Fold gespielt: All-in oder Fold, dahinter Call oder Fold. Die Ranges für kurze Stacks berechnet ein eingebauter, vereinfachter Solver (ohne Antes, höchstens ein Caller).</p>
@@ -1447,6 +1447,7 @@ function sampleRange(list,cap,force){
 /* ---------- Oberfläche ---------- */
 const $=s=>document.querySelector(s);
 let playId=0;
+let autoSkips=0;   /* „Ab dem Flop spielen“: neu ausgeteilte Hände in Folge */
 const sleep=ms=>{const id=playId; return new Promise(r=>setTimeout(()=>{if(id===playId) r();},window.__fast?0:ms));};
 const STACKS=[200,175,150,125,100,75,50,40,30,25,20,15,12,10,8,6,5,4,3],STACKS_R=STACKS.filter(x=>x<=100);   /* zufällige Stacks: wie bisher bis 100 bb */
 let SET={n:9,nDef:9,close:true,stack:100,rand:false,solver:true,hs:['s','m','b']};
@@ -1463,7 +1464,7 @@ if(!STACKS.includes(SET.stack)) SET.stack=100;
 if(!(SET.skipEq>=0&&SET.skipEq<=10)) SET.skipEq=3;
 /* eigene Einstellungen für Spielen (s) und Drill (d) */
 {const mk=o=>{o=o||{}; const hs=Array.isArray(o.hs)&&o.hs.length&&o.hs.every(x=>HSV[x])?o.hs:(Array.isArray(SET.hs)&&SET.hs.length&&SET.hs.every(x=>HSV[x])?SET.hs:['s','m','b']);
-  return {close:o.close!==undefined?!!o.close:SET.close!==false,rand:o.rand!==undefined?!!o.rand:!!SET.rand,full:!!o.full,auto:o.auto!==false,hs:hs.slice(),stack:STACKS.includes(o.stack)?o.stack:SET.stack};};
+  return {close:o.close!==undefined?!!o.close:SET.close!==false,rand:o.rand!==undefined?!!o.rand:!!SET.rand,full:!!o.full,flop:!!o.flop,auto:o.auto!==false,hs:hs.slice(),stack:STACKS.includes(o.stack)?o.stack:SET.stack};};
  const old=SET.L||{}; SET.L={s:mk(old.s),d:mk(old.d)};}
 const saveSet=()=>{try{localStorage.setItem('pokertrainer-set',JSON.stringify(SET));}catch(e){}};
 const blindInv=()=>POS.map((_,p)=>p===N-2?0.5:p===N-1?1:0);
@@ -1775,7 +1776,13 @@ function record(g,title,html,logText){
 /* env: nur vom Drill gesetzt. Dann läuft die Hand im Drill-Bereich, mit vorgegebenem Szenario (env.force). */
 async function playHand(env){
   const D=!!(env&&env.mode==='d'),FC=D?env.force:null; if(!D){playId++; histReset('p'); handG=null;}
-  const RL0=D&&env.real,L=D?SET.L.d:SET.L.s,want=+$(RL0?'#d-pos':'#p-pos').value,EL=D?Dv:P,zz=D?env.nap:sleep,plog=D?(t=>histNote('d',t)):plogMain,REC=D?env.record:record;
+  const RL0=D&&env.real,L=D?SET.L.d:SET.L.s,want=+$(RL0?'#d-pos':'#p-pos').value,EL=D?Dv:P,plog=D?(t=>histNote('d',t)):plogMain,REC=D?env.record:record;
+  /* „Ab dem Flop spielen“ (nur Spielen): Preflop entscheidet der Computer für dich nach Chart (Häufigkeiten), ohne Bewertung.
+     Endet die Hand vor dem Flop (du foldest, alle folden, All-in), wird ohne Zählen neu ausgeteilt. Nach 300 Versuchen in Folge
+     (z. B. bei sehr kurzen Stacks, wo fast alles All-in geht) spielst du die Hand normal. */
+  let AUTO=!D&&!!L.flop&&autoSkips<300,reached=false,firstAuto=null;
+  if(!AUTO) autoSkips=0;
+  const zz=D?env.nap:(ms=>AUTO&&!reached?Promise.resolve():sleep(ms));
   const base=FC?FC.stk:POS.map(()=>L.rand?STACKS_R[rnd(STACKS_R.length)]:L.stack),heroS=L.rand?heroStack(L):L.stack; let stk=base;
   /* effektiver Stack: beim Eröffnen gegen den größten Stack dahinter, sonst zwischen den beiden Spielern */
   const E1=p=>{let m=0; for(let q=p+1;q<N;q++) m=Math.max(m,stk[q]); return Math.min(stk[p],m);};
@@ -1792,6 +1799,9 @@ async function playHand(env){
     hands=POS.map((_,p)=>[d[p*2],d[p*2+1]]); opener=-1;
     for(let p=0;p<hi;p++) if(Math.random()<at(E1(p),()=>baseRfi(p)).r[cls(hands[p])]){opener=p;break;}
     if(opener<0&&hi===N-1) continue;
+    if(AUTO){const sp0=opener<0?at(E1(hi),()=>spRfi(hi)):resp(hi,opener).sp,c0=cls(hands[hi]),x=Math.random();
+      firstAuto=x<sp0.r[c0]?'raise':x<sp0.r[c0]+(sp0.c?sp0.c[c0]:0)?'call':null;
+      if(!firstAuto&&tries++<2000) continue; break;}
     if(L.close&&!RL0&&tries++<600&&!closeSet(opener<0?at(E1(hi),()=>spRfi(hi)):resp(hi,opener).sp)[cls(hands[hi])]) continue;
     break;
   }
@@ -1813,6 +1823,17 @@ async function playHand(env){
   const pre=async(sp,opts,rl,ty,ext)=>{
     if(rl==='Iso') rl='Raise';
     if(FC&&FC.auto.length){const a=FC.auto.shift(); hhAct(a); pref=`Du hast am ${POS[hi]} ${rl==='3-Bet'?'ge-3-bettet':'geraist'}. `; draw(); histNote('d',`Du ${rl==='3-Bet'?'3-bettest':'raist'} am ${POS[hi]}.`); return a;}
+    if(AUTO){
+      /* Aktion nach Chart-Häufigkeit; die erste Entscheidung wurde schon beim Austeilen gezogen */
+      let k=firstAuto; firstAuto=null;
+      if(!k){const r=sp.r[hc],c=sp.c?sp.c[hc]:0,x=Math.random(); k=x<r?'raise':x<r+c?'call':'fold';}
+      const o=k==='raise'?(opts.find(x=>x.a==='raise')||opts.find(x=>x.a==='allin')||opts.find(x=>x.a==='raise3')):k==='call'?(opts.find(x=>x.a==='call')||opts.find(x=>x.a==='limp')):null;
+      if(!o) return 'fold';
+      hhAct(o.a); draw();
+      const t=`Du ${o.a==='call'||o.a==='limp'?'callst':o.label==='All-in'?'gehst All-in':'raist'} am ${POS[hi]} (automatisch nach Chart).`;
+      pref=t+' '; plog(t);
+      return o.a;
+    }
     draw(); const o=await ask(EL.acts,opts); hhAct(o.a); ext=Object.assign({S:eNow,D:!!D},ext); const res=gradeMine(sp,hc,o.a,ext),{g,fr,q}=res;
     logPre(ty,POS[hi],hc,o.a,q,fr,!!closeSet(sp)[hc],eNow,D?'d':'s',res.loss); stAdd(D?'d':'p',0,g,res.loss,null);
     if(res.loss!=null){if(D){ST.dfn=(ST.dfn||0)+1; ST.dfl=(ST.dfl||0)+res.loss;} else {ST.fn=(ST.fn||0)+1; ST.fl=(ST.fl||0)+res.loss;} save(); stats();}
@@ -1820,6 +1841,7 @@ async function playHand(env){
     return o.a;
   };
   const finish=async(net,msg,reveal)=>{
+    if(AUTO&&!reached){autoSkips++; setTimeout(()=>playHand(),0); return;}   /* Hand endete vor dem Flop: neu austeilen */
     if(reveal) T.seats[reveal.p].cards=reveal.h;
     draw(); countHand(POS[hi],hn,stk[hi],net,D?'d':'s',Object.assign({sd:reveal?1:0},HH));
     if(D){pref=''; say(`${msg} Ergebnis: ${signed(net)} bb.`); return env.end();}
@@ -1829,7 +1851,7 @@ async function playHand(env){
   };
   const F={k:'fold',a:'fold',label:'Fold'},bb=x=>fmt(x)+' bb';
   const go=(v,e)=>{HH.sf=1; put(hi,e); put(v,e); return runout(T,d,hi,v,hands,finish,draw,say,e,zz);};
-  const post=(v,e,hR,vR,agg,pt)=>{pref=''; HH.sf=1;
+  const post=(v,e,hR,vR,agg,pt)=>{pref=''; HH.sf=1; if(AUTO&&!reached){reached=true; autoSkips=0; plog('Ab hier spielst du.');}
     /* realistischer Preflop-Drill: am Flop ist der Spot zu Ende (außer „Hand zu Ende spielen“ ist an) */
     if(RL0&&!L.full){draw(); say(`Preflop vorbei: du und ${POS[v]} seht den Flop.`); histNote('d',`Flop mit ${POS[v]}.`); return env.end();} return postflop(Object.assign({T,d,hi,v,hands,inv,hR,vR,agg,pt,finish,draw,say,eff:e,stk},D?env.ctx:null));};
   const win=v=>{fold(v); return finish(T.pot-inv[hi],`${POS[v]} foldet. Du gewinnst den Pot.`);};
@@ -4328,9 +4350,10 @@ function fzStats(){const el=$('#f-stats'); if(!el) return; el.className='stats h
 /* ---------- Einstellungen ---------- */
 function locUI(mode){
   const L=SET.L[mode],el=$(mode==='s'?'#p-loc':'#d-loc');
-  $(mode==='s'?'#p-loc-sum':'#d-loc-sum').textContent=(mode==='d'?'Einstellungen: ':'')+[mode==='d'&&L.pop?'GTO + Population-Exploits':null,mode==='d'&&L.real?'Preflop realistisch':null,L.rand?'zufällige Stacks':L.stack+' bb',L.close&&!(mode==='d'&&L.real)?'nur knappe Hände':null,mode==='d'&&L.full?'zu Ende spielen':null].filter(Boolean).join(', ');
+  $(mode==='s'?'#p-loc-sum':'#d-loc-sum').textContent=(mode==='d'?'Einstellungen: ':'')+[mode==='d'&&L.pop?'GTO + Population-Exploits':null,mode==='d'&&L.real?'Preflop realistisch':null,mode==='s'&&L.flop?'ab dem Flop':null,L.rand?'zufällige Stacks':L.stack+' bb',L.close&&!(mode==='d'&&L.real)&&!(mode==='s'&&L.flop)?'nur knappe Hände':null,mode==='d'&&L.full?'zu Ende spielen':null].filter(Boolean).join(', ');
   el.querySelector('.locb').innerHTML=
-    `<label class="chk"><input type="checkbox" data-k="close"${L.close?' checked':''}> Nur knappe Preflop-Hände ${mode==='s'?'austeilen':'abfragen'}</label>`+
+    (mode==='s'?`<label class="chk"><input type="checkbox" data-k="flop"${L.flop?' checked':''}> Ab dem Flop spielen: Preflop spielt der Computer für dich nach Chart, es kommen nur Hände, mit denen du den Flop siehst</label>`:'')+
+    (mode==='s'&&L.flop?'':`<label class="chk"><input type="checkbox" data-k="close"${L.close?' checked':''}> Nur knappe Preflop-Hände ${mode==='s'?'austeilen':'abfragen'}</label>`)+
     (mode==='d'?`<label class="chk"><input type="checkbox" data-k="auto"${L.auto!==false?' checked':''}> Nach der Bewertung automatisch weiter (nach 5 Sekunden)</label><label class="chk"><input type="checkbox" data-k="full"${L.full?' checked':''}> Hand nach der Entscheidung zu Ende spielen</label><label class="chk"><input type="checkbox" data-k="pop"${L.pop?' checked':''}> GTO + Population-Exploits: Gegner spielen wie die typische Spielerpopulation (3-Bets und große River-Bets fast nur Value, zu viele Folds gegen 3-Bets, Steals und am Turn); bewertet wird die beste Antwort darauf</label><label class="chk"><input type="checkbox" data-k="real"${L.real?' checked':''}> Preflop realistisch: alle Hände so oft wie am Tisch, auch klare Folds; Open-Raise, 3-Bet und 4-Bet so oft wie in echten Händen (Spot-Arten und „nur knappe Hände“ gelten dann nicht)</label>`:'')+
     `<label class="chk"><input type="checkbox" data-k="rand"${L.rand?' checked':''}> Zufällige Stack-Größe für jeden Spieler</label>`+
     (L.rand?`<p class="rng">Mein eigener Stack</p><div class="chips" style="margin:8px 0 12px">${[['s','Short (3–20 bb)'],['m','Mid (20–50 bb)'],['b','Big (50–100 bb)']].map(x=>`<button class="chip" data-h="${x[0]}" aria-pressed="${L.hs.includes(x[0])}">${x[1]}</button>`).join('')}</div>`
