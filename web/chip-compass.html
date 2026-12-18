@@ -1695,7 +1695,7 @@ function sitHTML(T,S){
     if(behind) h+=`<span class="sc">noch ${behind} hinter dir</span>`;
   }else{
     const NM=['Flop','Turn','River'][T.board.length-3];
-    h+=ag?`<span class="sc vs${ag.s.stack<=0?' allin':''}">${NM}: ${POS[ag.p]} setzt ${fmt(toCall)} bb</span>`:`<span class="sc chk">${NM}: du kannst checken</span>`;
+    h+=ag?`<span class="sc vs${ag.s.stack<=0?' allin':''}">${NM}: ${POS[ag.p]} ${ag.s.stack<=0?'geht All-in':me.bet>0?'raist auf':'setzt'} ${fmt(me.bet>0||ag.s.stack<=0?ag.s.bet:toCall)} bb</span>`:`<span class="sc chk">${NM}: du kannst checken</span>`;
     h+=`<span class="sc">SPR <b>${fmt(Math.round(eff/T.pot*10)/10)}</b></span>`;
   }
   h+=`<span class="sc eff">eff. <b>${fmt(eff)} bb</b>${S.effSeat>=0?`<small>${POS[S.effSeat]} hat weniger</small>`:''}<span class="meter" title="${DL[depth]}"><i class="${depth}" style="width:${Math.min(100,eff)}%"></i></span></span>`;
@@ -2226,6 +2226,8 @@ async function postflop(ctx){
         }else{
           opts.push({k:'fold',a:'fold',label:'Fold'},{k:'call',a:'call',label:'Call',sub:fmt(toCall)+' bb'});
           const cap=hb+hs; let lastR=vb;
+          /* nach zwei Raises auf dieser Street (Bet, Raise, Re-Raise) nur noch All-in, wie im Solver-Baum */
+          if(raises>=2&&vs>0&&cap>vb){lastR=cap; opts.push({k:'raise',a:'raise',to:cap,label:'All-in',sub:'auf '+fmt(cap)+' bb'});}
           if(raises<2&&vs>0) for(const m of [2.5,4,999]){const R=m>100?(cap<=(T.pot+toCall)*3?cap:0):Math.min(r5(vb*m),cap); if(R>lastR){lastR=R; opts.push({k:'raise',a:'raise',to:R,label:R>=cap?'All-in':'Raise',sub:'auf '+fmt(R)+' bb'});}}
           say(`${NAMES[st]}: Du hast ${made}. ${POS[v]} ${hb>0?'raist auf':'setzt'} ${fmt(vb)} bb.`);
         }
@@ -2303,6 +2305,7 @@ async function postflop(ctx){
           /* Gegner hat dieselben Optionen wie du: Bets nach betSizes (Flop 10 %, ⅓, ¾, 1¼, 2½ Pot), All-in, Raises 2,5×, 4× und All-in */
           const vo=[],keys=[];
           if(toCall>0){vo.push({a:'fold'},{a:'call'}); keys.push('fold','call');
+            if(!c.canRaise&&raises>=2&&hs>0&&vs>toCall){vo.push({a:'raise',to:vb+vs}); keys.push('raise');}
             if(c.canRaise){const cap=vb+vs; let lastR=hb;
               for(const m of [2.5,4,999]){const R=m>100?(cap<=(T.pot+toCall)*3?cap:0):Math.min(r5(hb*m),cap); if(R>lastR){lastR=R; vo.push({a:'raise',to:R}); keys.push('raise');}}}}
           else{vo.push({a:'check'}); keys.push('check'); let last=0;
@@ -3654,6 +3657,7 @@ function rvOpts(c){
   }else{
     opts.push({k:'fold',a:'fold',label:'Fold'},{k:'call',a:'call',label:'Call',sub:fmt(r1(Math.min(toCall,hs)))+' bb'});
     const cap=hb+hs; let lastR=vb;
+    if(c.raises>=2&&vs>0&&cap>vb) opts.push({k:'raise',a:'raise',to:cap,label:'All-in',sub:'auf '+fmt(cap)+' bb'});
     if(c.raises<2&&vs>0) for(const m of [2.5,4,999]){const R=m>100?(cap<=(pot+toCall)*3?cap:0):Math.min(r5(vb*m),cap); if(R>lastR){lastR=R; opts.push({k:'raise',a:'raise',to:R,label:R>=cap?'All-in':'Raise',sub:'auf '+fmt(R)+' bb'});}}
   }
   /* deine Aktion */

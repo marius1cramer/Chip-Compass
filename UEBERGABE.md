@@ -65,6 +65,10 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 113 (All-in nach Re-Raise)
+- Postflop gab es nach Bet, Raise und Re-Raise auf einer Street (`raises>=2`) keine Erhöhung mehr, auch kein All-in. Jetzt bleibt das All-in als Option: für dich in `postflop()` (Optionen gegen eine Bet), für den Gegner (`vo`, solange du noch Chips hast) und im Rückblick (`rvOpts`). Der Solver bekommt es als Wurzel-Option; danach kann der andere nur folden oder callen.
+- Situations-Chip am Flop/Turn/River: „BB raist auf 6,5 bb“ bzw. „geht All-in“ statt „setzt 4 bb“, wenn du selbst schon gesetzt hast (vorher stand dort der Betrag zum Callen als Bet). Test `tests3/t_reraise.py`.
+
 ### Neu in Version 112 (Spielen ab dem Flop)
 - Einstellung `SET.L.s.flop` im Zahnrad von „Spielen“: „Ab dem Flop spielen“. In `playHand` (nur Spielen, nicht Drill): `AUTO`. Beim Austeilen wird die erste eigene Preflop-Aktion nach Chart-Häufigkeit gezogen; Fold → neu austeilen (`firstAuto`). `pre()` entscheidet alle Preflop-Spots automatisch nach Chart (Raise → Option `raise`, sonst `allin`/`raise3`; Call → `call`/`limp`), ohne Bewertung, Statistik und Preflop-Log (`logPre`), mit Eintrag im Verlauf („automatisch nach Chart“). Endet die Hand vor dem Flop (Fold, alle folden, All-in), ruft `finish` ohne Zählen `playHand()` neu auf (`autoSkips`); ab 300 Versuchen in Folge wird die Hand normal gespielt. Bis zum Flop keine Pausen (`zz`). `post()` setzt `reached` und schreibt „Ab hier spielst du.“. „Nur knappe Preflop-Hände“ ist dann ausgeblendet. Test `tests3/t_flopstart.py`.
 
