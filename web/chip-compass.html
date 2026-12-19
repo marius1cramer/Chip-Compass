@@ -151,6 +151,7 @@ details.an[open]{padding-bottom:8px}
 .kpi.pos b{color:var(--good)}.kpi.neg b{color:var(--bad)}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;align-items:start}
 @media (max-width:820px){.sgrid{grid-template-columns:1fr}}
+.hudn{font-size:13px;color:var(--muted);margin:0 0 8px;line-height:1.35}
 .scard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .scard.wide{grid-column:1/-1}
 .scard h3{font-family:var(--cond);font-size:20px;font-weight:700;margin:0 0 8px}
@@ -1698,6 +1699,8 @@ function sitHTML(T,S){
     h+=ag?`<span class="sc vs${ag.s.stack<=0?' allin':''}">${NM}: ${POS[ag.p]} ${ag.s.stack<=0?'geht All-in':me.bet>0?'raist auf':'setzt'} ${fmt(me.bet>0||ag.s.stack<=0?ag.s.bet:toCall)} bb</span>`:`<span class="sc chk">${NM}: du kannst checken</span>`;
     h+=`<span class="sc">SPR <b>${fmt(Math.round(eff/T.pot*10)/10)}</b></span>`;
   }
+  if(!pre&&T.pt){const kind=T.pt==='4b'?'4-Bet-Pot':T.pt==='3b'?'3-Bet-Pot':T.pagg<0?'Limp-Pot':'Open-Raise-Pot';
+    h+=`<span class="sc">${kind}${T.pagg>=0?` <small>Aggressor: ${T.pagg===T.hero?'du':POS[T.pagg]}</small>`:''}</span>`;}
   h+=`<span class="sc eff">eff. <b>${fmt(eff)} bb</b>${S.effSeat>=0?`<small>${POS[S.effSeat]} hat weniger</small>`:''}<span class="meter" title="${DL[depth]}"><i class="${depth}" style="width:${Math.min(100,eff)}%"></i></span></span>`;
   if(toCall>0) h+=`<span class="sc">Call ${fmt(Math.min(toCall,me.stack))} bb <small>braucht ${pct(Math.min(toCall,me.stack)/(T.pot+Math.min(toCall,me.stack)))} Equity</small></span>`;
   return h;
@@ -2187,6 +2190,10 @@ async function postflop(ctx){
   const plog=ctx.plog||plogMain,pid=playId,dead=()=>ctx.alive?!ctx.alive():playId!==pid;
   const nap=ctx.alive?(ms=>new Promise(r=>setTimeout(()=>{if(ctx.alive()) r();},window.__fast?0:ms))):sleep;
   const heroIP=((hi+2)%N)>((v+2)%N);
+  /* Pot-Art für den Situations-Chip: Open-Raise-, 3-Bet-, 4-Bet- oder Limp-Pot und wer preflop zuletzt erhöht hat */
+  T.pt=ctx.pt||'srp'; T.pagg=ctx.agg==='hero'?hi:ctx.agg==='vill'?v:-1;
+  /* Aggressor der Vor-Street (für C-Bet-Werte): am Flop der Preflop-Aggressor, danach wer auf der letzten Street zuletzt gesetzt/erhöht hat */
+  let prevAgg=ctx.agg==='hero'?'h':ctx.agg==='vill'?'v':'',curAgg='';
   /* Drill „GTO + Population-Exploits“ (nur mit dem nativen Solver): Gegner spielt wie die Population, bewertet wird die beste Antwort */
   const POPM=!!(SET.L.d.pop&&(ctx.drill||ctx.mode==='d')&&window.ptNative);
   const eff=ctx.eff,stk=ctx.stk; let hs=eff-ctx.inv[hi],vs=hs,dp=2*N; const board=[];
@@ -2199,7 +2206,7 @@ async function postflop(ctx){
 
   async function round(st){
     const str=strengths(vC,hC,board),vi=vC.findIndex(x=>x.a===va&&x.b===vb_),sv=vi>=0?str[vi]:0.5;
-    let hb=0,vb=0,raises=0,checks=0,actor=heroIP?'v':'h';
+    let hb=0,vb=0,raises=0,checks=0,actor=heroIP?'v':'h'; curAgg='';
     const made=catName(evalHand([...hero,...board]));
     for(;;){
       sync(); T.seats[hi].bet=hb; T.seats[v].bet=vb; draw();
@@ -2213,8 +2220,8 @@ async function postflop(ctx){
           if(SET.solver){const sH=strengths(hC,vC,board); for(let i=0;i<hC.length;i++) hC[i].w*=Math.max(0.03,policy(sH[i],cc)[act]);}
           if(act==='call'){hs-=toCall; hb=vb; T.pot+=toCall; plog(`${NAMES[st]}: Du callst.`); return 'next';}
           if(act==='check'){plog(`${NAMES[st]}: Du checkst.`); checks++; if(checks===2) return 'next'; actor='v'; continue;}
-          if(act==='raise'){const R=Math.min(r5(vb*2.5),hb+hs),add=R-hb; hs-=add; T.pot+=add; hb=R; raises++; plog(`${NAMES[st]}: Du raist auf ${fmt(R)} bb.`); actor='v'; continue;}
-          const amt=Math.min(hs,r5(T.pot*(act==='betS'?0.33:0.75))); hs-=amt; hb=amt; T.pot+=amt; plog(`${NAMES[st]}: Du setzt ${fmt(amt)} bb.`); actor='v'; continue;
+          if(act==='raise'){curAgg='h'; const R=Math.min(r5(vb*2.5),hb+hs),add=R-hb; hs-=add; T.pot+=add; hb=R; raises++; plog(`${NAMES[st]}: Du raist auf ${fmt(R)} bb.`); actor='v'; continue;}
+          const amt=Math.min(hs,r5(T.pot*(act==='betS'?0.33:0.75))); hs-=amt; hb=amt; T.pot+=amt; curAgg='h'; plog(`${NAMES[st]}: Du setzt ${fmt(amt)} bb.`); actor='v'; continue;
         }
         if(toCall<=0){
           let last=0;
@@ -2281,7 +2288,7 @@ async function postflop(ctx){
           if(res) f=solverGrade(res,opts,o,eq,st,pot0,hero,heroIP&&ctx.agg==='hero');
         }
         if(f.q===undefined) f.q=f.g==='best'?0:f.g==='ok'?2:3;
-        logPost({s:st,pt:ctx.pt||'srp',ip:heroIP?1:0,ag:ctx.agg==='hero'?1:0,fb:toCall>0?1:0,tx:texOf(board),hs:(evalHand([...hero,...board])/M)|0,sp:hs/pot0<2?0:hs/pot0<6?1:2,k:grp(ctx.eff),m:ctx.mode||(ctx.drill?'d':'s'),q:f.q,kd:f.q>0&&f.t!=='Beste Aktion'?f.t:'',l:f.loss,lp:f.loss!==undefined?f.loss/pot0:undefined,a:actBucket(o,pot0)});
+        logPost({s:st,pt:ctx.pt||'srp',ip:heroIP?1:0,ag:ctx.agg==='hero'?1:0,la:prevAgg==='h'?1:prevAgg==='v'?0:-1,fb:toCall>0?1:0,tx:texOf(board),hs:(evalHand([...hero,...board])/M)|0,sp:hs/pot0<2?0:hs/pot0<6?1:2,k:grp(ctx.eff),m:ctx.mode||(ctx.drill?'d':'s'),q:f.q,kd:f.q>0&&f.t!=='Beste Aktion'?f.t:'',l:f.loss,lp:f.loss!==undefined?f.loss/pot0:undefined,a:actBucket(o,pot0)});
         stAdd(ctx.drill||ctx.mode==='d'?'d':'p',st+1,f.g,f.loss,f.loss!==undefined?f.loss/pot0:null);
         if(f.loss!==undefined){const lp=f.loss/pot0,dm=ctx.drill||ctx.mode==='d';
           if(dm){ST.den++; ST.del+=f.loss; ST.dpn++; ST.dpl+=lp; ST.dr=(ST.dr||[]).concat(lp).slice(-20);}
@@ -2291,6 +2298,7 @@ async function postflop(ctx){
         if(ctx.onRange&&vC) ctx.onRange(vC.map(x=>[x.a,x.b,x.w]),board.slice(),st);
         if(ctx.drill){if(!ctx.drill.full) return 'done'; ctx.drill.live=true;}
         }
+        if(o.a==='bet'||o.a==='raise') curAgg='h';
         if(o.a==='fold') return 'hfold';
         if(o.a==='check'){checks++; if(checks===2) return 'next'; actor='v';}
         else if(o.a==='call'){hs-=toCall; hb=vb; T.pot+=toCall; return 'next';}
@@ -2328,8 +2336,8 @@ async function postflop(ctx){
         if(act==='fold') return 'vfold';
         if(act==='call'){vs-=toCall; vb=hb; T.pot+=toCall; plog(`${NAMES[st]}: ${POS[v]} callt.`); return 'next';}
         if(act==='check'){plog(`${NAMES[st]}: ${POS[v]} checkt.`); checks++; if(checks===2) return 'next'; actor='h';}
-        else if(act==='raise'){const R=vpick&&vpick.to!=null?vpick.to:Math.min(r5(hb*2.5),vb+vs),add=R-vb; vs-=add; T.pot+=add; vb=R; raises++; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'raist auf'} ${fmt(R)} bb.`); actor='h';}
-        else{const amt=vpick&&vpick.amt!=null?vpick.amt:Math.min(vs,r5(T.pot*(act==='betS'?0.33:0.75))); vs-=amt; vb=amt; T.pot+=amt; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'setzt'} ${fmt(amt)} bb.`); actor='h';}
+        else if(act==='raise'){curAgg='v'; const R=vpick&&vpick.to!=null?vpick.to:Math.min(r5(hb*2.5),vb+vs),add=R-vb; vs-=add; T.pot+=add; vb=R; raises++; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'raist auf'} ${fmt(R)} bb.`); actor='h';}
+        else{curAgg='v'; const amt=vpick&&vpick.amt!=null?vpick.amt:Math.min(vs,r5(T.pot*(act==='betS'?0.33:0.75))); vs-=amt; vb=amt; T.pot+=amt; plog(`${NAMES[st]}: ${POS[v]} ${vs<=1e-9?'geht All-in mit':'setzt'} ${fmt(amt)} bb.`); actor='h';}
       }
     }
   }
@@ -2343,7 +2351,7 @@ async function postflop(ctx){
     else{vC=vC.filter(x=>!dead[x.a]&&!dead[x.b]); hC=hC.filter(x=>!dead[x.a]&&!dead[x.b]);}
     if(ctx.drill&&!ctx.drill.live&&hs<=0) return 'abort';
     if(hs>0){
-      const r=await round(st);
+      const r=await round(st); prevAgg=curAgg;
       if(r==='prefetch') return 'prefetch';
       if(ctx.drill&&!ctx.drill.live){ if(r==='done') return 'done'; if(r!=='next') return 'abort'; }
       T.seats.forEach(s=>s.bet=0); sync();
@@ -2722,7 +2730,6 @@ async function drillPost(my,street,e0,opt){
     T.pot=inv.reduce((a,b)=>a+b,0); T.seats[h].cards=hh; T.seats[v].cards='back';
     if(!dry) drillSteps(h,v,stk,hh,seq.map(x=>Object.assign({},x,{text:x.p===h?x.text.replace(POS[h]+' ','Du ').replace('Du raist','Du raist').replace('Du callt','Du callst').replace('Du 3-bettet','Du 3-bettest').replace('Du 4-bettet','Du 4-bettest'):x.text})),true);
     const hist=[line],NM=['Flop','Turn','River'];
-    const intro=`${{srp:'Einfach geraister Pot','3b':'3-Bet-Pot','4b':'4-Bet-Pot'}[pt]}. Du bist am ${POS[h]}, ${fmt(e)} bb. Flop-Textur: ${label}.`;
     const nop=()=>{};
     const r=dry?await postflop({T,d,hi:h,v,hands,inv,hR,vR,agg,eff:e,stk,pt,drill:{street,full},dry:true,meta:opt.meta,acts:document.createElement('div'),fb:document.createElement('div'),alive:()=>true,
       finish:async()=>'abort',draw:nop,say:nop,plog:nop,record:nop,onDecision:seedOff}).finally(seedOff)
@@ -2730,7 +2737,8 @@ async function drillPost(my,street,e0,opt){
       finish:async(net,msg,reveal)=>{if(reveal) T.seats[reveal.p].cards=reveal.h; renderTable(Dv.table,T); countHand(POS[h],clsName(cls(hh)),Array.isArray(stk)?stk[h]:stk,net,'d'); Dv.info.textContent=`${msg} Ergebnis: ${signed(net)} bb.`; return env.end();},
       draw:()=>renderTable(Dv.table,T),
       onRange:(cs,bd,st)=>{if(my===drillId) Dv.chart.innerHTML=oppRangeHTML(POS[v],cs,bd,`So spielt ${POS[v]} an deiner Entscheidung am ${NM[st]}: seine Range nach dem Preflop und seinen bisherigen Aktionen laut Solver.`);},
-      say:t=>{Dv.info.textContent=t.startsWith(NM[street])?[intro,...hist.filter(x=>!x.startsWith(NM[street])),t].join(' '):t;},
+      /* nur die aktuelle Lage (und frühere Streets); Pot-Art, Position, Stack und Preflop-Aktionen stehen in den Chips und im Verlauf */
+      say:t=>{Dv.info.textContent=t.startsWith(NM[street])?[...hist.slice(1).filter(x=>!x.startsWith(NM[street])),t].join(' '):t;},
       plog:t=>{hist.push(t); histNote('d',t);},
       record:(g,title,html)=>{drillG=gWorse(drillG,g); markDec('d',g);
         /* Bibliotheks-Spot: Bewertung der ersten Entscheidung melden; dreimal hintereinander sehr gut = Spot wird ersetzt */
@@ -3249,7 +3257,7 @@ function hudStats(hands){
    und Spots gegen eine Bet des Aggressors. Showdown-Werte kommen aus den gespielten Händen (ab Version 97 mitgeschrieben). */
 function hudFromLog(m){
   const Z=()=>({n:0,o:0}),S={hands:0,unit:m==='d'?'Spots':'Hände',vpip:Z(),pfr:Z(),ats:Z(),tb:Z(),f3:Z(),
-    cb:[null,Z(),Z(),Z()],fcb:[null,Z(),Z(),Z()],ccb:[null,Z(),Z(),Z()],rcb:[null,Z(),Z(),Z()],wt:Z(),wsd:Z(),agg:0,act:0,pos:{}};
+    cb:[null,Z(),Z(),Z()],fcb:[null,Z(),Z(),Z()],ccb:[null,Z(),Z(),Z()],rcb:[null,Z(),Z(),Z()],wt:Z(),wsd:Z(),agg:0,act:0,dec:[0,0,0,0],pos:{}};
   const R=LOG.filter(r=>r.m===m),steal=new Set(['CO','BTN','SB']),RA=a=>a==='raise'||a==='allin'||a==='raise3';
   for(const r of R){
     if(r.s==='p'){
@@ -3263,9 +3271,11 @@ function hudFromLog(m){
       }else if(r.t==='3bet'){S.f3.o++; if(r.a==='fold') S.f3.n++;}
     }else if(typeof r.s==='number'&&r.a){
       const st=r.s+1,bet=/^(Bet|Overbet)/.test(r.a);
-      S.act++; if(bet||r.a==='Raise') S.agg++;
-      if(st<=2&&r.ag===1&&r.fb===0){S.cb[st].o++; if(bet) S.cb[st].n++;}
-      if(st<=2&&r.ag===0&&r.fb===1&&r.pt!=='mw'){S.fcb[st].o++; S.ccb[st].o++; S.rcb[st].o++;
+      S.act++; S.dec[st]++; if(bet||r.a==='Raise') S.agg++;
+      /* Aggressor der Vor-Street (ab Version 114 mitgeschrieben; ältere Einträge: Preflop-Aggressor) */
+      const la=r.la!==undefined?r.la:r.ag;
+      if(st<=2&&la===1&&r.fb===0){S.cb[st].o++; if(bet) S.cb[st].n++;}
+      if(st<=2&&la===0&&r.fb===1&&r.pt!=='mw'){S.fcb[st].o++; S.ccb[st].o++; S.rcb[st].o++;
         if(r.a==='Fold') S.fcb[st].n++; else if(r.a==='Call') S.ccb[st].n++; else if(r.a==='Raise') S.rcb[st].n++;}
     }else if(r.s==='h'&&r.sf!=null){
       if(r.sf){S.wt.o++; if(r.sd){S.wt.n++; S.wsd.o++; if(r.net>0) S.wsd.n++;}}
@@ -3295,7 +3305,8 @@ function hudRender(S,intro){
   let h=`<p class="lbl" style="margin-top:12px">${intro}</p>`;
   h+='<div class="kpis hudkpis">'+ring('VPIP',S.vpip,'freiwillig gespielt')+ring('PFR',S.pfr,'preflop geraist')+ring('ATS',S.ats,'Steal aus CO/BTN/SB')+ring('3-Bet',S.tb,'gegen einen Raise')+'</div>';
   h+='<div class="sgrid hudgrid">';
-  const st=(i,n)=>scard(n,bar('C-Bet',S.cb[i],'Du warst Aggressor der Vor-Street und konntest als Erster setzen')+bar('Fold vs C-Bet',S.fcb[i],'Gegner hat c-gebettet')+bar('Call vs C-Bet',S.ccb[i],'')+bar('Raise vs C-Bet',S.rcb[i],''));
+  const dn=i=>S.dec&&S.dec[i]?`<p class="hudn">${S.dec[i]} Entscheidungen am ${i===1?'Flop':'Turn'}, davon ${S.cb[i].o} C-Bet-Spots (du warst Aggressor der Vor-Street, niemand hat gesetzt) und ${S.fcb[i].o} gegen eine C-Bet. Die übrigen zählen hier nicht, z. B. nach einem Check auf der Vor-Street, gegen eine Donk-Bet oder nach einem Check-Raise.</p>`:'';
+  const st=(i,n)=>scard(n,dn(i)+bar('C-Bet',S.cb[i],'Du warst Aggressor der Vor-Street und konntest als Erster setzen')+bar('Fold vs C-Bet',S.fcb[i],'Gegner hat c-gebettet')+bar('Call vs C-Bet',S.ccb[i],'')+bar('Raise vs C-Bet',S.rcb[i],''));
   h+=st(1,'Flop')+st(2,'Turn');
   h+=scard('River und Showdown',bar('WTSD',S.wt,'Showdown erreicht, wenn du den Flop gesehen hast')+bar('W$SD',S.wsd,'Showdown gewonnen')+bar('TAF',{n:S.agg,o:S.act},'Anteil deiner Aktionen ab dem Flop, die Bets oder Raises sind (Checks, Calls und Folds zählen mit)')+bar('Fold vs 3-Bet',S.f3,'Du hast eröffnet, jemand hat 3-gebettet'));
   /* nach Position */

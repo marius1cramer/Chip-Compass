@@ -65,6 +65,11 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 114 (Pot-Art im Situations-Chip, Turn-C-Bet richtig gezählt)
+- `postflop()` setzt `T.pt` (srp/3b/4b) und `T.pagg` (Preflop-Aggressor, -1 bei Limp-Pot); `sitHTML` zeigt ab dem Flop einen Chip „Open-Raise-Pot / 3-Bet-Pot / 4-Bet-Pot / Limp-Pot · Aggressor: du/Position“ vor „eff.“. Test `tests3/t_potchip.py`.
+- C-Bet-Werte im HUD: bisher galt am Turn der Preflop-Aggressor als C-Bettor (auch nach gechecktem Flop), entgegen der Beschreibung. Jetzt schreibt `logPost` `la` mit (Aggressor der Vor-Street: 1 du, 0 Gegner, -1 niemand; geführt über `prevAgg`/`curAgg` in `postflop`). `hudFromLog` nutzt `la`, bei alten Einträgen weiter `ag`. Jede Street-Karte nennt die Zahl der Entscheidungen und wie viele davon C-Bet-Spots bzw. Spots gegen eine C-Bet sind (`S.dec`, `.hudn`). Test `tests3/t_hudturn.py`.
+- Postflop-Drill: Die Infozeile zeigt nur noch die aktuelle Lage (und frühere Streets), ohne „4-Bet-Pot. Du bist am …, … bb. Flop-Textur: …“ und ohne die Preflop-Aktionen; die stehen im Chip bzw. im Verlauf (`say` in `drillPost`, `hist.slice(1)`). Test `tests3/t_drillinfo.py`.
+
 ### Neu in Version 113 (All-in nach Re-Raise)
 - Postflop gab es nach Bet, Raise und Re-Raise auf einer Street (`raises>=2`) keine Erhöhung mehr, auch kein All-in. Jetzt bleibt das All-in als Option: für dich in `postflop()` (Optionen gegen eine Bet), für den Gegner (`vo`, solange du noch Chips hast) und im Rückblick (`rvOpts`). Der Solver bekommt es als Wurzel-Option; danach kann der andere nur folden oder callen.
 - Situations-Chip am Flop/Turn/River: „BB raist auf 6,5 bb“ bzw. „geht All-in“ statt „setzt 4 bb“, wenn du selbst schon gesetzt hast (vorher stand dort der Betrag zum Callen als Bet). Test `tests3/t_reraise.py`.
