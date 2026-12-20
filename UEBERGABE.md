@@ -65,6 +65,18 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 116 (PC: Platz besser genutzt, weniger Scrollen)
+Wunsch: „ohne viel Scrollen alles Wichtige sehen, in der PC-Variante wird Platz schlecht genutzt“.
+- **Ab 1500 px Breite drei Spalten** in Spielen, Drill, Freizeit-Tisch und Review (`.wrap` max. 1840 px statt 1280):
+  Tisch | Bewertung | dritte Spalte `.pside2`. Ein kleines Skript (matchMedia 1500 px) verschiebt `#d-chart` (Lösungs-Chart
+  und Range des Gegners), `#p-strip` + Verlauf (Spielen, Verlauf dort offen), Handlisten im Review in `.pside2` und beim
+  Verkleinern über Kommentar-Platzhalter zurück. IDs bleiben gleich, kein JS-Code musste angepasst werden.
+- **Statistikzeile**: „Je Street“ steht am PC rechts in derselben Zeile (aufgeklappt über die volle Breite).
+- **Niedrige Fenster (≤ 820 px Höhe)**: kleinerer Kopf, Tisch mit weniger Rand, Aktionsleiste kompakter; 1366×768 ohne Scrollen.
+- **Charts**: Raster bis 900 px, an die Fensterhöhe angepasst; ab 1500 px „So viele Hände öffnet …“ als dritte Spalte.
+- **Statistik**: ab 1500 px drei Spalten, Bilanz-Verlauf und Trend über zwei Spalten (`grid-auto-flow:dense`).
+- Handy-Layout unverändert (alle Regeln ab 1000 px).
+
 ### Neu in Version 115 (Bedienung aufgeräumt, 4.685 Spots im Handy-Paket)
 Der Nutzer hat die App als neuer Nutzer durchspielen lassen und alle 10 gefundenen Punkte umsetzen lassen:
 - **Handy: Kurzbewertung in der Aktionsleiste** (`.fbpeek`, MutationObserver auf `#p-fb`/`#d-fb`/`#f-fb`): zeigt Stufe und
