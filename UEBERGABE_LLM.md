@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 20.12.2026, Version 116)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 20.12.2026, Version 117)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. Die Einzelheiten jeder Version stehen in `UEBERGABE.md` (Abschnitte
@@ -38,7 +38,7 @@ Drei Auslieferungen aus einer Quelle:
   Bei Bewertungsfragen erst prüfen, ob die App recht hat (nachrechnen), dann ehrlich erklären oder korrigieren.
   Eigene Fehler offen zugeben (er rechnet nach).
 - Ziel immer: **so nah an GTO wie möglich, aber nicht zu langsam.**
-- **Jede Änderung = neue Version** (Zähler in `native/app/main.cpp`, `static const char* VERSION = "116";`).
+- **Jede Änderung = neue Version** (Zähler in `native/app/main.cpp`, `static const char* VERSION = "117";`).
   Danach immer:
   1. Abschnitt „### Neu in Version N (…)“ oben in `UEBERGABE.md` (unter „## 0“, vor der vorigen Version),
   2. kompletter Build (PC-Zip, APK),
@@ -130,7 +130,7 @@ rm -rf web native && cp -a <quellcode>/web web && cp -a <quellcode>/native nativ
 find web native -name "*.keystore" -delete            # NIE den Keystore committen
 git checkout web/logo/chip-compass-logo.png          # liegt nur im Repo (README-Bild)
 cp <quellcode>/UEBERGABE.md . ; cp chip-compass.apk chip-compass-pc.zip downloads/
-sed -i '1s/Version 115/Version 116/' downloads/LIESMICH.md
+sed -i '1s/Version 116/Version 117/' downloads/LIESMICH.md
 git add web native UEBERGABE.md downloads            # gezielt, nicht -A (keine Arbeitsordner mitnehmen)
 git commit -m "Version N: …"  &&  git push origin main
 ```
@@ -201,6 +201,7 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 | Version | Inhalt |
 |---|---|
+| 117 | Ab dem Flop: Aktionen mit ≥ 15 % Solver-Häufigkeit (`MIXF`) zählen mit 0 bb Verlust als Bester Zug |
 | 116 | PC: ab 1500 px drei Spalten (Tisch, Bewertung, Chart/Range bzw. Verlauf), kompakter Kopf bei niedrigen Fenstern, Charts/Statistik breiter |
 | 115 | Bedienung: Kurzbewertung in der Handy-Leiste, Aktionsleiste am Laptop fest, kompakte Statistik über dem Tisch, Stack-Wahl in Charts, Fortgeschrittene Einstellungen eingeklappt, pro 100 Entscheidungen, Hilfetexte nativ, leeres Review; Spot-Paket 4.685 Spots (APK ~40 MB) |
 | 114 | Chip „Open-Raise-/3-Bet-/4-Bet-/Limp-Pot · Aggressor“ ab dem Flop; Turn-C-Bet im HUD nur nach Bet auf der Vor-Street, Karten nennen Zahl der Entscheidungen; Postflop-Drill-Infozeile ohne Pot/Preflop-Text |

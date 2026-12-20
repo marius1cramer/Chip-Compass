@@ -2196,6 +2196,8 @@ if(window.ptNative) document.documentElement.classList.add('nat');
 /* Gemischte Aktionen: In einer exakten Lösung haben alle Aktionen, die der Solver mit einer Hand spielt, denselben EV.
    EV-Unterschiede zwischen ihnen kommen nur von der begrenzten Rechengenauigkeit. Spielt der Solver deine Aktion selbst
    zu mindestens 15 %, ist sie höchstens ein guter Zug daneben, ab 5 % höchstens eine Ungenauigkeit. */
+/* v117: Aktionen, die der Solver mindestens so oft spielt, sind Teil des Gleichgewichts: 0 bb Verlust, Bester Zug */
+const MIXF=0.15;
 const mixCap=(q,f)=>f>=0.15?Math.min(q,1):f>=0.05?Math.min(q,2):q;
 /* Unsicherheit der Rechnung als Anteil vom Pot: Ist die Lösung noch weit von GTO entfernt (Abstand über 3 % vom Pot),
    schwanken die EVs; Unterschiede bis zur Hälfte des Überschusses zählen dann nicht als Fehler. */
@@ -2203,7 +2205,7 @@ const uncPot=res=>res&&res.expl>3?(res.expl-3)/200:0;
 function solverQ(res,opts,ci,st,pot,cb){
   const {freq,ev}=res; let bf=0,be=-1e9;
   for(let k=0;k<opts.length;k++){if(freq[k]>freq[bf]) bf=k; if(ev[k]>be) be=ev[k];}
-  const lp=Math.max(0,Math.max(0,be-ev[ci])/pot-uncPot(res)),m=STREETM[st],o=opts[ci];
+  const lp=freq[ci]>=MIXF?0:Math.max(0,Math.max(0,be-ev[ci])/pot-uncPot(res)),m=STREETM[st],o=opts[ci];
   let q=ci===bf||lp<=0.005?0:lp<=0.015*m||(freq[ci]>=0.05&&lp<=0.04*m)?1:lp<=0.05*m?2:lp<=0.15*m?3:4;
   if(!window.ptNative&&cb&&st===0&&o.a==='bet'&&o.amt<=pot*0.55&&q>1&&lp<=0.15) q=1;
   q=mixCap(q,freq[ci]);
@@ -2215,7 +2217,7 @@ const POPPOST=['Die Population check-raist fast nur mit Value, gibt den Turn zu 
 function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   const ci=opts.indexOf(o),{freq,ev}=res; let bf=0,be=-1e9;
   for(let k=0;k<opts.length;k++){if(freq[k]>freq[bf]) bf=k; if(ev[k]>be) be=ev[k];}
-  const loss=Math.max(0,be-ev[ci]),b=opts[bf],unc=uncPot(res);
+  const mixed=freq[ci]>=MIXF,loss=mixed?0:Math.max(0,be-ev[ci]),b=opts[bf],unc=uncPot(res);
   const lp=Math.max(0,loss/pot-unc),m=STREETM[st];
   let q=ci===bf||lp<=0.005?0:lp<=0.015*m||(freq[ci]>=0.05&&lp<=0.04*m)?1:lp<=0.05*m?2:lp<=0.15*m?3:4;
   const q0=q; q=mixCap(q,freq[ci]); const mixNote=q<q0;
@@ -2223,8 +2225,8 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   /* Kleine C-Bet in Position als Preflop-Aggressor am Flop: echte Solver spielen das sehr oft, der vereinfachte Flop-Baum unterschätzt es */
   let cbNote=false;
   if(!window.ptNative&&cb&&st===0&&o.a==='bet'&&o.amt<=pot*0.55&&q>1&&lp<=0.15){q=1; g='best'; cbNote=true;}
-  let kind='Beste Aktion';
-  if(ci!==bf){
+  let kind=mixed&&ci!==bf?'Gemischte Aktion':'Beste Aktion';
+  if(ci!==bf&&!mixed){
     const c=o.a,x=b.a;
     kind=c===x?(c==='bet'?(o.amt>b.amt?'Zu groß gesetzt':'Zu klein gesetzt'):(o.to>b.to?'Zu groß geraist':'Zu klein geraist'))
       :c==='fold'?'Zu tight gefoldet':c==='call'?(x==='fold'?'Zu loose gecallt':'Call statt Raise')
@@ -2235,11 +2237,12 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   opts.forEach((x,k)=>{h+=`<div class="sr${k===ci?' me':''}"><b>${lab(x)}</b><span class="bar"><i style="width:${freq[k]*100}%"></i></span><span>${pct(freq[k])}, EV ${signed(Math.round(ev[k]*10)/10).replace('+','')}</span></div>`;});
   if(q>0&&lp>0.005) h+=`<p>Deine Aktion kostet etwa ${fmt(Math.round(lp*1000)/10)} % des Pots (${fmt(loss)} bb) gegenüber der besten.</p>`;
   {const f2=x=>(x<0?'−':x>0?'+':'')+Math.abs(x).toFixed(2).replace('.',','),bi=opts.findIndex(x=>x.a==='fold'),ck=opts.findIndex(x=>x.a==='check'),b0=bi>=0?bi:ck;
-   h+=`<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${Math.max(0,loss).toFixed(2).replace('.',',')} bb</b>${loss>0.005?' gegenüber der besten Aktion':''}</p>`;
+   h+=`<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${Math.max(0,loss).toFixed(2).replace('.',',')} bb</b>${loss>0.005?' gegenüber der besten Aktion':mixed&&ci!==bf?' (gemischte Aktion)':''}</p>`;
    if(b0>=0) h+=`<p class="lbl">EV gegenüber ${bi>=0?'Fold':'Check'}: ${opts.map((x,k)=>`${lab(x)} ${f2(ev[k]-ev[b0])} bb`).join(' · ')}</p>`;}
   if(res.pop&&res.freqG){const g2=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1).replace('.',',');
     h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain?` Gewinn gegenüber GTO-Gegnern: ${opts.map((x,k)=>`${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.`:''} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;}
-  if(mixNote) h+=`<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}. In einer ganz genauen Lösung haben gemischt gespielte Aktionen denselben EV; der EV-Unterschied oben kommt von der noch nicht ganz genauen Rechnung.</p>`;
+  if(mixed&&ci!==bf) h+=`<p>Gemischte Aktion: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}. Im Gleichgewicht haben alle gemischt gespielten Aktionen denselben EV, deshalb zählt sie mit 0,00 bb Verlust. Die kleinen EV-Unterschiede in der Tabelle kommen von der noch nicht ganz genauen Rechnung.</p>`;
+  else if(mixNote) h+=`<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}, das ist knapp unter der Grenze für eine gemischte Aktion (${pct(MIXF)}).</p>`;
   if(cbNote) h+=`<p>Als guter Zug gewertet: Kleine C-Bets in Position spielen echte Solver sehr häufig, der vereinfachte Flop-Solver hier unterschätzt sie.</p>`;
   if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.${unc>0?` Die Rechnung ist noch ungenau: EV-Unterschiede bis etwa ${unc*pot<0.1?Math.max(0.01,unc*pot).toFixed(2).replace('.',','):fmt(Math.round(unc*pot*10)/10)} bb sind nicht aussagekräftig und zählen nicht als Fehler.`:''}</p>`;
   return {g,q,loss,t:kind,tt:ci===bf||q<=1?QN[q]:QN[q]+': '+kind,html:h};

@@ -65,6 +65,14 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 117 (gemischte Aktionen = 0 bb Verlust)
+Frage des Nutzers (Screenshot: Bet 1,5 mit 34 % als „Guter Zug“, aber „EV-Verlust 0,54 bb“, „kostet 11,3 % des Pots“): Im
+Gleichgewicht haben gemischt gespielte Aktionen denselben EV. Jetzt gilt ab dem Flop: Spielt die Lösung deine Aktion mit
+mindestens `MIXF` = 15 %, ist der Verlust 0 (in `solverQ` und `solverGrade`), die Stufe Bester Zug, `kind` „Gemischte Aktion“,
+und die Texte „kostet etwa …“ entfallen; Hinweis „Gemischte Aktion: … deshalb 0,00 bb Verlust“. Statistik/Log zählen 0.
+Zwischen 5 und 15 % bleibt alles wie bisher (Verlust wird gezeigt, `mixCap` höchstens Ungenauigkeit). Preflop unverändert
+(war schon so). Test: `native/tests3/t_mix0.py`.
+
 ### Neu in Version 116 (PC: Platz besser genutzt, weniger Scrollen)
 Wunsch: „ohne viel Scrollen alles Wichtige sehen, in der PC-Variante wird Platz schlecht genutzt“.
 - **Ab 1500 px Breite drei Spalten** in Spielen, Drill, Freizeit-Tisch und Review (`.wrap` max. 1840 px statt 1280):
