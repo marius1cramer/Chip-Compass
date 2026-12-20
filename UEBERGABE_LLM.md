@@ -43,7 +43,7 @@ Drei Auslieferungen aus einer Quelle:
   1. Abschnitt „### Neu in Version N (…)“ oben in `UEBERGABE.md` (unter „## 0“, vor der vorigen Version),
   2. kompletter Build (PC-Zip, APK),
   3. Quellcode-Zip,
-  4. **die Dateien einzeln senden**: immer `chip-compass.exe` und `chip-compass.apk` zum direkten Testen (ausdrücklich gewünscht),
+  4. **die Dateien einzeln senden**: immer `chip-compass-pc.zip` und `chip-compass.apk` zum direkten Testen (ausdrücklich gewünscht: Zip statt EXE),
      dazu `chip-compass-quellcode.zip`,
   5. GitHub aktualisieren (siehe 5.).
 - UI-Wünsche, die er geäußert hat: wenig Clutter, Einstellungen über Zahnrad-Fenster statt ausklappbarer Bereiche,
