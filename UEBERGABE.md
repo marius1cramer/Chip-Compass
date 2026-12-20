@@ -65,6 +65,24 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 118 (Aufräumen, zweiter Bedienungstest)
+Aufräumen ohne Verhaltensänderung:
+- Gelöscht: `web/t11.js … t34.js` (alte jsdom-Testreste), `web/review.js` (veraltete Kopie des Review-Teils, nirgends benutzt),
+  `tests3/e2e_study.py`, `tests3/t_study.py` (Study gibt es seit v104 nicht mehr), in `native/tools/` die 8 Dateien, die identisch
+  in `tests3/` liegen (Doku verweist auf `tests3/`).
+- HTML: totes `evTile`, unbenutzte Hilfsfunktion `ra`, ungenutztes CSS (`.spark`, `.hudpos`, `.pill.effs`, `.an-grid`, `.s-top`) entfernt;
+  Zahnrad-Icon einmal als `<symbol id="i-gear">`, dreimal per `<use>`. C++: unbenutzte Variable in `solver.cpp` (keine Warnung mehr mit -Wall).
+Bedienung (Test mit Flop-Drill, Charts, Statistik-Reitern, Review mit Beispiel-Hand-Historie, 1366/1600/1920 px und Handy):
+- Review: Der Hand-Verlauf (`.pdec`) klebte seit v115 unten und verdeckte den Tisch → im Review nie mehr festgeklebt.
+- Drei Spalten erst ab 1700 px (vorher 1500: bei 1500–1700 wurde der Tisch zu schmal); 1300–1699 px zwei Spalten bis 1560 px breit.
+- Ab dem Flop eine Verlustzeile statt zwei: „EV-Verlust: 0,34 bb (6,1 % des Pots) gegenüber der besten Aktion“.
+- „1 Spots gespeichert“ → Einzahl.
+- HUD (Statistik → HUD → Drill): WTSD/W$SD (gibt es im Drill nicht, Spot endet nach der Entscheidung; Drill-Hände werden ohne
+  `sf/sd` geloggt) und Fold vs 3-Bet (nur mit „Gegen 3-Bet“-Spots) werden bei 0 Gelegenheiten nicht als leere Balken gezeigt,
+  sondern erklärt. Frage des Nutzers dazu.
+Bekannt, unverändert: `t_minbet.py` braucht Argumente, `t_drillinfo.py`/`t_flopstart.py` laufen mit dem JS-Solver länger als 4 min,
+mehrere alte Tests verweisen auf `/home/claude/work/…` (gibt es nicht mehr). Verhalten wie in v114 geprüft.
+
 ### Neu in Version 117 (gemischte Aktionen = 0 bb Verlust)
 Frage des Nutzers (Screenshot: Bet 1,5 mit 34 % als „Guter Zug“, aber „EV-Verlust 0,54 bb“, „kostet 11,3 % des Pots“): Im
 Gleichgewicht haben gemischt gespielte Aktionen denselben EV. Jetzt gilt ab dem Flop: Spielt die Lösung deine Aktion mit

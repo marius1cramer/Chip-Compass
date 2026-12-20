@@ -420,7 +420,6 @@ void Solver::walk(int ni, int trav, const float* reach, float* out, Mode mode, f
   if (n.type == Node::ALLIN) { terminalAllin(n, trav, reach, out); return; }
   if (n.type == Node::CHANCE) {
     std::fill(out, out + nT, 0.f);
-    const auto& O = h_[1 - trav];
     const auto& Hh = h_[trav];
     int nc = n.num;
     const bool wt = !n.cw.empty();

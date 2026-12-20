@@ -148,9 +148,6 @@ html.nat .web-only,html:not(.nat) .nat-only{display:none}
 .stats.hud span{font-size:12px;line-height:1.25}
 .sheet{max-height:calc(100vh - 32px);overflow:auto}
 .sr.low{opacity:.5}
-.spark{display:flex;align-items:flex-end;gap:5px;margin:8px 0 2px}
-.spark span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:12px;color:var(--muted)}
-.spark i{display:block;width:100%;background:var(--raise);border-radius:3px 3px 0 0;margin-top:2px}
 /* Statistik: Kennzahlen-Karten und Inhaltskarten */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 4px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
@@ -243,7 +240,6 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--felt)}
 .sc small{font-family:var(--body);font-weight:500;font-size:12px;color:var(--muted)}
 .play .pdec .info{font-size:13px;color:var(--muted)}
 .pill .ft{display:block;font-family:var(--body);font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.3px}
-.pill.effs{outline:2px dashed var(--brass);outline-offset:2px}
 .pill .efft{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);font-family:var(--body);font-size:10px;font-weight:700;color:#2A2521;background:var(--brass);border-radius:4px;padding:1px 4px}
 .chk{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px}
 .chk[hidden]{display:none}
@@ -328,7 +324,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .act{position:relative}
 @media (max-width:599px){.stats.hud .gw{display:none}.stats.hud b{font-size:17px;white-space:nowrap}.stats.hud span{font-size:11px}}
 .chs{display:flex;flex-direction:column}
-.an-grid{display:block}
 @media (hover:hover) and (pointer:fine){
   .act::after{content:attr(data-key);position:absolute;top:5px;left:7px;font-family:var(--body);font-size:11px;font-weight:600;opacity:.7}
   .act:hover{filter:brightness(1.08)}
@@ -382,9 +377,6 @@ html.lite #d-chart{margin-top:8px}
 .hudb b{text-align:right}
 .hudb small{color:var(--muted);text-align:right;font-size:12px}
 .hudtab tr.low td{color:var(--muted)}
-.hudpos{position:relative;display:block;height:10px;border-radius:5px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
-.hudpos i{position:absolute;left:0;top:0;bottom:0;background:var(--call);opacity:.55}
-.hudpos i.pf{background:var(--raise);opacity:.9}
 
 /* volle Tische (8–9 Spieler) auf dem Handy: Plätze und Chips etwas kleiner */
 @media (max-width:600px){
@@ -432,8 +424,6 @@ html.lite #d-chart{margin-top:8px}
   .chs .c2{grid-column:2;grid-row:1/3;position:sticky;top:16px}
   .chs .c2 .grid{margin-top:14px;max-width:720px}
   .chs .c2 .cell{font-size:15px}
-  .s-top{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;align-items:start}
-  .an-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;align-items:start}
   #v-statistik>.chips,#v-statistik>.row{display:inline-flex;margin-right:24px}
   .ovl .sheet{max-width:480px}
   .ovl .sheet.wide{max-width:600px}
@@ -464,9 +454,10 @@ html.lite #d-chart{margin-top:8px}
   .play .pdec .info{margin:0 0 8px}
   .hnav{margin:-4px 0 4px}
 }
-@media (min-width:1500px){
+@media (min-width:1300px) and (max-width:1699px){.wrap{max-width:1560px}}
+@media (min-width:1700px){
   .wrap{max-width:1840px}
-  .play{grid-template-columns:minmax(0,1fr) minmax(360px,420px) minmax(360px,420px)}
+  .play{grid-template-columns:minmax(0,1fr) minmax(340px,410px) minmax(340px,410px)}
   .play .pside2{display:flex;flex-direction:column;gap:12px;grid-column:3;grid-row:1/3;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;min-width:0}
   .play .pside2>*{margin-top:0}
   .play .pside2 #d-chart .grid,.play .pside2 .opprng{margin-top:0}
@@ -475,7 +466,8 @@ html.lite #d-chart{margin-top:8px}
   .sgrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row dense}
   .sgrid>.scard.wide{grid-column:span 2}
 }
-@media (max-width:1499px){.pside2{display:none}}
+@media (max-width:1699px){.pside2{display:none}}
+.play.review .pdec{position:static;box-shadow:none}
 
 /* Review */
 .review .rtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
@@ -495,6 +487,7 @@ html.lite #d-chart{margin-top:8px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></symbol></svg>
 <div class="wrap">
 <header>
   <div class="top"><h1><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1E5E4C"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(0 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(45 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(90 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(135 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(180 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(225 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(270 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(315 32 32)"/><circle cx="32" cy="32" r="17.40" fill="none" stroke="#ECEFEA" stroke-width="1.50" opacity=".5"/><g transform="rotate(45 32 32)"><path d="M32 17.60 L36.50 32 L27.50 32Z" fill="#C9952F"/><path d="M32 46.40 L36.50 32 L27.50 32Z" fill="#ECEFEA"/></g><circle cx="32" cy="32" r="1.80" fill="#1E5E4C"/></svg>Chip Compass<small id="ver" style="font-size:.38em;opacity:.55;margin-left:.6em;font-weight:500;letter-spacing:0"></small></h1><button class="chip setbtn" id="set-btn" aria-expanded="false" aria-controls="set-panel">Einstellungen</button></div>
@@ -550,7 +543,7 @@ html.lite #d-chart{margin-top:8px}
  <div class="pside">
   <div class="strip" id="p-strip"><div class="striph"><span>Letzte Hände</span><button class="chip" id="p-strip-now" disabled>Aktuelle Hand</button></div><div class="srow" id="p-srow"></div></div>
   <div class="fb" id="p-fb" aria-live="polite"></div>
-  <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="p-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
     <p>Cash Game mit 6 bis 9 Spielern. Die Stack-Größe (3 bis 200 bb) stellst du in „Spielen“ und im Drill über das Zahnrad ein, für beide Bereiche getrennt. Mit „Zufällige Stack-Größe für jeden Spieler“ bekommt jeder Spieler in jeder Hand einen eigenen Stack (deinen eigenen kannst du auf Short, Mid oder Big einschränken); es zählt dann der effektive Stack, also der kleinere der beiden beteiligten Stacks, und der überschüssige Einsatz geht zurück. Das gilt genauso im Drill. Mit „Ab dem Flop spielen“ übernimmt der Computer in „Spielen“ deine Preflop-Entscheidungen nach Chart (ohne Bewertung); ausgeteilt werden nur Hände, mit denen du den Flop siehst, und du spielst ab dem Flop selbst. Mit der Einstellung „Nur knappe Preflop-Hände austeilen“ bekommst du nur Hände, die in deinem ersten Spot gemischt gespielt werden oder direkt an der Grenze der Range liegen. Nach deiner Preflop-Entscheidung geht es höchstens mit einem Gegner weiter, alle anderen folden.</p>
@@ -580,7 +573,7 @@ html.lite #d-chart{margin-top:8px}
  </div>
  <div class="pside">
   <div class="fb" id="f-fb" aria-live="polite"></div>
-  <button class="gearbar" data-ovl="f-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-set" title="Einstellungen für den Freizeit-Tisch"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></svg><span class="gsum"><span id="f-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="f-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-set" title="Einstellungen für den Freizeit-Tisch"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="f-loc-sum"></span></span></button>
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="f-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
     <p>An diesem Tisch sitzen Freizeitspieler (limpen etwa die Hälfte ihrer Hände, callen viel, setzen selten und meist nur mit starken Händen) und solide Spieler (öffnen nach den Charts, iso-raisen Limper, spielen nach dem Flop vernünftig). Wer welcher Typ ist, wird nicht angezeigt; du musst es wie am echten Tisch aus dem Verhalten lesen.</p>
@@ -593,7 +586,7 @@ html.lite #d-chart{margin-top:8px}
 <section id="v-drill" class="play" hidden>
  <div class="pmain">
   <div class="stats" id="d-stats"></div>
-  <button class="gearbar" data-ovl="d-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="d-set" title="Spot-Auswahl und Einstellungen für den Drill"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></svg><span class="gsum"><span id="d-sel-sum">Spot-Auswahl</span><span id="d-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="d-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="d-set" title="Spot-Auswahl und Einstellungen für den Drill"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="d-sel-sum">Spot-Auswahl</span><span id="d-loc-sum"></span></span></button>
   <div id="d-table"></div>
   <div class="hnav" id="d-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation">⏭</button></div>
   <p class="hcap" id="d-cap" hidden></p>
@@ -1537,12 +1530,6 @@ const save=()=>{try{localStorage.setItem('pokertrainer-v1',JSON.stringify(ST));}
 /* Bewertung des EV-Verlusts in Prozent vom Pot, gleiche Grenzen wie bei den Zügen */
 const potGrade=x=>x<=0.015?0:x<=0.05?1:x<=0.15?2:3;
 const PG=[['Stark','var(--q0)'],['Solide','var(--q1)'],['Ungenau','var(--q2)'],['Fehlerhaft','var(--q3)']];
-function evTile(n,sum,recent){
-  if(!n) return `<div><b>–</b><span>Verlust vom Pot ab Flop</span></div>`;
-  const avg=sum/n,g=potGrade(avg),rc=recent&&recent.length>=5?recent.reduce((a,b)=>a+b,0)/recent.length:null;
-  const tr=rc===null?'':rc<avg*0.85?' <i style="font-style:normal;color:var(--q0)" aria-label="zuletzt besser">↓</i>':rc>avg*1.15?' <i style="font-style:normal;color:var(--q3)" aria-label="zuletzt schlechter">↑</i>':'';
-  return `<div title="${PG[g][0]}: Durchschnitt aller Entscheidungen ab dem Flop${rc===null?'':`, letzte ${recent.length}: ${fmt(Math.round(rc*1000)/10)} %`}"><b style="color:${PG[g][1]}">${fmt(Math.round(avg*1000)/10)} %${tr}</b><span>vom Pot verloren<span class="gw">, ${PG[g][0].toLowerCase()}</span></span></div>`;
-}
 /* Werte je Street getrennt: m 'p' (Spielen) oder 'd' (Drill), st 0 Preflop, 1 Flop, 2 Turn, 3 River */
 function stAdd(m,st,g,l,lp){ST.sb=ST.sb||{}; const M=ST.sb[m]=ST.sb[m]||[{},{},{},{}],o=M[st]||(M[st]={});
   o.n=(o.n||0)+1; o.p=(o.p||0)+PTS[g]; o.s=g==='bad'?0:(o.s||0)+1; o.r=Math.max(o.r||0,o.s);
@@ -2235,9 +2222,8 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
   const lab=x=>x.a==='raise'?(x.label==='All-in'?'All-in':'Raise '+fmt(x.to)):x.label;
   let h=`<p>${res.pop?'Lösung gegen die Population (Exploit)':'Solver-Lösung'} für ${hero.slice().sort((x,y)=>y-x).map(cardTxt).join('')} am ${['Flop','Turn','River'][st]}:</p>`;
   opts.forEach((x,k)=>{h+=`<div class="sr${k===ci?' me':''}"><b>${lab(x)}</b><span class="bar"><i style="width:${freq[k]*100}%"></i></span><span>${pct(freq[k])}, EV ${signed(Math.round(ev[k]*10)/10).replace('+','')}</span></div>`;});
-  if(q>0&&lp>0.005) h+=`<p>Deine Aktion kostet etwa ${fmt(Math.round(lp*1000)/10)} % des Pots (${fmt(loss)} bb) gegenüber der besten.</p>`;
   {const f2=x=>(x<0?'−':x>0?'+':'')+Math.abs(x).toFixed(2).replace('.',','),bi=opts.findIndex(x=>x.a==='fold'),ck=opts.findIndex(x=>x.a==='check'),b0=bi>=0?bi:ck;
-   h+=`<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${Math.max(0,loss).toFixed(2).replace('.',',')} bb</b>${loss>0.005?' gegenüber der besten Aktion':mixed&&ci!==bf?' (gemischte Aktion)':''}</p>`;
+   h+=`<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${Math.max(0,loss).toFixed(2).replace('.',',')} bb${loss>0.005?` (${fmt(Math.round(loss/pot*1000)/10)} % des Pots)`:''}</b>${loss>0.005?' gegenüber der besten Aktion':mixed&&ci!==bf?' (gemischte Aktion)':''}</p>`;
    if(b0>=0) h+=`<p class="lbl">EV gegenüber ${bi>=0?'Fold':'Check'}: ${opts.map((x,k)=>`${lab(x)} ${f2(ev[k]-ev[b0])} bb`).join(' · ')}</p>`;}
   if(res.pop&&res.freqG){const g2=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1).replace('.',',');
     h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain?` Gewinn gegenüber GTO-Gegnern: ${opts.map((x,k)=>`${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.`:''} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;}
@@ -2471,12 +2457,12 @@ function handArchive(hand,pos,net){
 let DHOLD=false;
 for(const ev of ['wheel','touchmove']) window.addEventListener(ev,()=>{DHOLD=true;},{passive:true});
 for(const el of [Dv.chart,Dv.fb]) el.addEventListener('pointerdown',()=>{DHOLD=true;});
-/* v116: ab 1500 px wandern Chart/Range (Drill), Verlauf (Spielen) und Handliste (Review) in eine dritte Spalte.
+/* v116/118: ab 1700 px wandern Chart/Range (Drill), Verlauf (Spielen) und Handliste (Review) in eine dritte Spalte.
    Platzhalter merken die alte Stelle, damit beim Verkleinern alles zurückgeht. */
 (function(){
   const MOVE={'v-spielen':['#p-strip','#v-spielen .pside>details'],'v-drill':['#d-chart'],'v-freizeit':['#v-freizeit .pside>details'],
     'v-review':['#r-tours','#r-tsum','#r-hands','#v-review .pside>details']};
-  const mq=matchMedia('(min-width:1500px)'),moved=[];
+  const mq=matchMedia('(min-width:1700px)'),moved=[];
   function place(){
     if(mq.matches){
       for(const id in MOVE){const sec=document.getElementById(id); if(!sec) continue;
@@ -2578,7 +2564,7 @@ function libUI(){const el=$('#d-lib'); if(!el) return;
   if(!window.ptNative||!SET.solver){el.hidden=true; return;} el.hidden=false;
   const mx=SET.libMax??50000;
   el.textContent=!mx?'Spot-Bibliothek ist ausgeschaltet (Einstellungen).'
-    :`Spot-Bibliothek: ${fmtN(LIB.total)} Spots gespeichert, ${fmtN(LIB.match)} passen zu deiner Auswahl.${LIB.total<mx?' Wird im Hintergrund weiter aufgebaut.':''}`;}
+    :`Spot-Bibliothek: ${fmtN(LIB.total)} ${LIB.total===1?'Spot':'Spots'} gespeichert, ${fmtN(LIB.match)} ${LIB.match===1?'passt':'passen'} zu deiner Auswahl.${LIB.total<mx?' Wird im Hintergrund weiter aufgebaut.':''}`;}
 async function libCount(){ if(libOn()){ try{const o=await libApi('count',libFilter()); LIB.total=o.total||0; LIB.match=o.match||0;}catch(e){} } libUI(); }
 /* n Spots für die Bibliothek erzeugen (breit gestreut, keine Auswahl-Filter) */
 async function libFill(key,n){
@@ -2703,7 +2689,7 @@ async function newDrill(tries){
     drillSteps(h,v,stk,hand,[],false);
     return playHand(Object.assign(drillEnv(my),{force:{stk,hi:h,hands,d,opener:t==='open'||t==='4bet'?v:-1,auto:t==='3bet'||t==='4bet'?['raise']:[],resp:t==='3bet'?v:undefined,v4:t==='4bet'}}));
   }
-  {const ra=x=>x>=stk[h]||x>=stk[v]?'geht All-in':'raist auf '+fmt(x)+' bb',seq=[];
+  {const seq=[];
    if(t==='3bet') seq.push({p:h,to:os,text:`Du raist am ${POS[h]} auf ${fmt(os)} bb.`});
    if(t==='4bet'){seq.push({p:v,to:os,text:`${POS[v]} raist auf ${fmt(os)} bb.`}); seq.push({p:h,to:hb4,text:`Du 3-bettest am ${POS[h]} auf ${fmt(hb4)} bb.`});}
    drillSteps(h,v,stk,hand,seq,false);}
@@ -3400,7 +3386,15 @@ function hudRender(S,intro){
   const dn=i=>S.dec&&S.dec[i]?`<p class="hudn">${S.dec[i]} Entscheidungen am ${i===1?'Flop':'Turn'}, davon ${S.cb[i].o} C-Bet-Spots (du warst Aggressor der Vor-Street, niemand hat gesetzt) und ${S.fcb[i].o} gegen eine C-Bet. Die übrigen zählen hier nicht, z. B. nach einem Check auf der Vor-Street, gegen eine Donk-Bet oder nach einem Check-Raise.</p>`:'';
   const st=(i,n)=>scard(n,dn(i)+bar('C-Bet',S.cb[i],'Du warst Aggressor der Vor-Street und konntest als Erster setzen')+bar('Fold vs C-Bet',S.fcb[i],'Gegner hat c-gebettet')+bar('Call vs C-Bet',S.ccb[i],'')+bar('Raise vs C-Bet',S.rcb[i],''));
   h+=st(1,'Flop')+st(2,'Turn');
-  h+=scard('River und Showdown',bar('WTSD',S.wt,'Showdown erreicht, wenn du den Flop gesehen hast')+bar('W$SD',S.wsd,'Showdown gewonnen')+bar('TAF',{n:S.agg,o:S.act},'Anteil deiner Aktionen ab dem Flop, die Bets oder Raises sind (Checks, Calls und Folds zählen mit)')+bar('Fold vs 3-Bet',S.f3,'Du hast eröffnet, jemand hat 3-gebettet'));
+  /* v118: Showdowns gibt es im Drill nicht (Spots enden nach der Entscheidung), Fold vs 3-Bet nur mit Spots „Gegen 3-Bet“:
+     leere Werte erklären statt leere Balken zeigen */
+  const dr=S.unit==='Spots',miss=[];
+  let rs='';
+  if(S.wt.o||!dr) rs+=bar('WTSD',S.wt,'Showdown erreicht, wenn du den Flop gesehen hast')+bar('W$SD',S.wsd,'Showdown gewonnen'); else miss.push('WTSD und W$SD zählen nur in „Spielen“ und im Review, weil ein Drill-Spot nach deiner Entscheidung endet.');
+  rs+=bar('TAF',{n:S.agg,o:S.act},'Anteil deiner Aktionen ab dem Flop, die Bets oder Raises sind (Checks, Calls und Folds zählen mit)');
+  if(S.f3.o||!dr) rs+=bar('Fold vs 3-Bet',S.f3,'Du hast eröffnet, jemand hat 3-gebettet'); else miss.push('Fold vs 3-Bet zählt im Drill nur bei Preflop-Spots „Gegen 3-Bet“.');
+  if(miss.length) rs+=`<p class="hudn">${miss.join(' ')} Weil der Drill Spots gezielt auswählt, sind HUD-Werte dort ohnehin nur bedingt aussagekräftig. Dein echtes Bild zeigt „Spielen“.</p>`;
+  h+=scard('River und Showdown',rs);
   /* nach Position */
   const ORD=TABLES[9],ks=Object.keys(S.pos).sort((a,b)=>ORD.indexOf(a)-ORD.indexOf(b));
   h+=scard('Nach Position','<table class="sytab hudtab"><thead><tr><th>Position</th><th>VPIP</th><th>PFR</th><th>3-Bet</th><th>'+(S.unit||'Hände')+'</th></tr></thead><tbody>'+ks.map(k=>{const x=S.pos[k],q=(a,b)=>b?Math.round(a/b*100)+' %':'–';
