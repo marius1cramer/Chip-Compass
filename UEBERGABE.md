@@ -65,6 +65,30 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 115 (Bedienung aufgeräumt, 4.685 Spots im Handy-Paket)
+Der Nutzer hat die App als neuer Nutzer durchspielen lassen und alle 10 gefundenen Punkte umsetzen lassen:
+- **Handy: Kurzbewertung in der Aktionsleiste** (`.fbpeek`, MutationObserver auf `#p-fb`/`#d-fb`/`#f-fb`): zeigt Stufe und
+  „X bb verloren“ direkt über „Nächster Spot“; Tippen scrollt zur Bewertung und setzt `DHOLD` (Countdown angehalten). Ab 1000 px ausgeblendet.
+- **Laptop: Aktionsleiste klebt unten** (`.play .pdec` ab 1000 px `position:sticky;bottom:8px`). Bei 1366×800 ohne Scrollen bedienbar.
+- **Statistik über dem Tisch kompakt**: Spielen = Hände, Bilanz, Trefferquote, Verlust; Drill = Spots, Trefferquote, Serie, Verlust
+  (`sumSb`, `lossTile`). Die alte Tabelle je Street steckt eingeklappt in `<details class="stdet">` („Je Street“, Zustand in `SET.stOpen`).
+- **Charts: Stack-Wahl im Reiter selbst** (`#set-stack` aus dem Einstellungsfenster nach `#v-charts .c1` verschoben, IDs unverändert).
+- **Einstellungsfenster**: Solver am Flop, Rechenzeit, Drill-Spots, Überspringen-Regler und Spot-Paket unter `<details class="adv">`
+  „Für Fortgeschrittene“. `.chk[hidden]` war sichtbar (CSS-Fehler), jetzt versteckt; „poker-trainer.exe“ → „chip-compass.exe“.
+- **Statistik-Übersicht**: „pro 100 Hände“ ersetzt durch „EV-Verlust pro 100 Entscheidungen“ (Hinweis unter 300 Entscheidungen).
+- **Erklärtexte**: „So wird bewertet“ hat jetzt einen Absatz für den nativen Solver (`.nat-only`, PC/Android, `html.nat`) und den
+  alten für den Browser-Solver (`.web-only`). Bet-Größen-Absatz an `betSizes()` angepasst. Charts-Text: 3 bis 200 bb.
+- **Review leer**: Hinweiskarte `.rempty` (GGPoker-Turnier-Hand-Historien, 3 Schritte), Pfeile/Leiste ausgeblendet (`.review.empty`);
+  „Analyse ab dem Flop fertig.“ nur noch, wenn Turniere geladen sind. Review ist weiterhin nur für Turnier-Hände (`#TM`).
+- **Rundung**: „EV-Unterschiede bis etwa 0 bb“ → unter 0,1 bb zwei Nachkommastellen.
+- **Neu laden in Spielen**: geprüft. Die laufende Hand beginnt neu, bereits getroffene Entscheidungen bleiben in der Statistik.
+  Eine echte Fortsetzung der Hand nach dem Neuladen wäre ein größerer Umbau (Zustand der Hand speichern), noch nicht gemacht.
+- **Spot-Paket für Android**: die 476 Spots aus v114 + 4.209 Spots aus der Datenbank des Nutzers (PC, `poker_trainer.db`) =
+  4.685 Spots (Flop 1.628, Turn 1.581, River 1.476; Einstellungen `2|9|100`, `2|9|r` (zufällige Stacks), `2|6|100`). Dedupliziert über
+  `keyhash`, nur Spots mit Lösung, alle Lösungen als JSON geprüft. Datei 124 MB, die APK wird dadurch etwa 40 MB groß. Eigene Hände
+  und Statistik des Nutzers sind NICHT im Paket. Zusammenführen: siehe `packExport` in main.cpp (gleiche SQL-Logik).
+- Test: `native/tests3/t_bedienung.py`.
+
 ### Neu in Version 114 (Pot-Art im Situations-Chip, Turn-C-Bet richtig gezählt)
 - `postflop()` setzt `T.pt` (srp/3b/4b) und `T.pagg` (Preflop-Aggressor, -1 bei Limp-Pot); `sitHTML` zeigt ab dem Flop einen Chip „Open-Raise-Pot / 3-Bet-Pot / 4-Bet-Pot / Limp-Pot · Aggressor: du/Position“ vor „eff.“. Test `tests3/t_potchip.py`.
 - C-Bet-Werte im HUD: bisher galt am Turn der Preflop-Aggressor als C-Bettor (auch nach gechecktem Flop), entgegen der Beschreibung. Jetzt schreibt `logPost` `la` mit (Aggressor der Vor-Street: 1 du, 0 Gegner, -1 niemand; geführt über `prevAgg`/`curAgg` in `postflop`). `hudFromLog` nutzt `la`, bei alten Einträgen weiter `ag`. Jede Street-Karte nennt die Zahl der Entscheidungen und wie viele davon C-Bet-Spots bzw. Spots gegen eine C-Bet sind (`S.dec`, `.hudn`). Test `tests3/t_hudturn.py`.

@@ -133,6 +133,15 @@ details.an[open]{padding-bottom:8px}
 .hudt .lossu{white-space:normal;text-align:left;max-width:9.5em;line-height:1.25}
 .hudt tfoot td{text-align:left;white-space:normal;font-family:inherit;font-weight:400;font-size:12px;color:var(--muted);padding-top:6px;line-height:1.4}
 .hudt .na{color:var(--muted)}
+.adv{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.adv>summary{cursor:pointer;font-family:var(--cond);font-weight:600;font-size:16px}
+html.nat .web-only,html:not(.nat) .nat-only{display:none}
+.rempty{display:none;margin:8px 0;padding:14px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.rempty h3{margin:0 0 6px;font-family:var(--cond);font-size:20px}.rempty p,.rempty li{font-size:15px;line-height:1.45}.rempty ol{margin:8px 0 0;padding-left:20px}
+.review.empty .rempty{display:block}.review.empty #r-nav,.review.empty .pdec,.review.empty #r-prog{display:none}
+.stdet{grid-column:1/-1;margin:2px 0 0}
+.stdet>summary{cursor:pointer;font-size:13px;color:var(--muted);list-style-position:inside}
+.stdet[open]>summary{margin-bottom:2px}
 .stats.hud .hudt td span{font-size:inherit;line-height:inherit}
 @media (max-width:599px){.hudt{font-size:11px}.hudt td{font-size:13px}.hudt th,.hudt td{padding:2px 3px}}
 .stats.hud b{font-size:22px}
@@ -237,6 +246,7 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--felt)}
 .pill.effs{outline:2px dashed var(--brass);outline-offset:2px}
 .pill .efft{position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);font-family:var(--body);font-size:10px;font-weight:700;color:#2A2521;background:var(--brass);border-radius:4px;padding:1px 4px}
 .chk{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px}
+.chk[hidden]{display:none}
 .chk input{flex:none;width:20px;height:20px;accent-color:var(--felt)}
 .hole{display:flex;gap:3px}
 .card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:34px;height:48px;border-radius:5px;background:#FBFAF5;
@@ -259,6 +269,14 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--felt)}
 
 .fb{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface);border-left:6px solid var(--line)}
 .fb:empty{display:none}
+/* v115: Kurzfassung der Bewertung in der Aktionsleiste (Handy), ein Tipp springt zur ausführlichen Bewertung */
+.fbpeek{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--surface);border-left:5px solid var(--line);font-size:14px}
+.fbpeek[hidden]{display:none}
+.fbpeek b{font-family:var(--cond);font-size:18px;font-weight:700}
+.fbpeek.best{border-left-color:var(--good)}.fbpeek.best b{color:var(--good)}
+.fbpeek.ok{border-left-color:var(--mid)}.fbpeek.ok b{color:var(--mid)}
+.fbpeek.bad{border-left-color:var(--bad)}.fbpeek.bad b{color:var(--bad)}
+.fbpeek .more{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
 .fb.best{border-left-color:var(--good)}.fb.ok{border-left-color:var(--mid)}.fb.bad{border-left-color:var(--bad)}
 .fb strong{font-family:var(--cond);font-size:21px;font-weight:700;display:block;line-height:1.15}
 .fb.best strong{color:var(--good)}.fb.ok strong{color:var(--mid)}.fb.bad strong{color:var(--bad)}
@@ -384,11 +402,12 @@ html.lite #d-chart{margin-top:8px}
   header>.top .setbtn{grid-column:3;grid-row:1}
   .play{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);grid-template-rows:auto 1fr;column-gap:32px;align-items:start}
   .play .pmain{grid-column:1;grid-row:1}
-  .play .pdec{grid-column:1;grid-row:2;position:static;margin:2px 0 0;padding:14px 16px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:none}
+  .play .pdec{grid-column:1;grid-row:2;position:sticky;bottom:8px;z-index:5;margin:2px 0 0;padding:14px 16px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 -6px 18px -12px rgba(0,0,0,.35)}
   .play .pside{grid-column:2;grid-row:1/3;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding-bottom:8px}
   .play .pside>.gearbar{margin:0 0 12px}
   .play .pside>.fb{margin:0 0 12px}
   .play .pside>.fb:empty{display:none}
+  .fbpeek{display:none!important}
   .pmain>.stats{order:0;margin:0 0 4px}
   .play .pdec .acts{grid-template-columns:repeat(var(--n,3),minmax(0,170px));justify-content:center}
   .play .pdec .acts:has(.next){grid-template-columns:minmax(0,280px)}
@@ -458,27 +477,27 @@ html.lite #d-chart{margin-top:8px}
     <div class="chips" id="set-n"><button class="chip" data-n="6">6</button><button class="chip" data-n="7">7</button><button class="chip" data-n="8">8</button><button class="chip" data-n="9">9</button></div>
   </div>
     <label class="chk"><input type="checkbox" id="set-solver"> Ab dem Flop mit Solver bewerten</label>
+    <p class="lbl" style="margin-top:14px">Verlust anzeigen als</p>
+    <div class="chips" id="set-lossu"><button class="chip" data-v="d">Ø bb je Entscheidung</button><button class="chip" data-v="h">bb pro 100 Entscheidungen</button></div>
+    <label class="chk" id="set-fullbox" hidden style="margin-top:14px"><input type="checkbox" id="set-full"> Alle Bereiche anzeigen (Spielen, Review, Statistik)</label>
+    <details class="adv"><summary>Für Fortgeschrittene</summary>
     <div id="set-native" hidden>
       <p class="rng">Solver am Flop</p>
       <div class="chips" id="set-sq" style="margin-top:6px"><button class="chip" data-q="normal" title="Turn-Karten gleichen Rangs werden gebündelt: etwa 4-mal schneller">Normal</button><button class="chip" data-q="hoch" title="Alle 49 Turn-Karten einzeln: genauer, braucht deutlich länger und mehr Arbeitsspeicher">Genau</button></div>
       <p class="rng">Rechenzeit</p>
       <div class="chips" id="set-st" style="margin-top:6px"><button class="chip" data-t="0.5">Kurz</button><button class="chip" data-t="1">Normal</button><button class="chip" data-t="2.5">Lang</button></div>
-      <p class="rng">Spot-Bibliothek für den Drill (wird im Hintergrund aufgebaut, etwa 40 KB je Spot)</p>
+      <p class="rng">Vorgerechnete Drill-Spots (werden im Hintergrund gesammelt, damit der Drill nicht warten muss)</p>
       <div class="chips" id="set-lib" style="margin-top:6px"><button class="chip" data-m="0">Aus</button><button class="chip" data-m="2000">2.000 Spots</button><button class="chip" data-m="10000">10.000 Spots</button><button class="chip" data-m="50000">50.000 Spots</button></div>
     </div>
-    <label class="rng" for="set-skip">Entscheidungen überspringen, wenn alle Optionen höchstens <b id="skip-out"></b> des Pots auseinanderliegen</label>
+    <label class="rng" for="set-skip">Unwichtige Entscheidungen überspringen: alle Optionen liegen höchstens <b id="skip-out"></b> des Pots auseinander</label>
     <input type="range" id="set-skip" min="0" max="10" step="0.5">
-    <p class="rng" id="stack-lbl">Stack-Größe für die Charts</p>
-    <div class="chips" id="set-stack" style="margin-top:8px"></div>
     <div id="set-packbox" hidden style="margin-top:14px">
       <p class="lbl" id="set-packinfo"></p>
       <button class="chip" id="set-pack"></button>
     </div>
-    <p class="lbl" style="margin-top:14px">Verlust in Drill und Spielen anzeigen</p>
-    <div class="chips" id="set-lossu"><button class="chip" data-v="d">Ø bb je Entscheidung</button><button class="chip" data-v="h">bb pro 100 Entscheidungen</button></div>
-    <label class="chk" id="set-fullbox" hidden style="margin-top:14px"><input type="checkbox" id="set-full"> Alle Bereiche anzeigen (Spielen, Study, Review, Statistik)</label>
+    </details>
     <div id="set-quitbox" hidden style="margin-top:18px">
-      <p class="lbl">Das Programm läuft unsichtbar im Hintergrund und beendet sich nach 60 Minuten ohne Nutzung von selbst. Erneut öffnen: poker-trainer.exe starten.</p>
+      <p class="lbl">Das Programm läuft unsichtbar im Hintergrund und beendet sich nach 60 Minuten ohne Nutzung von selbst. Erneut öffnen: chip-compass.exe starten.</p>
       <button class="chip" id="set-quit">Chip Compass beenden</button>
     </div>
   </div></div>
@@ -508,11 +527,13 @@ html.lite #d-chart{margin-top:8px}
     <p>Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Maßstab ist, wie viel Equity du nach dem Raise bräuchtest, um ein All-in von hinten zu callen: unter 25 % bist du festgelegt und das All-in ist selbst der Raise (nur All-in); bei 25 bis 33 % sind Raise und All-in gleich gut; darüber ist ein All-in zu groß und zählt als Ungenauigkeit.</p>
     <p>Preflop wird jede Aktion mit den Charts verglichen (dieselben wie im Bereich Charts). Spielst du eine Aktion der Lösung, ist das richtig. Weichst du ab, zählt, wie viel EV (in bb) das gegenüber der besten Aktion der Lösung kostet.</p>
     <p>Ab 40 bb gelten die normalen Charts. Bei 15 bis 30 bb wird klein geraist, und die 3-Bet ist immer ein All-in. Unter 15 bb wird Push-or-Fold gespielt: All-in oder Fold, dahinter Call oder Fold. Die Ranges für kurze Stacks berechnet ein eingebauter, vereinfachter Solver (ohne Antes, höchstens ein Caller).</p>
-    <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bets bis zur Overbet mit 2½ Pot und All-in (am Flop 10 %, ⅓ und ¾ Pot, mindestens 1 bb; am Turn und River ⅓, ½ und ¾ Pot), gegen eine Bet Fold, Call und bis zu drei Raise-Größen. Preflop gibt es pro Aktion eine feste Größe.</p>
+    <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bet (am Flop 10 % mit mindestens 1 bb, ⅓, ¾, 1¼ und 2½ Pot; am Turn und River ⅓, ½, ¾, 1¼ und 2½ Pot) und All-in, gegen eine Bet Fold, Call, Raise auf das 2,5- oder 4-Fache und All-in. Nach Bet, Raise und Re-Raise bleibt nur noch All-in. Der Gegner hat dieselben Optionen. Preflop gibt es pro Aktion eine feste Größe.</p>
     <p>Mit „Hand nach der Entscheidung zu Ende spielen“ (Zahnrad im Drill) geht ein Drill-Spot nach deiner Entscheidung als normale Hand bis zum Showdown weiter. Jede weitere Entscheidung wird ebenfalls bewertet und zählt in die Drill-Statistik, das Ergebnis aber nicht in die Bilanz.</p>
     <p>Mit den Pfeilen unter dem Tisch oder den Pfeiltasten ← und → blätterst du durch die bisherigen Aktionen der laufenden Hand und siehst frühere Bets; Pos1 und Ende springen zum Anfang und zur aktuellen Situation. Im Drill zeigt „Letzte Spots“ die letzten 16 Spots als Kästchen: grün richtig, gelb Ungenauigkeit, rot Fehler (bei zu Ende gespielten Händen zählt die schlechteste Entscheidung). Ein Klick zeigt den Spot mit seiner Bewertung, „Aktueller Spot“ bringt dich zurück. Nach einer Bewertung geht es nach 5 Sekunden zum nächsten Spot; der Countdown hält an, solange du einen vergangenen Spot ansiehst, und „Nächster Spot“ springt sofort weiter.</p>
     <p>Im Drill kannst du auch Flop, Turn und River üben und die Flop-Textur aus Höhe, Farben und Struktur zusammenstellen. Als Pot-Art kannst du einfach geraiste Pots, 3-Bet-Pots und 4-Bet-Pots wählen, immer gegen einen Gegner; die Streets davor spielt der Computer für beide Seiten. Stacks unter 20 bb werden dafür auf 20 bb angehoben, für 3-Bet- und 4-Bet-Pots auf mindestens 40 bb.</p>
-    <p>Ab dem Flop bewertet ein eingebauter Solver deine Entscheidung: Er löst den Spot Range gegen Range und zeigt für deine Hand, wie oft jede Option gespielt wird und welchen Erwartungswert (EV, in bb ab diesem Moment) sie hat. Am River ist die Lösung genau. Am Turn rechnet er mit 16 River-Karten und einer festen Bet-Größe am River. Am Flop rechnet er mit 8 Turn-Karten und einer Setzrunde am Turn (eine Bet-Größe, keine Raises); der River wird danach ohne weitere Bets aufgedeckt. Dadurch unterschätzt er Bets am Flop, vor allem kleine C-Bets. Deshalb sind die Grenzen am Flop 2,5-mal so weit, und eine kleine C-Bet (bis ½ Pot) in Position als Preflop-Aggressor gilt bis 15 % Verlust als guter Zug. Flop-Bewertungen sind ein Richtwert, Turn und River sind deutlich verlässlicher. Damit dieselbe Situation immer ähnlich bewertet wird, wählt der Solver die Kombos jeder Handklasse und die Turn- und River-Karten gleichmäßig verteilt aus statt zufällig. Eine vollständige Flop-Lösung über alle Karten braucht Minuten und sehr viel Speicher, das geht in der App nicht. Die Ranges sind die Preflop-Ranges, eingegrenzt durch die bisherigen Aktionen. Auch der Gegner entscheidet nach dem Flop mit dem Solver: Er rechnet den Spot aus seiner Sicht und wählt seine Aktion nach der Lösung für seine Hand (Check oder Bet ⅓ bzw. ¾ Pot, gegen eine Bet Fold, Call oder Raise). Nur die Streets, die im Drill vor dem geübten Spot automatisch gespielt werden, laufen schneller nach einer Faustregel. Nach dem Preflop ist immer nur ein Gegner in der Hand, Squeezes und Pots mit mehreren Spielern gibt es nicht. Ist der Unterschied zwischen der besten und der schlechtesten Option sehr klein (Standard: höchstens 3 % des Pots; am Turn gilt das 1,5-Fache, am Flop das 2,5-Fache, weil die Lösung dort ungenauer ist), wird die Entscheidung nicht abgefragt: In „Spielen“ und beim Zu-Ende-Spielen wird die beste Aktion automatisch gespielt, im Drill kommt ein neuer Spot. Die Grenze stellst du in den Einstellungen ein, 0 schaltet das ab. Im Drill kommen außerdem keine Spots, in denen jede Option mindestens ein guter Zug wäre, preflop wie postflop. Dafür rechnet der Solver vor jeder Entscheidung kurz: am River meist unter einer Sekunde, am Flop und Turn ein bis zwei Sekunden. In den Einstellungen kannst du den Solver auch abschalten, dann gilt die Faustregel aus Equity und Pot Odds.</p>
+    <p class="nat-only">Ab dem Flop bewertet ein eingebauter Solver deine Entscheidung: Er löst den Spot Range gegen Range und zeigt für deine Hand, wie oft jede Option gespielt wird und welchen Erwartungswert (EV, in bb ab diesem Moment) sie hat. Er rechnet den ganzen Rest der Hand bis zum River durch. Damit es schnell geht, gibt es auf späteren Streets weniger Bet-Größen (zum Beispiel ⅓ und ¾ Pot am Flop, ¾ Pot am Turn und River, dazu immer All-in), und Turn-Karten gleichen Rangs werden zusammengefasst. Mit „Genau“ in den Einstellungen rechnet er jede Turn-Karte einzeln, das dauert länger. Er rechnet, bis die Lösung nah genug an GTO ist (am Flop etwa 1 % vom Pot, am Turn 0,5 %, am River 0,3 %) oder die Rechenzeit um ist. Ist die Lösung noch ungenau, steht das unter der Bewertung, und kleine EV-Unterschiede zählen dann nicht als Fehler.</p>
+    <p class="nat-only">Die häufigste Aktion der Lösung ist immer Bester Zug. Sonst zählt der EV-Verlust gegenüber der besten Option in Prozent vom Pot: bis 0,5 % Bester Zug, bis 1,5 % Guter Zug, bis 5 % Ungenauigkeit, bis 15 % Fehler, darüber Patzer. Am Flop sind die Grenzen 1,2-mal, am Turn 1,1-mal so weit. Spielt die Lösung deine Aktion selbst mindestens 15 % der Zeit, ist sie mindestens ein Guter Zug, ab 5 % mindestens eine Ungenauigkeit. Die Ranges sind die Preflop-Ranges, eingegrenzt durch die bisherigen Aktionen. Auch der Gegner entscheidet nach dem Flop mit dem Solver. Nach dem Preflop ist immer nur ein Gegner in der Hand. Ist der Unterschied zwischen der besten und der schlechtesten Option sehr klein (Standard: höchstens 3 % des Pots), wird die Entscheidung nicht abgefragt: In „Spielen“ wird die beste Aktion automatisch gespielt, im Drill kommt ein neuer Spot. Die Grenze stellst du in den Einstellungen unter „Für Fortgeschrittene“ ein, 0 schaltet das ab.</p>
+    <p class="web-only">Ab dem Flop bewertet ein eingebauter Solver deine Entscheidung: Er löst den Spot Range gegen Range und zeigt für deine Hand, wie oft jede Option gespielt wird und welchen Erwartungswert (EV, in bb ab diesem Moment) sie hat. Am River ist die Lösung genau. Am Turn rechnet er mit 16 River-Karten und einer festen Bet-Größe am River. Am Flop rechnet er mit 8 Turn-Karten und einer Setzrunde am Turn (eine Bet-Größe, keine Raises); der River wird danach ohne weitere Bets aufgedeckt. Dadurch unterschätzt er Bets am Flop, vor allem kleine C-Bets. Deshalb sind die Grenzen am Flop 2,5-mal so weit, und eine kleine C-Bet (bis ½ Pot) in Position als Preflop-Aggressor gilt bis 15 % Verlust als guter Zug. Flop-Bewertungen sind ein Richtwert, Turn und River sind deutlich verlässlicher. Damit dieselbe Situation immer ähnlich bewertet wird, wählt der Solver die Kombos jeder Handklasse und die Turn- und River-Karten gleichmäßig verteilt aus statt zufällig. Eine vollständige Flop-Lösung über alle Karten braucht Minuten und sehr viel Speicher, das geht in der App nicht. Die Ranges sind die Preflop-Ranges, eingegrenzt durch die bisherigen Aktionen. Auch der Gegner entscheidet nach dem Flop mit dem Solver: Er rechnet den Spot aus seiner Sicht und wählt seine Aktion nach der Lösung für seine Hand (Check oder Bet ⅓ bzw. ¾ Pot, gegen eine Bet Fold, Call oder Raise). Nur die Streets, die im Drill vor dem geübten Spot automatisch gespielt werden, laufen schneller nach einer Faustregel. Nach dem Preflop ist immer nur ein Gegner in der Hand, Squeezes und Pots mit mehreren Spielern gibt es nicht. Ist der Unterschied zwischen der besten und der schlechtesten Option sehr klein (Standard: höchstens 3 % des Pots; am Turn gilt das 1,5-Fache, am Flop das 2,5-Fache, weil die Lösung dort ungenauer ist), wird die Entscheidung nicht abgefragt: In „Spielen“ und beim Zu-Ende-Spielen wird die beste Aktion automatisch gespielt, im Drill kommt ein neuer Spot. Die Grenze stellst du in den Einstellungen ein, 0 schaltet das ab. Im Drill kommen außerdem keine Spots, in denen jede Option mindestens ein guter Zug wäre, preflop wie postflop. Dafür rechnet der Solver vor jeder Entscheidung kurz: am River meist unter einer Sekunde, am Flop und Turn ein bis zwei Sekunden. In den Einstellungen kannst du den Solver auch abschalten, dann gilt die Faustregel aus Equity und Pot Odds.</p>
   </details>
  </div>
 </section>
@@ -562,6 +583,8 @@ html.lite #d-chart{margin-top:8px}
 
 <section id="v-charts" class="chs" hidden>
  <div class="c1">
+  <p class="lbl" id="stack-lbl">Stack-Größe</p>
+    <div class="chips" id="set-stack"></div>
   <p class="lbl">Situation</p>
   <div class="chips" id="c-type"></div>
   <p class="lbl">Deine Position</p>
@@ -581,7 +604,7 @@ html.lite #d-chart{margin-top:8px}
   <h2 class="sub" id="c-over-h"></h2>
   <div id="c-over"></div>
   <details class="note"><summary>Woher kommen die Ranges?</summary>
-    <p>Ab 40 bb sind die Charts Referenz-Charts mit der Struktur von GTO-Lösungen. Die Open-Ranges richten sich danach, wie viele Spieler noch hinter dir sitzen: UTG am 9er-Tisch etwa 11 %, LJ 18 %, CO 28 %, BTN 44 %, SB (nur Raise) 45 %. Open 2,5 bb (Small Blind 3 bb), 3-Bet 7,5 bb (aus den Blinds 10 bb), 4-Bet 18 bzw. 23 bb, danach All-in. Es gibt Charts für 6 bis 9 Spieler bei 40, 50, 60, 75 und 100 bb; gespielt wird mit dem Chart, der dem effektiven Stack am nächsten liegt.</p>
+    <p>Ab 40 bb sind die Charts Referenz-Charts mit der Struktur von GTO-Lösungen. Die Open-Ranges richten sich danach, wie viele Spieler noch hinter dir sitzen: UTG am 9er-Tisch etwa 11 %, LJ 18 %, CO 28 %, BTN 44 %, SB (nur Raise) 45 %. Open 2,5 bb (Small Blind 3 bb), 3-Bet 7,5 bb (aus den Blinds 10 bb), 4-Bet 18 bzw. 23 bb, danach All-in. Es gibt Charts für 6 bis 9 Spieler von 3 bis 200 bb; gespielt wird mit dem Chart, der dem effektiven Stack am nächsten liegt. Die Stack-Größe wählst du oben links.</p>
     <p>3-Bets und 4-Bets sind wie bei GTO polarisiert: starke Hände für Value, dazu Bluffs mit Blockern und guter Spielbarkeit (vor allem A5s–A2s, Suited-Könige, Suited Connectors). Kleine Paare und viele Suited-Hände callen lieber. Ob eine Hand callt, hängt von ihrer Equity gegen die Range des Gegners ab und davon, wie viel davon sie nach dem Flop realisiert (Position, Spielbarkeit, Stacktiefe). Alle All-in-Entscheidungen sind exakt über Fold Equity und Pot Odds mit Card Removal gerechnet. Limps und Pots mit drei oder mehr Spielern kommen nicht vor; gemischte Hände können von einem echten Solver abweichen.</p>
     <p>Bei 15 bis 39 bb berechnet ein zweiter Solver für jede Hand All-in, Call und Fold gegen die Open-Range; unter 15 bb zeigt der Chart Push-or-Fold-Ranges (ohne Antes, höchstens ein Caller).</p>
     <p>All-in ist lila. Unter 15 bb wird nur geschoben oder gefoldet. Zwischen 15 und 25 bb mischt der Open-Chart kleine Raises und All-ins: Hände aus der Push-Range gehen bei 15 bb ganz, bei 20 bb zur Hälfte All-in, ab 25 bb nicht mehr. Die stärksten Hände (TT+, AK, AQs) raisen klein, damit sie gegen All-ins Value bekommen. 3-Bet-All-ins gegen eine Eröffnung bleiben bis etwa 40 bb sinnvoll.</p>
@@ -606,6 +629,7 @@ html.lite #d-chart{margin-top:8px}
 <section id="v-review" class="play review" hidden>
  <div class="pmain">
   <div class="rtop"><label class="chip rfile">Hand-Historien laden (.txt)<input type="file" id="r-file" accept=".txt,text/plain" multiple hidden></label><span class="lbl" id="r-prog">GGPoker: Hand-Historie aus PokerCraft herunterladen und hier laden (oder Dateien hierher ziehen).</span></div>
+  <div class="rempty"><h3>Noch keine Hände geladen</h3><p>Das Review bewertet deine eigenen <b>Turnier-Hände von GGPoker</b>: preflop mit den Charts, ab dem Flop mit dem Solver.</p><ol><li>In PokerCraft die Hand-Historie eines Turniers herunterladen (Textdatei, Zeilen mit „Poker Hand #TM…“).</li><li>Oben auf „Hand-Historien laden“ tippen oder die Dateien hierher ziehen.</li><li>Rechts eine Hand wählen. Die Analyse ab dem Flop läuft im Hintergrund.</li></ol></div>
   <div id="r-table"></div>
   <div class="hnav" id="r-nav"><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zum Ende der Hand">⏭</button></div>
  </div>
@@ -1505,16 +1529,23 @@ function hudTable(m){const M=(ST.sb&&ST.sb[m])||[{},{},{},{}],f2=x=>(Math.round(
   const foot=SET.lossU!=='h'?'':`<tfoot><tr><td colspan="5">Pro 100 Entscheidungen = Ø je Entscheidung × 100.${nl&&nl<300?` Grundlage erst ${nl} Entscheidungen, der Wert schwankt noch stark.`:''}${nn>nl?` ${nn-nl} ${nn-nl===1?'Entscheidung':'Entscheidungen'} ohne EV-Berechnung (z. B. Limps) zählen nicht mit.`:''}</td></tr></tfoot>`;
   return `<table class="hudt"><thead><tr><th></th><th>Preflop</th><th>Flop</th><th>Turn</th><th>River</th></tr></thead><tbody>`+
     rows.map(([l,fn])=>`<tr><th>${l}</th>${[0,1,2,3].map(i=>`<td>${fn(M[i]||{},i)}</td>`).join('')}</tr>`).join('')+'</tbody>'+foot+'</table>';}
+/* v115: über dem Tisch nur eine schmale Zeile; die Tabelle je Street ist eingeklappt (Zustand wird gemerkt) */
+function sumSb(m){const M=(ST.sb&&ST.sb[m])||[]; return M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; x.ln+=o.ln||0; x.l+=o.l||0; return x;},{n:0,p:0,ln:0,l:0});}
+function lossTile(a){const f2=x=>(Math.round(x*100)/100).toFixed(2).replace('.',',');
+  if(!a.ln) return `<div><b>–</b><span>${SET.lossU==='h'?'bb verloren / 100 Entsch.':'Ø bb verloren'}</span></div>`;
+  return SET.lossU==='h'?`<div title="${f2(a.l)} bb Verlust in ${a.ln} Entscheidungen"><b>${fmt(Math.round(a.l/a.ln*1000)/10)} bb</b><span>verloren / 100 Entsch.</span></div>`
+    :`<div title="${f2(a.l)} bb Verlust in ${a.ln} Entscheidungen"><b>${f2(a.l/a.ln)} bb</b><span>Ø verloren je Entsch.</span></div>`;}
+function streetBox(m){const open=SET.stOpen&&SET.stOpen[m];
+  return `<details class="stdet" data-m="${m}"${open?' open':''}><summary>Je Street</summary>${hudTable(m)}</details>`;}
 function stats(){
   const t=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+  const ap=sumSb('p'),ad=sumSb('d');
   $('#p-stats').className='stats hud';
-  /* Ø bb-Verlust: durchschnittlicher EV-Verlust je bewerteter Entscheidung, preflop (gegenüber der Lösung) und ab dem Flop (laut Solver) */
-  const bbT=(n,sum,np)=>`<div title="Durchschnitt aus ${n} Entscheidungen (${np||0} preflop, ${n-(np||0)} ab dem Flop), EV-Verlust gegenüber der jeweils besten Aktion"><b>${n?(Math.round(sum/n*100)/100).toFixed(2).replace('.',',')+' bb':'–'}</b><span>Ø bb verloren</span></div>`;
-  $('#p-stats').innerHTML=t(ST.ph,'Hände')+t(signed(Math.round(ST.pbb*10)/10)+' bb','Bilanz')+hudTable('p');
+  $('#p-stats').innerHTML=t(ST.ph,'Hände')+t(signed(Math.round(ST.pbb*10)/10)+' bb','Bilanz')+t(ap.n?pct(ap.p/ap.n):'–','Trefferquote')+lossTile(ap)+streetBox('p');
   $('#d-stats').className='stats hud';
-  if(LITE()){const M=(ST.sb&&ST.sb.d)||[],a=M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; return x;},{n:0,p:0}),last=M.map(o=>(o&&o.s)||0);
+  if(LITE()){const M=(ST.sb&&ST.sb.d)||[],a=M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; return x;},{n:0,p:0});
     $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(a.n?pct(a.p/a.n):'–','Treffer')+t(ST.ds||0,'Serie');}
-  else $('#d-stats').innerHTML=t(ST.dn,'Spots')+hudTable('d');
+  else $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(ad.n?pct(ad.p/ad.n):'–','Trefferquote')+t(ST.ds||0,'Serie')+lossTile(ad)+streetBox('d');
   if(typeof fzStats==='function') fzStats();
 }
 
@@ -2130,6 +2161,7 @@ function startSolve(q){
 }
 /* Toleranz je Street: am Flop rechnet der Solver mit vereinfachtem Baum und unterschätzt Bets, am Turn etwas weniger */
 const STREETM=window.ptNative?[1.2,1.1,1]:[2.5,1.5,1];
+if(window.ptNative) document.documentElement.classList.add('nat');
 /* Stufe einer Option laut Solver (0 Bester Zug … 4 Patzer), dieselben Regeln wie in der Bewertung */
 /* Gemischte Aktionen: In einer exakten Lösung haben alle Aktionen, die der Solver mit einer Hand spielt, denselben EV.
    EV-Unterschiede zwischen ihnen kommen nur von der begrenzten Rechengenauigkeit. Spielt der Solver deine Aktion selbst
@@ -2179,7 +2211,7 @@ function solverGrade(res,opts,o,eq,st,pot,hero,cb){
     h+=`<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain?` Gewinn gegenüber GTO-Gegnern: ${opts.map((x,k)=>`${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.`:''} GTO zum Vergleich: ${opts.map((x,k)=>`${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;}
   if(mixNote) h+=`<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}. In einer ganz genauen Lösung haben gemischt gespielte Aktionen denselben EV; der EV-Unterschied oben kommt von der noch nicht ganz genauen Rechnung.</p>`;
   if(cbNote) h+=`<p>Als guter Zug gewertet: Kleine C-Bets in Position spielen echte Solver sehr häufig, der vereinfachte Flop-Solver hier unterschätzt sie.</p>`;
-  if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.${unc>0?` Die Rechnung ist noch ungenau: EV-Unterschiede bis etwa ${fmt(Math.round(unc*pot*10)/10)} bb sind nicht aussagekräftig und zählen nicht als Fehler.`:''}</p>`;
+  if(res.expl!=null) h+=`<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl*10)/10)} % vom Pot.${unc>0?` Die Rechnung ist noch ungenau: EV-Unterschiede bis etwa ${unc*pot<0.1?Math.max(0.01,unc*pot).toFixed(2).replace('.',','):fmt(Math.round(unc*pot*10)/10)} bb sind nicht aussagekräftig und zählen nicht als Fehler.`:''}</p>`;
   return {g,q,loss,t:kind,tt:ci===bf||q<=1?QN[q]:QN[q]+': '+kind,html:h};
 }
 
@@ -2406,6 +2438,18 @@ function handArchive(hand,pos,net){
 let DHOLD=false;
 for(const ev of ['wheel','touchmove']) window.addEventListener(ev,()=>{DHOLD=true;},{passive:true});
 for(const el of [Dv.chart,Dv.fb]) el.addEventListener('pointerdown',()=>{DHOLD=true;});
+/* v115: Bewertung als Kurzfassung in die Aktionsleiste spiegeln (nur Handy sichtbar). Tippen scrollt zur Bewertung und hält den Countdown an. */
+for(const k of ['p','d','f']){
+  const fb=$('#'+k+'-fb'),dec=fb&&fb.closest('section')&&fb.closest('section').querySelector('.pdec'); if(!fb||!dec) continue;
+  const pk=document.createElement('button'); pk.className='fbpeek'; pk.hidden=true; pk.type='button'; dec.prepend(pk);
+  const upd=()=>{const st=fb.querySelector(':scope>strong'),g=['best','ok','bad'].find(c=>fb.classList.contains(c));
+    if(!st||!g){pk.hidden=true; return;}
+    const m=/EV-Verlust:\s*([\d,]+)\s*bb/.exec(fb.textContent),l=m&&m[1]!=='0,00'?` · ${m[1]} bb verloren`:'';
+    pk.className='fbpeek '+g; pk.innerHTML=`<b></b><span></span><span class="more">Details ↓</span>`;
+    pk.querySelector('b').textContent=st.textContent.split(':')[0]; pk.querySelector('span').textContent=l; pk.hidden=false;};
+  new MutationObserver(upd).observe(fb,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  pk.onclick=()=>{if(k==='d') DHOLD=true; const y=fb.getBoundingClientRect().top+scrollY-70; scrollTo({top:Math.max(0,y),behavior:'smooth'});};
+}
 async function drillNext(my,label,sec){
   const auto=SET.L.d.auto!==false,SEC=sec||5; let left=SEC*1000,last=performance.now(),tm=null;
   DHOLD=false;
@@ -3322,7 +3366,7 @@ function statsOverview(D){
   let h='<div class="kpis">';
   h+=kpi(hs.length?fmt(hs.length):'–','Hände gespielt',SV.src==='d'?'Drill-Hände, zu Ende gespielt':'');
   h+=kpi(hs.length?signed(Math.round(net*10)/10)+' bb':'–','Bilanz','',hs.length?(net>=0?'pos':'neg'):'');
-  h+=kpi(hs.length?signed(Math.round(net/hs.length*100))+' bb':'–','pro 100 Hände',hs.length&&hs.length<1000?'schwankt stark unter 1.000 Händen':'');
+  h+=kpi(all.ln?fmt(Math.round(all.l/all.ln*1000)/10)+' bb':'–','EV-Verlust pro 100 Entscheidungen',all.ln&&all.ln<300?'schwankt noch stark unter 300 Entscheidungen':'');
   h+=kpi(all.n?fmt(all.n):'–','Entscheidungen');
   h+=kpi(all.n?Math.round(stAcc(all))+' %':'–','Genauigkeit');
   h+=kpi(all.ln?stBB(all.l/all.ln):'–','Ø EV-Verlust je Entscheidung');
@@ -3787,7 +3831,7 @@ async function rvAnalyzeAll(){
       await rvAnalyzeT(tid);
     }
   }finally{RVS.run=false;}
-  rvProgress(RVS.stop?'Analyse angehalten.':'Analyse ab dem Flop fertig.'); rvTours(); rvList();
+  if(Object.keys(RV.t).length) rvProgress(RVS.stop?'Analyse angehalten.':'Analyse ab dem Flop fertig.'); rvTours(); rvList();
 }
 async function rvAnalyzeT(tid){
   const T=RV.t[tid],todo=T.hands.filter(rvPending),nm=T.n.replace(/^DE EXKLUSIV - /,'');
@@ -3824,7 +3868,8 @@ function rvProgress(t){RVE.prog.textContent=t||'';}
 function rvWorst(H){const R=RV.res[H.id]; if(!R) return null; let w=-1,na=0,n=0; for(const k in R.d){const x=R.d[k]; if(x.na) na++; else{n++; w=Math.max(w,x.q);}} return {w,n,na,pend:R.post&&!R.pdone&&R.npost>0};}
 function rvTours(){
   const ks=Object.keys(RV.t).sort((a,b)=>RV.t[b].d<RV.t[a].d?-1:1);
-  if(!ks.length){RVE.tours.innerHTML='<p class="lbl">Noch keine Hände geladen.</p>'; RVE.hands.innerHTML=''; return;}
+  $('#v-review').classList.toggle('empty',!ks.length);
+  if(!ks.length){RVE.tours.innerHTML=''; RVE.hands.innerHTML=''; return;}
   if(!RVS.tid||!RV.t[RVS.tid]) RVS.tid=ks[0];
   RVE.tours.innerHTML=`<select id="r-tsel">${ks.map(k=>{const T=RV.t[k]; return `<option value="${k}"${k===RVS.tid?' selected':''}>${T.d.slice(5,10).replace('/','.')}. ${T.n.replace(/^DE EXKLUSIV - /,'')} (${T.hands.length} Hände)</option>`;}).join('')}</select>`;
   $('#r-tsel').onchange=e=>{RVS.tid=e.target.value; RVS.hid=null; rvList(); rvTSum(); const b=RVE.hands.querySelector('.rh'); if(b) rvShowHand(b.dataset.h);};
@@ -4413,6 +4458,7 @@ $('#set-solver').onchange=e=>{SET.solver=e.target.checked; saveSet(); syncSetUI(
 $('#set-full').onchange=e=>{SET.full=e.target.checked; saveSet(); route(); stats();};
 $('#set-lossu').onclick=e=>{const b=e.target.closest('[data-v]'); if(!b) return; SET.lossU=b.dataset.v; saveSet(); syncSetUI(); stats();};
 /* Klick auf die Zeile „Ø bb verloren“ in Drill/Spielen schaltet ebenfalls um */
+document.addEventListener('toggle',e=>{const d=e.target; if(!d.classList||!d.classList.contains('stdet')) return; SET.stOpen=SET.stOpen||{}; SET.stOpen[d.dataset.m]=d.open; saveSet();},true);
 document.addEventListener('click',e=>{if(!e.target.closest('.lossu')) return; SET.lossU=SET.lossU==='h'?'d':'h'; saveSet(); syncSetUI(); stats();});
 /* Spot-Pakete: am PC alle fertig gelösten Bibliotheks-Spots als Datei speichern, in der Handy-App einlesen (dann rechnet das Handy nicht selbst) */
 async function packUI(){

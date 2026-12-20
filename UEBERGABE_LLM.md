@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 20.12.2026, Version 114)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 20.12.2026, Version 115)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. Die Einzelheiten jeder Version stehen in `UEBERGABE.md` (Abschnitte
@@ -38,7 +38,7 @@ Drei Auslieferungen aus einer Quelle:
   Bei Bewertungsfragen erst prüfen, ob die App recht hat (nachrechnen), dann ehrlich erklären oder korrigieren.
   Eigene Fehler offen zugeben (er rechnet nach).
 - Ziel immer: **so nah an GTO wie möglich, aber nicht zu langsam.**
-- **Jede Änderung = neue Version** (Zähler in `native/app/main.cpp`, `static const char* VERSION = "114";`).
+- **Jede Änderung = neue Version** (Zähler in `native/app/main.cpp`, `static const char* VERSION = "115";`).
   Danach immer:
   1. Abschnitt „### Neu in Version N (…)“ oben in `UEBERGABE.md` (unter „## 0“, vor der vorigen Version),
   2. kompletter Build (PC-Zip, APK),
@@ -101,7 +101,7 @@ cp /home/claude/src/chip-compass.html /mnt/user-data/outputs/chip-compass.html  
 # 3) Spot-Bibliothek für Android: liegt NICHT im Quellcode-Zip (11 MB). Aus der letzten APK holen:
 mkdir -p /home/claude/pt/android/assets
 unzip -o downloads/chip-compass.apk assets/spot-paket.db -d /tmp/x && mv /tmp/x/assets/spot-paket.db /home/claude/pt/android/assets/
-#    Ohne sie wird die APK nur ~1,5 MB statt ~5,8 MB groß und die Handy-App muss alles selbst rechnen.
+#    Ohne sie wird die APK nur ~1,5 MB statt ~40 MB groß (seit v115: 4.685 Spots, 124 MB) und die Handy-App muss alles selbst rechnen.
 
 # 4) Bauen (erstes Mal ~15–20 min, weil build_apk.sh LLVM für libomp klont und baut; danach ~5–8 min)
 cd /home/claude/src && python3 build.py
@@ -130,7 +130,7 @@ rm -rf web native && cp -a <quellcode>/web web && cp -a <quellcode>/native nativ
 find web native -name "*.keystore" -delete            # NIE den Keystore committen
 git checkout web/logo/chip-compass-logo.png          # liegt nur im Repo (README-Bild)
 cp <quellcode>/UEBERGABE.md . ; cp chip-compass.apk chip-compass-pc.zip downloads/
-sed -i '1s/Version 113/Version 114/' downloads/LIESMICH.md
+sed -i '1s/Version 114/Version 115/' downloads/LIESMICH.md
 git add web native UEBERGABE.md downloads            # gezielt, nicht -A (keine Arbeitsordner mitnehmen)
 git commit -m "Version N: …"  &&  git push origin main
 ```
@@ -201,6 +201,7 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 | Version | Inhalt |
 |---|---|
+| 115 | Bedienung: Kurzbewertung in der Handy-Leiste, Aktionsleiste am Laptop fest, kompakte Statistik über dem Tisch, Stack-Wahl in Charts, Fortgeschrittene Einstellungen eingeklappt, pro 100 Entscheidungen, Hilfetexte nativ, leeres Review; Spot-Paket 4.685 Spots (APK ~40 MB) |
 | 114 | Chip „Open-Raise-/3-Bet-/4-Bet-/Limp-Pot · Aggressor“ ab dem Flop; Turn-C-Bet im HUD nur nach Bet auf der Vor-Street, Karten nennen Zahl der Entscheidungen; Postflop-Drill-Infozeile ohne Pot/Preflop-Text |
 | 113 | All-in nach Bet–Raise–Re-Raise; Situations-Chip „raist auf …“ |
 | 112 | „Ab dem Flop spielen“ in Spielen (Preflop automatisch nach Chart, nur Hände, die den Flop sehen) |
@@ -218,7 +219,7 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 1. Code ändern (UI: `/mnt/user-data/outputs/chip-compass.html` ist Master; nach `web/` im Repo kopieren).
 2. Test schreiben/ausführen (`native/tests3/t_<thema>.py`), bei Chart-Änderungen Dominanz und Stimmigkeit prüfen.
-3. `VERSION` erhöhen, Abschnitt in `UEBERGABE.md`, `python3 build.py`, APK-Größe prüfen (~5,8 MB mit Spot-Bibliothek).
+3. `VERSION` erhöhen, Abschnitt in `UEBERGABE.md`, `python3 build.py`, APK-Größe prüfen (~40 MB mit Spot-Bibliothek seit v115).
 4. Linux-Programm bauen und kurz starten (`/api/info` zeigt die neue Version).
 5. Quellcode-Zip bauen (mit Keystore), drei Dateien einzeln senden, GitHub aktualisieren (ohne Keystore).
 6. Dem Nutzer kurz auf Deutsch sagen, was sich ändert und warum, ohne Code-Begriffe.
