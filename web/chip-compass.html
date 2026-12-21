@@ -268,6 +268,19 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--felt)}
 /* v115: Kurzfassung der Bewertung in der Aktionsleiste (Handy), ein Tipp springt zur ausführlichen Bewertung */
 .fbpeek{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--surface);border-left:5px solid var(--line);font-size:14px}
 .fbpeek[hidden]{display:none}
+/* v119: Bewertung erst am Ende der Hand (Drill) */
+#v-drill.blind #d-fb,#v-drill.blind #d-chart,#v-drill.blind .fbpeek{display:none}
+#v-drill.blind #d-stats{visibility:hidden}
+#v-drill.blind .act.picked{--gc:var(--ink)}
+#v-drill.blind .pside::before{content:'Bewertung und Lösung kommen am Ende der Hand.';display:block;padding:10px 12px;border-radius:8px;border:1px dashed var(--line);color:var(--muted,#888);font-size:14px;margin:0 0 8px}
+.chk.sub{margin-left:26px}
+.bdec{margin:8px 0 0;border-top:1px solid var(--line);padding-top:6px}
+.bdec>summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bdec>summary b{font-weight:600}
+.bdec .bg{font-size:13px;padding:2px 8px;border-radius:6px;color:#fff;background:var(--q0)}
+.bdec .bg.ok{background:var(--q2)}.bdec .bg.bad{background:var(--q3)}.bdec .bg.none{background:var(--line);color:var(--ink)}
+.bdec>.fb{margin:6px 0 0;box-shadow:none}
+.bchart>summary{cursor:pointer;font-size:14px;margin-top:6px}
 .fbpeek b{font-family:var(--cond);font-size:18px;font-weight:700}
 .fbpeek.best{border-left-color:var(--good)}.fbpeek.best b{color:var(--good)}
 .fbpeek.ok{border-left-color:var(--mid)}.fbpeek.ok b{color:var(--mid)}
@@ -1512,7 +1525,7 @@ if(!STACKS.includes(SET.stack)) SET.stack=100;
 if(!(SET.skipEq>=0&&SET.skipEq<=10)) SET.skipEq=3;
 /* eigene Einstellungen für Spielen (s) und Drill (d) */
 {const mk=o=>{o=o||{}; const hs=Array.isArray(o.hs)&&o.hs.length&&o.hs.every(x=>HSV[x])?o.hs:(Array.isArray(SET.hs)&&SET.hs.length&&SET.hs.every(x=>HSV[x])?SET.hs:['s','m','b']);
-  return {close:o.close!==undefined?!!o.close:SET.close!==false,rand:o.rand!==undefined?!!o.rand:!!SET.rand,full:!!o.full,flop:!!o.flop,auto:o.auto!==false,hs:hs.slice(),stack:STACKS.includes(o.stack)?o.stack:SET.stack};};
+  return {close:o.close!==undefined?!!o.close:SET.close!==false,rand:o.rand!==undefined?!!o.rand:!!SET.rand,full:!!o.full,blind:o.blind!==false,pop:!!o.pop,real:!!o.real,flop:!!o.flop,auto:o.auto!==false,hs:hs.slice(),stack:STACKS.includes(o.stack)?o.stack:SET.stack};};
  const old=SET.L||{}; SET.L={s:mk(old.s),d:mk(old.d)};}
 const saveSet=()=>{try{localStorage.setItem('pokertrainer-set',JSON.stringify(SET));}catch(e){}};
 const blindInv=()=>POS.map((_,p)=>p===N-2?0.5:p===N-1?1:0);
@@ -1763,6 +1776,7 @@ function ask(el,opts){
   return new Promise(res=>{
     const a=el.id==='p-acts'?'p':el.id==='d-acts'?'d':null; if(a) histGo(a,'last');
     if(a) $('#'+a+'-sit').hidden=opts.length===1&&opts[0].k==='next';
+    if(a==='d'&&BLIND.on){blindGrab(); if(!(opts.length===1&&opts[0].k==='next')) {const st=blindStreet(),t=$('#d-info').textContent.trim(); BLIND.at=t.startsWith(st)?t:st+': '+t;}}
     el.style.setProperty('--n',opts.length>6?4:opts.length>4?3:opts.length);
     el.innerHTML=opts.map((o,i)=>`<button class="act ${o.k}" data-i="${i}" data-key="${o.k==='next'?'↵':i+1}"><span>${o.label}</span>${o.sub?`<small>${o.sub}</small>`:''}</button>`).join('');
     el.onclick=e=>{const b=e.target.closest('button'); if(!b||b.disabled||(a&&histPast(a))) return; el.onclick=null;
@@ -2529,12 +2543,33 @@ function oppRangeHTML(name,src,board,note){
   }
   return h+'</div>';
 }
+/* v119: „Bewertung erst am Ende der Hand“. Während eine Drill-Hand zu Ende gespielt wird, bleiben Bewertung, Lösung,
+   Statistik und die Farbe deiner Wahl verborgen. Jede Bewertung wird beim nächsten Zug eingesammelt und am Ende der Hand
+   zusammen gezeigt, je Entscheidung mit Street und Lage. */
+const BLIND={on:false,items:[],at:''};
+function blindSet(on){BLIND.on=on; BLIND.items=[]; BLIND.at=''; $('#v-drill').classList.toggle('blind',on);}
+function blindGrab(){
+  if(!BLIND.on) return; const fb=Dv.fb; if(!fb.querySelector(':scope>strong')) return;
+  const g=['best','ok','bad'].find(c=>fb.classList.contains(c))||'none';
+  BLIND.items.push({g,html:fb.innerHTML,chart:Dv.chart.innerHTML,at:BLIND.at}); fb.className='fb'; fb.innerHTML=''; Dv.chart.innerHTML='';
+}
+function blindStreet(){const n=Dv.table.querySelectorAll('.board .card:not(.ph)').length; return n>=5?'River':n===4?'Turn':n===3?'Flop':'Preflop';}
+function blindFinish(){
+  if(!BLIND.on) return; blindGrab(); const it=BLIND.items; blindSet(false);
+  if(!it.length) return;
+  const GN={best:'richtig',ok:'Ungenauigkeit',bad:'Fehler',none:'ohne Bewertung'},worst=it.reduce((w,x)=>gWorse(w,x.g==='none'?null:x.g),null)||'best';
+  const nOK=it.filter(x=>x.g==='best').length;
+  let h=`<strong>Auswertung der Hand: ${nOK} von ${it.length} ${it.length===1?'Entscheidung':'Entscheidungen'} richtig</strong>`;
+  h+=it.map((x,i)=>`<details class="bdec ${x.g}"${i===0&&it.length===1||x.g!=='best'?' open':''}><summary><b>${i+1}. ${x.at}</b> <span class="bg ${x.g}">${GN[x.g]}</span></summary><div class="fb ${x.g}">${x.html}</div>${x.chart?`<details class="bchart"><summary>Chart und Range</summary>${x.chart}</details>`:''}</details>`).join('');
+  Dv.fb.className='fb '+worst; Dv.fb.innerHTML=h; Dv.chart.innerHTML='';
+}
 function drillEnv(my){
   const nap=ms=>new Promise(r=>setTimeout(()=>{if(my===drillId) r();},window.__fast?0:ms));
   const record=(g,title,html)=>{drillG=gWorse(drillG,g); markDec('d',g); ST.dn++; ST.dp+=PTS[g]; ST.ds=g==='bad'?0:ST.ds+1; ST.db=Math.max(ST.db,ST.ds); save(); stats();
     drillKeep=false; Dv.chart.innerHTML=''; Dv.fb.className='fb '+g; Dv.fb.innerHTML=`<strong>${title}</strong>${html}`;};
-  const end=async()=>{const real=drillMeta&&drillMeta.real;
+  const end=async()=>{blindFinish(); const real=drillMeta&&drillMeta.real;
     await drillNext(my,drillMeta?`${drillMeta.hand} am ${drillMeta.pos}${real?'':', zu Ende gespielt'}`:'',real&&drillG==='best'?2:5); return 'end';};
+  if(SET.L.d.full&&SET.L.d.blind!==false&&!BLIND.on) blindSet(true);
   return {mode:'d',nap,record,end,ctx:{acts:Dv.acts,fb:Dv.fb,record,alive:()=>my===drillId,plog:t=>histNote('d',t),mode:'d'}};
 }
 /* Vorausrechnung: die nächsten Postflop-Spots im Hintergrund bis zur Entscheidung durchspielen,
@@ -2601,7 +2636,7 @@ async function prefetchFill(){
 }
 async function newDrill(tries){
   tries=tries||0;
-  const my=++drillId,L=SET.L.d; histReset('d'); drillG=null; drillMeta=null;
+  const my=++drillId,L=SET.L.d; blindSet(false); histReset('d'); drillG=null; drillMeta=null;
   const sts=[...document.querySelectorAll('#d-streets [aria-pressed="true"]')].map(b=>b.dataset.s),sPick=sts[rnd(sts.length)]||'pre';
   if(sPick!=='pre'){
     if(window.ptNative) prefLoad();
@@ -4452,11 +4487,11 @@ function fzStats(){const el=$('#f-stats'); if(!el) return; el.className='stats h
 /* ---------- Einstellungen ---------- */
 function locUI(mode){
   const L=SET.L[mode],el=$(mode==='s'?'#p-loc':'#d-loc');
-  $(mode==='s'?'#p-loc-sum':'#d-loc-sum').textContent=(mode==='d'?'Einstellungen: ':'')+[mode==='d'&&L.pop?'GTO + Population-Exploits':null,mode==='d'&&L.real?'Preflop realistisch':null,mode==='s'&&L.flop?'ab dem Flop':null,L.rand?'zufällige Stacks':L.stack+' bb',L.close&&!(mode==='d'&&L.real)&&!(mode==='s'&&L.flop)?'nur knappe Hände':null,mode==='d'&&L.full?'zu Ende spielen':null].filter(Boolean).join(', ');
+  $(mode==='s'?'#p-loc-sum':'#d-loc-sum').textContent=(mode==='d'?'Einstellungen: ':'')+[mode==='d'&&L.pop?'GTO + Population-Exploits':null,mode==='d'&&L.real?'Preflop realistisch':null,mode==='s'&&L.flop?'ab dem Flop':null,L.rand?'zufällige Stacks':L.stack+' bb',L.close&&!(mode==='d'&&L.real)&&!(mode==='s'&&L.flop)?'nur knappe Hände':null,mode==='d'&&L.full?(L.blind!==false?'zu Ende spielen, Bewertung am Ende':'zu Ende spielen'):null].filter(Boolean).join(', ');
   el.querySelector('.locb').innerHTML=
     (mode==='s'?`<label class="chk"><input type="checkbox" data-k="flop"${L.flop?' checked':''}> Ab dem Flop spielen: Preflop spielt der Computer für dich nach Chart, es kommen nur Hände, mit denen du den Flop siehst</label>`:'')+
     (mode==='s'&&L.flop?'':`<label class="chk"><input type="checkbox" data-k="close"${L.close?' checked':''}> Nur knappe Preflop-Hände ${mode==='s'?'austeilen':'abfragen'}</label>`)+
-    (mode==='d'?`<label class="chk"><input type="checkbox" data-k="auto"${L.auto!==false?' checked':''}> Nach der Bewertung automatisch weiter (nach 5 Sekunden)</label><label class="chk"><input type="checkbox" data-k="full"${L.full?' checked':''}> Hand nach der Entscheidung zu Ende spielen</label><label class="chk"><input type="checkbox" data-k="pop"${L.pop?' checked':''}> GTO + Population-Exploits: Gegner spielen wie die typische Spielerpopulation (3-Bets und große River-Bets fast nur Value, zu viele Folds gegen 3-Bets, Steals und am Turn); bewertet wird die beste Antwort darauf</label><label class="chk"><input type="checkbox" data-k="real"${L.real?' checked':''}> Preflop realistisch: alle Hände so oft wie am Tisch, auch klare Folds; Open-Raise, 3-Bet und 4-Bet so oft wie in echten Händen (Spot-Arten und „nur knappe Hände“ gelten dann nicht)</label>`:'')+
+    (mode==='d'?`<label class="chk"><input type="checkbox" data-k="auto"${L.auto!==false?' checked':''}> Nach der Bewertung automatisch weiter (nach 5 Sekunden)</label><label class="chk"><input type="checkbox" data-k="full"${L.full?' checked':''}> Hand nach der Entscheidung zu Ende spielen</label>${L.full?`<label class="chk sub"><input type="checkbox" data-k="blind"${L.blind!==false?' checked':''}> Bewertung und Lösung erst am Ende der Hand zeigen (damit sie deine Entscheidungen an Turn und River nicht beeinflussen)</label>`:''}<label class="chk"><input type="checkbox" data-k="pop"${L.pop?' checked':''}> GTO + Population-Exploits: Gegner spielen wie die typische Spielerpopulation (3-Bets und große River-Bets fast nur Value, zu viele Folds gegen 3-Bets, Steals und am Turn); bewertet wird die beste Antwort darauf</label><label class="chk"><input type="checkbox" data-k="real"${L.real?' checked':''}> Preflop realistisch: alle Hände so oft wie am Tisch, auch klare Folds; Open-Raise, 3-Bet und 4-Bet so oft wie in echten Händen (Spot-Arten und „nur knappe Hände“ gelten dann nicht)</label>`:'')+
     `<label class="chk"><input type="checkbox" data-k="rand"${L.rand?' checked':''}> Zufällige Stack-Größe für jeden Spieler</label>`+
     (L.rand?`<p class="rng">Mein eigener Stack</p><div class="chips" style="margin:8px 0 12px">${[['s','Short (3–20 bb)'],['m','Mid (20–50 bb)'],['b','Big (50–100 bb)']].map(x=>`<button class="chip" data-h="${x[0]}" aria-pressed="${L.hs.includes(x[0])}">${x[1]}</button>`).join('')}</div>`
       :`<div class="row" style="margin-bottom:12px"><label for="${mode}-stk">Stack-Größe für alle Spieler</label><select id="${mode}-stk" data-k="stack">${STACKS.map(x=>`<option value="${x}"${x===L.stack?' selected':''}>${x} bb</option>`).join('')}</select></div>`);

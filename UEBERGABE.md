@@ -65,6 +65,20 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 119 (Drill: Bewertung erst am Ende der Hand)
+- Neue Drill-Einstellung „Bewertung und Lösung erst am Ende der Hand zeigen“ (`SET.L.d.blind`, Standard an). Sie erscheint im
+  Zahnrad nur, wenn „Hand nach der Entscheidung zu Ende spielen“ an ist.
+- Ablauf (`BLIND`, `blindSet`, `blindGrab`, `blindFinish` vor `drillEnv`): `drillEnv` schaltet den Modus bei zu Ende gespielten Händen
+  ein, `newDrill` setzt ihn zurück. Solange er an ist, hat `#v-drill` die Klasse `blind`: Bewertung (`#d-fb`), Chart/Range (`#d-chart`),
+  Kurzfassung (`.fbpeek`), Statistikzeile und die Farbe der gewählten Aktion im Rückblick sind verborgen; in der Seitenleiste steht
+  „Bewertung und Lösung kommen am Ende der Hand.“
+- `ask()` sammelt vor jeder neuen Drill-Entscheidung die vorige Bewertung samt Chart ein (`blindGrab`) und merkt sich Street und
+  Lage (`BLIND.at`). `env.end` ruft `blindFinish`: eine Auswertung „X von Y Entscheidungen richtig“, je Entscheidung aufklappbar
+  mit Bewertung, Lösung und „Chart und Range“. Fehler und Ungenauigkeiten sind aufgeklappt. Sie landet auch im Verlauf „Letzte Spots“.
+- `SET.L` speichert jetzt auch `pop` und `real` (gingen vorher beim Neuladen verloren).
+- Test: `native/tests3/t_blind.py` (nichts sichtbar während der Hand, Auswertung am Ende, Einstellung aus = sofortige Bewertung,
+  Einstellung bleibt nach Neuladen).
+
 ### Neu in Version 118 (Aufräumen, zweiter Bedienungstest)
 Aufräumen ohne Verhaltensänderung:
 - Gelöscht: `web/t11.js … t34.js` (alte jsdom-Testreste), `web/review.js` (veraltete Kopie des Review-Teils, nirgends benutzt),
