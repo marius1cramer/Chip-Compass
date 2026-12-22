@@ -140,6 +140,7 @@ html.nat .web-only,html:not(.nat) .nat-only{display:none}
 .rempty h3{margin:0 0 6px;font-family:var(--cond);font-size:20px}.rempty p,.rempty li{font-size:15px;line-height:1.45}.rempty ol{margin:8px 0 0;padding-left:20px}
 .review.empty .rempty{display:block}.review.empty #r-nav,.review.empty .pdec,.review.empty #r-prog{display:none}
 .stdet{grid-column:1/-1;margin:2px 0 0}
+.hudst .hudt{max-width:760px}
 .stdet>summary{cursor:pointer;font-size:13px;color:var(--muted);list-style-position:inside}
 .stdet[open]>summary{margin-bottom:2px}
 .stats.hud .hudt td span{font-size:inherit;line-height:inherit}
@@ -1574,7 +1575,7 @@ function stats(){
   $('#p-stats').innerHTML=t(ST.ph,'Hände')+t(signed(Math.round(ST.pbb*10)/10)+' bb','Bilanz')+t(ap.n?pct(ap.p/ap.n):'–','Trefferquote')+lossTile(ap)+streetBox('p');
   $('#d-stats').className='stats hud';
   if(LITE()){const M=(ST.sb&&ST.sb.d)||[],a=M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; return x;},{n:0,p:0});
-    $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(a.n?pct(a.p/a.n):'–','Treffer')+t(ST.ds||0,'Serie');}
+    $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(a.n?pct(a.p/a.n):'–','Treffer')+t(ST.ds||0,'Serie')+streetBox('d');}
   else $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(ad.n?pct(ad.p/ad.n):'–','Trefferquote')+t(ST.ds||0,'Serie')+lossTile(ad)+streetBox('d');
   if(typeof fzStats==='function') fzStats();
 }
@@ -2847,7 +2848,7 @@ async function drillPost(my,street,e0,opt){
     const r=dry?await postflop({T,d,hi:h,v,hands,inv,hR,vR,agg,eff:e,stk,pt,drill:{street,full},dry:true,meta:opt.meta,acts:document.createElement('div'),fb:document.createElement('div'),alive:()=>true,
       finish:async()=>'abort',draw:nop,say:nop,plog:nop,record:nop,onDecision:seedOff}).finally(seedOff)
     :await postflop({T,d,hi:h,v,hands,inv,hR,vR,agg,eff:e,stk,pt,drill:{street,full},acts:Dv.acts,fb:Dv.fb,alive:()=>my===drillId,onDecision:seedOff,onPresent:()=>setTimeout(prefetchFill,100),
-      finish:async(net,msg,reveal)=>{if(reveal) T.seats[reveal.p].cards=reveal.h; renderTable(Dv.table,T); countHand(POS[h],clsName(cls(hh)),Array.isArray(stk)?stk[h]:stk,net,'d'); Dv.info.textContent=`${msg} Ergebnis: ${signed(net)} bb.`; return env.end();},
+      finish:async(net,msg,reveal)=>{if(reveal) T.seats[reveal.p].cards=reveal.h; renderTable(Dv.table,T); countHand(POS[h],clsName(cls(hh)),Array.isArray(stk)?stk[h]:stk,net,'d',{sf:1,sd:reveal?1:0}); Dv.info.textContent=`${msg} Ergebnis: ${signed(net)} bb.`; return env.end();},
       draw:()=>renderTable(Dv.table,T),
       onRange:(cs,bd,st)=>{if(my===drillId) Dv.chart.innerHTML=oppRangeHTML(POS[v],cs,bd,`So spielt ${POS[v]} an deiner Entscheidung am ${NM[st]}: seine Range nach dem Preflop und seinen bisherigen Aktionen laut Solver.`);},
       /* nur die aktuelle Lage (und frühere Streets); Pot-Art, Position, Stack und Preflop-Aktionen stehen in den Chips und im Verlauf */
@@ -3034,7 +3035,7 @@ async function drill3(my,street,e0,opt,seedOff){
     msg=`Showdown: ${win.map(p=>p===h?'du':POS[p]).join(' und ')} ${win.length>1?'teilen':'gewinnt'} mit ${catName(best)}.`;
   }
   net=Math.round(net*100)/100;
-  renderTable(Dv.table,T); countHand(POS[h],clsName(cls(hh)),S.e,net,'d');
+  renderTable(Dv.table,T); countHand(POS[h],clsName(cls(hh)),S.e,net,'d',{sf:1,sd:act.length>1&&act.includes(h)?1:0});
   Dv.info.textContent=`${msg} Ergebnis: ${signed(net)} bb.`;
   await env.end(); return 'end';
 }
@@ -3402,9 +3403,8 @@ function statsHUD(){
   if(src!=='r'){
     const S=hudFromLog(src);
     if(!S.hands&&!S.act) return h+`<p class="info" style="margin-top:14px">Noch keine ${src==='d'?'Drill-Spots':'gespielten Hände'}. Sobald du ${src==='d'?'im Drill übst':'unter „Spielen“ Hände spielst'}, stehen hier VPIP, PFR, 3-Bet, C-Bets und mehr.</p>`;
-    return h+hudRender(S,src==='d'?`Aus deinen Drill-Spots: ${fmt(S.hands)} Preflop-Spots, ${fmt(S.act)} Entscheidungen ab dem Flop. Achtung: Der Drill zeigt ausgewählte Spots, die Werte zeigen, wie du dort spielst, nicht dein Gesamtbild am Tisch.`
-      :`Aus ${fmt(S.hands)} Händen unter „Spielen“ (${fmt(S.act)} Entscheidungen ab dem Flop). Kleine Zahl rechts = wie oft die Situation vorkam.`)
-      +(S.wt.o?'':'<p class="lbl">WTSD und W$SD zählen ab dieser Version mit.</p>');
+    return h+scard('Je Street',hudTable(src==='d'?'d':'p'),'hudst')+hudRender(S,src==='d'?`Aus deinen Drill-Spots: ${fmt(S.hands)} Preflop-Spots, ${fmt(S.act)} Entscheidungen ab dem Flop. Achtung: Der Drill zeigt ausgewählte Spots, die Werte zeigen, wie du dort spielst, nicht dein Gesamtbild am Tisch.`
+      :`Aus ${fmt(S.hands)} Händen unter „Spielen“ (${fmt(S.act)} Entscheidungen ab dem Flop). Kleine Zahl rechts = wie oft die Situation vorkam.`);
   }
   const hands=[]; if(typeof RV!=='undefined') for(const k in RV.t) for(const H of RV.t[k].hands) hands.push(H);
   if(!hands.length) return h+'<p class="info" style="margin-top:14px">Die HUD-Werte kommen aus deinen Hand-Historien. Lade sie unter „Review“ (GGPoker-Dateien), dann stehen hier VPIP, PFR, 3-Bet, C-Bets und mehr.</p>';
@@ -3418,14 +3418,13 @@ function hudRender(S,intro){
   let h=`<p class="lbl" style="margin-top:12px">${intro}</p>`;
   h+='<div class="kpis hudkpis">'+ring('VPIP',S.vpip,'freiwillig gespielt')+ring('PFR',S.pfr,'preflop geraist')+ring('ATS',S.ats,'Steal aus CO/BTN/SB')+ring('3-Bet',S.tb,'gegen einen Raise')+'</div>';
   h+='<div class="sgrid hudgrid">';
-  const dn=i=>S.dec&&S.dec[i]?`<p class="hudn">${S.dec[i]} Entscheidungen am ${i===1?'Flop':'Turn'}, davon ${S.cb[i].o} C-Bet-Spots (du warst Aggressor der Vor-Street, niemand hat gesetzt) und ${S.fcb[i].o} gegen eine C-Bet. Die übrigen zählen hier nicht, z. B. nach einem Check auf der Vor-Street, gegen eine Donk-Bet oder nach einem Check-Raise.</p>`:'';
-  const st=(i,n)=>scard(n,dn(i)+bar('C-Bet',S.cb[i],'Du warst Aggressor der Vor-Street und konntest als Erster setzen')+bar('Fold vs C-Bet',S.fcb[i],'Gegner hat c-gebettet')+bar('Call vs C-Bet',S.ccb[i],'')+bar('Raise vs C-Bet',S.rcb[i],''));
+  const st=(i,n)=>scard(n,bar('C-Bet',S.cb[i],'Du warst Aggressor der Vor-Street und konntest als Erster setzen')+bar('Fold vs C-Bet',S.fcb[i],'Gegner hat c-gebettet')+bar('Call vs C-Bet',S.ccb[i],'')+bar('Raise vs C-Bet',S.rcb[i],''));
   h+=st(1,'Flop')+st(2,'Turn');
   /* v118: Showdowns gibt es im Drill nicht (Spots enden nach der Entscheidung), Fold vs 3-Bet nur mit Spots „Gegen 3-Bet“:
      leere Werte erklären statt leere Balken zeigen */
   const dr=S.unit==='Spots',miss=[];
   let rs='';
-  if(S.wt.o||!dr) rs+=bar('WTSD',S.wt,'Showdown erreicht, wenn du den Flop gesehen hast')+bar('W$SD',S.wsd,'Showdown gewonnen'); else miss.push('WTSD und W$SD zählen nur in „Spielen“ und im Review, weil ein Drill-Spot nach deiner Entscheidung endet.');
+  rs+=bar('WTSD',S.wt,'Showdown erreicht, wenn du den Flop gesehen hast'+(dr?' (im Drill: zu Ende gespielte Hände)':''))+bar('W$SD',S.wsd,'Showdown gewonnen');
   rs+=bar('TAF',{n:S.agg,o:S.act},'Anteil deiner Aktionen ab dem Flop, die Bets oder Raises sind (Checks, Calls und Folds zählen mit)');
   if(S.f3.o||!dr) rs+=bar('Fold vs 3-Bet',S.f3,'Du hast eröffnet, jemand hat 3-gebettet'); else miss.push('Fold vs 3-Bet zählt im Drill nur bei Preflop-Spots „Gegen 3-Bet“.');
   if(miss.length) rs+=`<p class="hudn">${miss.join(' ')} Weil der Drill Spots gezielt auswählt, sind HUD-Werte dort ohnehin nur bedingt aussagekräftig. Dein echtes Bild zeigt „Spielen“.</p>`;

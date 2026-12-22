@@ -65,6 +65,16 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 120 (Statistik: Je-Street-Tabelle, WTSD im Drill)
+- Tabelle „Je Street“ (`hudTable`) jetzt auch in der Handy-Ansicht des Drills (Statistikzeile, `streetBox('d')` im Lite-Zweig von
+  `stats()`) und unter Statistik → HUD für die Quellen Spielen und Drill (Karte `hudst` über den HUD-Werten).
+- WTSD und W$SD zählen im Drill: zu Ende gespielte Postflop-Spots (Heads-up und 3-Wege) schreiben beim Handende `sf:1` und `sd`
+  (Showdown erreicht) in den Hand-Datensatz (`countHand(..., 'd', {sf,sd})`). Preflop-Spots mit „zu Ende spielen“ taten das schon.
+  Einzelne Spots ohne „zu Ende spielen“ zählen nicht.
+- Entfernt: Erklärtexte „N Entscheidungen am Flop/Turn, davon … C-Bet-Spots …“, „WTSD und W$SD zählen ab dieser Version mit“ und
+  „WTSD und W$SD zählen nur in Spielen …“. Die WTSD-Balken stehen im Drill immer da.
+- Test: `native/tests3/t_hud2.py`.
+
 ### Neu in Version 119 (Drill: Bewertung erst am Ende der Hand)
 - Neue Drill-Einstellung „Bewertung und Lösung erst am Ende der Hand zeigen“ (`SET.L.d.blind`, Standard an). Sie erscheint im
   Zahnrad nur, wenn „Hand nach der Entscheidung zu Ende spielen“ an ist.
