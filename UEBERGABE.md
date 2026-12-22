@@ -65,6 +65,11 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 122 (Farbe der Überschriften in der Hand-Auswertung)
+- Fehler: In der Auswertung am Ende der Hand (v119) erbte die Überschrift jeder Einzelbewertung die Farbe der Gesamtwertung
+  (`.fb.ok strong` traf auch die verschachtelten `.fb.best`), z. B. „Bester Zug“ in Gold mit grünem Rand. Jetzt nur direkte Kinder:
+  `.fb.best>strong`, `.fb.ok>strong`, `.fb.bad>strong`. Test: `native/tests3/t_color.py` (hell und dunkel).
+
 ### Neu in Version 121 (Drill-Statistik bleibt während der Hand sichtbar)
 - Bei „Bewertung erst am Ende der Hand“ ist die Statistikzeile des Drills (Spots, Trefferquote, Serie, Verlust, Je Street) nicht mehr
   versteckt. Sie bleibt auf dem Stand vom Handbeginn eingefroren (`window.__dFreeze`, gesetzt in `blindSet`, ausgewertet in `stats()`),
