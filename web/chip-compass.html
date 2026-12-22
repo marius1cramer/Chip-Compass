@@ -271,7 +271,6 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--felt)}
 .fbpeek[hidden]{display:none}
 /* v119: Bewertung erst am Ende der Hand (Drill) */
 #v-drill.blind #d-fb,#v-drill.blind #d-chart,#v-drill.blind .fbpeek{display:none}
-#v-drill.blind #d-stats{visibility:hidden}
 #v-drill.blind .act.picked{--gc:var(--ink)}
 #v-drill.blind .pside::before{content:'Bewertung und Lösung kommen am Ende der Hand.';display:block;padding:10px 12px;border-radius:8px;border:1px dashed var(--line);color:var(--muted,#888);font-size:14px;margin:0 0 8px}
 .chk.sub{margin-left:26px}
@@ -1574,7 +1573,8 @@ function stats(){
   $('#p-stats').className='stats hud';
   $('#p-stats').innerHTML=t(ST.ph,'Hände')+t(signed(Math.round(ST.pbb*10)/10)+' bb','Bilanz')+t(ap.n?pct(ap.p/ap.n):'–','Trefferquote')+lossTile(ap)+streetBox('p');
   $('#d-stats').className='stats hud';
-  if(LITE()){const M=(ST.sb&&ST.sb.d)||[],a=M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; return x;},{n:0,p:0});
+  if(window.__dFreeze){}   /* v121: während einer Hand mit „Bewertung am Ende“ bleibt die Zeile auf dem Stand vom Handbeginn */
+  else if(LITE()){const M=(ST.sb&&ST.sb.d)||[],a=M.reduce((x,o)=>{o=o||{}; x.n+=o.n||0; x.p+=o.p||0; return x;},{n:0,p:0});
     $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(a.n?pct(a.p/a.n):'–','Treffer')+t(ST.ds||0,'Serie')+streetBox('d');}
   else $('#d-stats').innerHTML=t(ST.dn,'Spots')+t(ad.n?pct(ad.p/ad.n):'–','Trefferquote')+t(ST.ds||0,'Serie')+lossTile(ad)+streetBox('d');
   if(typeof fzStats==='function') fzStats();
@@ -2548,7 +2548,7 @@ function oppRangeHTML(name,src,board,note){
    Statistik und die Farbe deiner Wahl verborgen. Jede Bewertung wird beim nächsten Zug eingesammelt und am Ende der Hand
    zusammen gezeigt, je Entscheidung mit Street und Lage. */
 const BLIND={on:false,items:[],at:''};
-function blindSet(on){BLIND.on=on; BLIND.items=[]; BLIND.at=''; $('#v-drill').classList.toggle('blind',on);}
+function blindSet(on){if(!on&&window.__dFreeze){window.__dFreeze=false; stats();} window.__dFreeze=on; BLIND.on=on; BLIND.items=[]; BLIND.at=''; $('#v-drill').classList.toggle('blind',on);}
 function blindGrab(){
   if(!BLIND.on) return; const fb=Dv.fb; if(!fb.querySelector(':scope>strong')) return;
   const g=['best','ok','bad'].find(c=>fb.classList.contains(c))||'none';

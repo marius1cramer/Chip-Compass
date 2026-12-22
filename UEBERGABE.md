@@ -65,6 +65,11 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 121 (Drill-Statistik bleibt während der Hand sichtbar)
+- Bei „Bewertung erst am Ende der Hand“ ist die Statistikzeile des Drills (Spots, Trefferquote, Serie, Verlust, Je Street) nicht mehr
+  versteckt. Sie bleibt auf dem Stand vom Handbeginn eingefroren (`window.__dFreeze`, gesetzt in `blindSet`, ausgewertet in `stats()`),
+  damit sie nichts über die Bewertung verrät, und wird am Ende der Hand aktualisiert. `t_blind.py` prüft das.
+
 ### Neu in Version 120 (Statistik: Je-Street-Tabelle, WTSD im Drill)
 - Tabelle „Je Street“ (`hudTable`) jetzt auch in der Handy-Ansicht des Drills (Statistikzeile, `streetBox('d')` im Lite-Zweig von
   `stats()`) und unter Statistik → HUD für die Quellen Spielen und Drill (Karte `hudst` über den HUD-Werten).
