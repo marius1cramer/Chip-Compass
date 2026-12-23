@@ -130,7 +130,8 @@ details.an[open]{padding-bottom:8px}
 .hudt thead th{font-family:var(--cond);font-weight:600;font-size:13px;color:var(--muted);border-bottom:1px solid var(--rail)}
 .hudt tbody th{text-align:left;font-weight:500;color:var(--muted);font-size:12px}
 .hudt td{font-family:var(--cond);font-weight:600;font-size:15px}
-.hudt .lossu{white-space:normal;text-align:left;max-width:9.5em;line-height:1.25}
+.hudt .lossu,.hudt .decr{white-space:normal;text-align:left;max-width:9.5em;line-height:1.25}
+.hudt .decr small{color:var(--muted);font-size:11px}
 .hudt tfoot td{text-align:left;white-space:normal;font-family:inherit;font-weight:400;font-size:12px;color:var(--muted);padding-top:6px;line-height:1.4}
 .hudt .na{color:var(--muted)}
 .adv{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
@@ -1547,11 +1548,23 @@ const PG=[['Stark','var(--q0)'],['Solide','var(--q1)'],['Ungenau','var(--q2)'],[
 function stAdd(m,st,g,l,lp){ST.sb=ST.sb||{}; const M=ST.sb[m]=ST.sb[m]||[{},{},{},{}],o=M[st]||(M[st]={});
   o.n=(o.n||0)+1; o.p=(o.p||0)+PTS[g]; o.s=g==='bad'?0:(o.s||0)+1; o.r=Math.max(o.r||0,o.s);
   if(l!=null&&isFinite(l)){o.ln=(o.ln||0)+1; o.l=(o.l||0)+l; const b=hbOf(m); b.n[st]++; b.l[st]+=l;} if(lp!=null&&isFinite(lp)){o.pn=(o.pn||0)+1; o.pl=(o.pl||0)+lp;}}
-function hudTable(m){const M=(ST.sb&&ST.sb[m])||[{},{},{},{}],f2=x=>(Math.round(x*100)/100).toFixed(2).replace('.',','),
+/* v123: Zeitraum der Tabelle „Je Street“: alle Entscheidungen (seit dem letzten Zurücksetzen) oder je Street die letzten 100/500,
+   dann aus dem Entscheidungs-Log (LOG) gerechnet. Umschalten per Klick auf „Entscheidungen“. */
+const DECR=[0,100,500];
+function sbRecent(m,N){
+  const lm=m==='p'?'s':m,t0=(ST.rsT&&ST.rsT[m])||0,M=[[],[],[],[]];
+  for(const r of LOG){ if(r.m!==lm||r.q==null||(r.ts||0)<t0) continue;
+    const st=r.s==='p'?0:typeof r.s==='number'?r.s+1:-1; if(st>=0&&st<4) M[st].push(r);}
+  return M.map(a=>{const o={n:0,p:0,s:0,r:0,ln:0,l:0,pn:0,pl:0};
+    for(const r of a.slice(-N)){const g=r.q<=1?'best':r.q===2?'ok':'bad'; o.n++; o.p+=PTS[g]; o.s=g==='bad'?0:o.s+1; o.r=Math.max(o.r,o.s);
+      if(r.l!=null&&isFinite(r.l)){o.ln++; o.l+=r.l;} if(r.lp!=null&&isFinite(r.lp)){o.pn++; o.pl+=r.lp;}}
+    return o;});
+}
+function hudTable(m){const R=SET.decR||0,M=R?sbRecent(m,R):(ST.sb&&ST.sb[m])||[{},{},{},{}],f2=x=>(Math.round(x*100)/100).toFixed(2).replace('.',','),
     f3=x=>Math.abs(x)<1?(Math.round(x*1000)/1000).toFixed(3).replace('.',','):f2(x),
     /* gleiche Ziffern wie Ø, nur das Komma verschoben: 0,838 → 83,8 und 1,26 → 126 */
     f100=x=>(Math.abs(x)<1?(Math.round(x*1000)/10).toFixed(1):String(Math.round(x*100))).replace('.',',');
-  const rows=[['Entscheidungen',o=>o.n||0],['Trefferquote',o=>o.n?pct(o.p/o.n):'–'],['Serie (Rekord)',o=>o.n?`${o.s||0} (${o.r||0})`:'–'],
+  const rows=[[`<button class="linkbtn decr" title="Zeitraum umschalten: alle Entscheidungen, letzte 100, letzte 500 (je Street)">${R?`Entscheidungen<br><small>letzte ${R} je Street</small>`:'Entscheidungen<br><small>alle</small>'}</button>`,o=>o.n||0],['Trefferquote',o=>o.n?pct(o.p/o.n):'–'],['Serie (Rekord)',o=>o.n?`${o.s||0} (${o.r||0})`:'–'],
     ['vom Pot verloren',(o,i)=>i===0?'<span class="na" title="Preflop wird in bb gemessen">–</span>':o.pn?`<span style="color:${PG[potGrade(o.pl/o.pn)][1]}" title="${PG[potGrade(o.pl/o.pn)][0]}">${fmt(Math.round(o.pl/o.pn*1000)/10)} %</span>`:'–'],
     SET.lossU==='h'?['<button class="linkbtn lossu" title="Umschalten: Ø je Entscheidung">bb verloren / 100 Entscheidungen</button>',o=>o.ln?`<span title="${f2(o.l)} bb Verlust in ${o.ln} Entscheidungen">${f100(o.l/o.ln)} bb</span>`:'–']
       :['<button class="linkbtn lossu" title="Umschalten: pro 100 Entscheidungen">Ø bb verloren</button>',o=>o.ln?f3(o.l/o.ln)+' bb':'–']];
@@ -4048,8 +4061,8 @@ function route(){
   document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+view) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');});
 }
 window.addEventListener('hashchange',route);
-$('#p-reset').onclick=()=>{ST.ph=ST.pbb=ST.pd=ST.pp=ST.en=ST.el=ST.pn=ST.pl=ST.fn=ST.fl=0; if(ST.sb) ST.sb.p=null; hbNew('p'); ST.pr=[]; save(); stats(); ER.hp={}; saveER();};
-$('#d-reset').onclick=()=>{ST.dn=ST.dp=ST.ds=ST.db=ST.den=ST.del=ST.dpn=ST.dpl=ST.dfn=ST.dfl=ST.dh=0; if(ST.sb) ST.sb.d=null; hbNew('d'); ST.dr=[]; save(); stats();};
+$('#p-reset').onclick=()=>{ST.rsT=Object.assign(ST.rsT||{},{p:Date.now()}); ST.ph=ST.pbb=ST.pd=ST.pp=ST.en=ST.el=ST.pn=ST.pl=ST.fn=ST.fl=0; if(ST.sb) ST.sb.p=null; hbNew('p'); ST.pr=[]; save(); stats(); ER.hp={}; saveER();};
+$('#d-reset').onclick=()=>{ST.rsT=Object.assign(ST.rsT||{},{d:Date.now()}); ST.dn=ST.dp=ST.ds=ST.db=ST.den=ST.del=ST.dpn=ST.dpl=ST.dfn=ST.dfl=ST.dh=0; if(ST.sb) ST.sb.d=null; hbNew('d'); ST.dr=[]; save(); stats();};
 
 
 /* ================= Freizeit-Tisch: lockere Gegner, viele Limps, Multiway-Pots =================
@@ -4535,6 +4548,7 @@ $('#set-full').onchange=e=>{SET.full=e.target.checked; saveSet(); route(); stats
 $('#set-lossu').onclick=e=>{const b=e.target.closest('[data-v]'); if(!b) return; SET.lossU=b.dataset.v; saveSet(); syncSetUI(); stats();};
 /* Klick auf die Zeile „Ø bb verloren“ in Drill/Spielen schaltet ebenfalls um */
 document.addEventListener('toggle',e=>{const d=e.target; if(!d.classList||!d.classList.contains('stdet')) return; SET.stOpen=SET.stOpen||{}; SET.stOpen[d.dataset.m]=d.open; saveSet();},true);
+document.addEventListener('click',e=>{if(!e.target.closest('.decr')) return; const i=DECR.indexOf(SET.decR||0); SET.decR=DECR[(i+1)%DECR.length]; saveSet(); stats(); if(typeof renderStats==='function'&&!$('#v-statistik').hidden) renderStats();});
 document.addEventListener('click',e=>{if(!e.target.closest('.lossu')) return; SET.lossU=SET.lossU==='h'?'d':'h'; saveSet(); syncSetUI(); stats();});
 /* Spot-Pakete: am PC alle fertig gelösten Bibliotheks-Spots als Datei speichern, in der Handy-App einlesen (dann rechnet das Handy nicht selbst) */
 async function packUI(){
@@ -4568,7 +4582,7 @@ function applySet(){
 document.querySelectorAll('select.pmode').forEach(x=>x.addEventListener('change',e=>{e.stopPropagation(); SET.pmode=x.value==='fz'?'fz':'gto'; saveSet(); route();}));
 $('#f-loc').addEventListener('change',e=>{if(e.target.id==='f-mode') return; const FS=SET.fz||(SET.fz={fish:0.5,pos:-1});
   if(e.target.id==='f-fish') FS.fish=+e.target.value; if(e.target.id==='f-pos') FS.pos=+e.target.value; saveSet(); fzUI(); fzHand();});
-$('#f-reset').onclick=()=>{ST.fh=0; ST.fbb=0; if(ST.sb) ST.sb.f=null; hbNew('f'); save(); stats();};
+$('#f-reset').onclick=()=>{ST.rsT=Object.assign(ST.rsT||{},{f:Date.now()}); ST.fh=0; ST.fbb=0; if(ST.sb) ST.sb.f=null; hbNew('f'); save(); stats();};
 $('#set-n').onclick=e=>{const b=e.target.closest('.chip'); if(!b||+b.dataset.n===N) return; SET.n=+b.dataset.n; saveSet(); applySet();
   C.hero=C.type==='open'?1:0; C.vill=-1; renderCharts();};
 

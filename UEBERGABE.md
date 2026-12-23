@@ -65,6 +65,13 @@ Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Ru
 
 
 
+### Neu in Version 123 (Zeitraum-Filter in der Tabelle „Je Street“)
+- Klick auf „Entscheidungen“ in der Tabelle „Je Street“ (Spielen, Drill, Freizeit, Statistik → HUD) schaltet um:
+  alle (seit dem letzten Zurücksetzen, aus `ST.sb`) → letzte 100 je Street → letzte 500 je Street (`SET.decR`, `DECR`).
+- Bei 100/500 rechnet `sbRecent(m,N)` alle Zeilen aus dem Entscheidungs-Log `LOG` (Feld `q` → best/ok/bad wie `PTS`, `l` und `lp`
+  für die Verluste, Serie und Rekord innerhalb des Fensters). Zurücksetzen merkt sich die Zeit in `ST.rsT[m]`, ältere Einträge zählen
+  dann nicht mehr. Test: `native/tests3/t_decr.py`.
+
 ### Neu in Version 122 (Farbe der Überschriften in der Hand-Auswertung)
 - Fehler: In der Auswertung am Ende der Hand (v119) erbte die Überschrift jeder Einzelbewertung die Farbe der Gesamtwertung
   (`.fb.ok strong` traf auch die verschachtelten `.fb.best`), z. B. „Bester Zug“ in Gold mit grünem Rand. Jetzt nur direkte Kinder:
