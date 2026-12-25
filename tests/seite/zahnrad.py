@@ -17,7 +17,7 @@ async def main():
             await pg.screenshot(path=cc.out(f'{name}_spielen_set.png'))
             # Stack ändern
             sel=await pg.query_selector('#s-stk')
-            if sel: await sel.select_option('50'); await pg.wait_for_timeout(300)
+            if sel and await sel.is_visible(): await sel.select_option('50'); await pg.wait_for_timeout(300)
             await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
             print(' nach Esc offen:',await pg.is_visible('#p-set'),'Leiste:',await pg.inner_text('[data-ovl="p-set"]'))
             await pg.goto(U+'#drill'); await pg.wait_for_timeout(1500)

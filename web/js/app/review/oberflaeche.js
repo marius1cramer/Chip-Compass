@@ -113,7 +113,7 @@ function rvList() {
   });
   const QL = ['q0', 'q1', 'q2', 'q3', 'q4'];
   RVE.hands.innerHTML =
-    `<div class="chips" id="r-filt">${[
+    `<div class="chips" id="r-filt" role="group" aria-label="Welche Hände anzeigen">${[
       ['play', 'Gespielt'],
       ['bad', 'Fehler'],
       ['all', 'Alle']

@@ -19,7 +19,7 @@ async def main():
         ok=a[0]==['7','0','9','0'] and b100[0]==['50','0','100','0'] and b100[1][2]=='100 %' and b100[2][2]=='100 (100)' and b100[4][2].startswith('0,000') \
            and b500[0]==['50','0','300','0'] and b500[1][2]=='33 %' and back[0]==a[0] and lab==0 and not errs
         # Zurücksetzen: letzte 100 ignoriert ältere Einträge
-        await pg.evaluate("SET.decR=100; saveSet(); $('#d-reset').click()"); r=await cell()
+        await pg.evaluate("SET.decR=100; saveSet(); window.confirm=()=>true; $('#d-reset').click()"); r=await cell()
         print('nach Reset',r[0]); ok=ok and r[0]==['0','0','0','0']
         print('ALLES OK' if ok else 'FEHLGESCHLAGEN', errs[:2]); await b.close()
 asyncio.run(main())

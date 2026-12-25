@@ -220,7 +220,7 @@ function hudFromLog(m) {
 const SZLEER = '<p class="info" style="margin-top:14px">Mit dieser Spielerzahl gibt es hier noch keine Daten.</p>';
 function statsHUD() {
   const src = SV.hsrc || 'r';
-  let h = `<div class="chips" style="margin-top:12px" id="s-hsrc">${[['r', 'Hand-Historien (Review)'], ...(icmPC() ? [['t', 'ICM']] : []), ['s', 'Spielen'], ['d', 'Drill']].map(([k, l]) => `<button class="chip" data-v="${k}" aria-pressed="${src === k}">${l}</button>`).join('')}</div>`;
+  let h = `<div class="chips" style="margin-top:12px" id="s-hsrc" role="group" aria-label="Woher die Hände kommen">${[['r', 'Hand-Historien (Review)'], ...(icmPC() ? [['t', 'ICM']] : []), ['s', 'Spielen'], ['d', 'Drill']].map(([k, l]) => `<button class="chip" data-v="${k}" aria-pressed="${src === k}">${l}</button>`).join('')}</div>`;
   if (src !== 'r') {
     const S = hudFromLog(src);
     if (!S.hands && !S.act && SV.sz !== 'all') return h + SZLEER;
@@ -634,6 +634,7 @@ for (const [id, k] of [
     renderStats();
   };
 $('#s-reset').onclick = () => {
+  if (!sicher('Die gesamte Statistik löschen? Das lässt sich nicht rückgängig machen.')) return;
   ER = ER0();
   saveER();
   LOG = [];

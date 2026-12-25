@@ -87,48 +87,42 @@ for (const el of [Dv.chart, Dv.fb])
   el.addEventListener('pointerdown', () => {
     DHOLD = true;
   });
-/* v116/118: ab 1700 px wandern Chart/Range (Drill), Verlauf (Spielen) und Handliste (Review) in eine dritte Spalte.
-   Platzhalter merken die alte Stelle, damit beim Verkleinern alles zurückgeht. */
-(function () {
-  const MOVE = {
+/* Dritte Spalte (Bedingung wie in css/bildschirme.css): letzte Spots und Chart/Range (Drill), letzte Hände und Verlauf (Spielen),
+   Handliste (Review). Platzhalter merken die alte Stelle, damit beim Verkleinern alles zurückgeht. Aufgerufen in einstellungen.js. */
+const SPALTEN3 = matchMedia('(min-width:1700px), (min-width:1280px) and (min-aspect-ratio:31/20)');
+const COL3 = {
     'v-spielen': ['#p-strip', '#v-spielen .pside>details'],
-    'v-drill': ['#d-chart'],
+    'v-drill': ['#d-strip', '#d-chart'],
     'v-freizeit': ['#v-freizeit .pside>details'],
     'v-review': ['#r-tours', '#r-tsum', '#r-hands', '#v-review .pside>details']
-  };
-  const mq = matchMedia('(min-width:1700px)'),
-    moved = [];
-  function place() {
-    if (mq.matches) {
-      for (const id in MOVE) {
-        const sec = document.getElementById(id);
-        if (!sec) continue;
-        let p2 = sec.querySelector(':scope>.pside2');
-        if (!p2) {
-          p2 = document.createElement('div');
-          p2.className = 'pside2';
-          sec.appendChild(p2);
-        }
-        for (const sel of MOVE[id])
-          for (const el of sec.querySelectorAll(sel)) {
-            if (el.parentNode === p2) continue;
-            if (id === 'v-spielen' && el.tagName === 'DETAILS' && !el.classList.contains('note')) el.open = true;
-            const ph = document.createComment('p2');
-            el.replaceWith(ph);
-            p2.appendChild(el);
-            moved.push([el, ph]);
-          }
-      }
-    } else {
-      while (moved.length) {
-        const [el, ph] = moved.pop();
-        ph.replaceWith(el);
-      }
-    }
+  },
+  col3Moved = [];
+function col3Off() {
+  while (col3Moved.length) {
+    const [el, ph] = col3Moved.pop();
+    ph.replaceWith(el);
   }
-  mq.addEventListener('change', place);
-  place();
-})();
+}
+function col3On() {
+  for (const id in COL3) {
+    const sec = document.getElementById(id);
+    if (!sec) continue;
+    let p2 = sec.querySelector(':scope>.pside2');
+    if (!p2) {
+      p2 = document.createElement('div');
+      p2.className = 'pside2';
+      sec.appendChild(p2);
+    }
+    for (const sel of COL3[id])
+      for (const el of sec.querySelectorAll(sel)) {
+        if (id === 'v-spielen' && el.tagName === 'DETAILS' && !el.classList.contains('note')) el.open = true;
+        const ph = document.createComment('p2');
+        el.replaceWith(ph);
+        p2.appendChild(el);
+        col3Moved.push([el, ph]);
+      }
+  }
+}
 /* v115: Bewertung als Kurzfassung in die Aktionsleiste spiegeln (nur Handy sichtbar). Tippen scrollt zur Bewertung und hält den Countdown an. */
 for (const k of ['p', 'd', 'f']) {
   const fb = $('#' + k + '-fb'),

@@ -34,6 +34,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 $('#p-reset').onclick = () => {
+  if (!sicher(icmPOn() ? 'Hände und Bilanz im Turnier zurücksetzen?' : 'Hände und Bilanz zurücksetzen?')) return;
   if (icmPOn()) {
     if (ST.sb) ST.sb.t = null;
     hbNew('t');
@@ -54,6 +55,7 @@ $('#p-reset').onclick = () => {
   saveER();
 };
 $('#d-reset').onclick = () => {
+  if (!sicher(icmOn() ? 'Statistik im Turnier-Drill zurücksetzen?' : 'Drill-Statistik zurücksetzen?')) return;
   if (icmOn()) {
     ST.is = 0;
     if (ST.sb) ST.sb.i = null;

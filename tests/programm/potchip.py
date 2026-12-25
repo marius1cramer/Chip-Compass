@@ -11,7 +11,7 @@ async def main():
         await pg.check('#p-loc input[data-k="flop"]'); await pg.click('#p-set [data-close]'); await pg.wait_for_timeout(300)
         seen=set()
         for k in range(3):
-            await pg.evaluate("playHand()")
+            await pg.evaluate("void playHand()")
             try: await pg.wait_for_function("[...document.querySelectorAll('#p-acts button')].some(b=>/Check|Fold/.test(b.textContent))&&/Flop|Turn|River/.test(document.querySelector('#p-info').textContent)", timeout=60000)
             except Exception: print("Zeitüberschreitung", errs[:2]); continue
             chips=await pg.evaluate("[...document.querySelectorAll('.sc')].map(e=>e.textContent.trim()).filter(t=>/Pot/.test(t))")

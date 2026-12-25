@@ -14,6 +14,7 @@
 <!-- @css css/tabellen.css -->
 <!-- @css css/handy-lite.css -->
 <!-- @css css/bereiche.css -->
+<!-- @css css/bildschirme.css -->
 </style>
 </head>
 <body>
@@ -27,25 +28,25 @@
   <div class="ovl" id="set-panel" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-h">
     <div class="top"><h2 id="set-h">Einstellungen</h2><button class="chip" id="set-close">Fertig</button></div>
   <div class="row" style="margin-top:4px"><span>Spieler am Tisch</span>
-    <div class="chips" id="set-n"><button class="chip" data-n="6">6</button><button class="chip" data-n="7">7</button><button class="chip" data-n="8">8</button><button class="chip" data-n="9">9</button></div>
+    <div class="chips" id="set-n" role="group" aria-label="Spieler am Tisch"><button class="chip" data-n="6">6</button><button class="chip" data-n="7">7</button><button class="chip" data-n="8">8</button><button class="chip" data-n="9">9</button></div>
   </div>
     <label class="chk"><input type="checkbox" id="set-solver"> Ab dem Flop mit Solver bewerten</label>
     <p class="lbl" style="margin-top:14px">Verlust anzeigen als</p>
-    <div class="chips" id="set-lossu"><button class="chip" data-v="d">Ø bb je Entscheidung</button><button class="chip" data-v="h">bb pro 100 Entscheidungen</button></div>
+    <div class="chips" id="set-lossu" role="group" aria-label="Verlust anzeigen als"><button class="chip" data-v="d">Ø bb je Entscheidung</button><button class="chip" data-v="h">bb pro 100 Entscheidungen</button></div>
     <label class="chk" id="set-fullbox" hidden style="margin-top:14px"><input type="checkbox" id="set-full"> Alle Bereiche anzeigen (Spielen, Review, Statistik)</label>
     <details class="adv"><summary>Für Fortgeschrittene</summary>
     <div id="set-native" hidden>
       <p class="rng">Solver am Flop</p>
-      <div class="chips" id="set-sq" style="margin-top:6px"><button class="chip" data-q="normal" title="Turn-Karten gleichen Rangs werden gebündelt: etwa 4-mal schneller">Normal</button><button class="chip" data-q="hoch" title="Alle 49 Turn-Karten einzeln: genauer, braucht deutlich länger und mehr Arbeitsspeicher">Genau</button></div>
+      <div class="chips" id="set-sq" role="group" aria-label="Solver am Flop" style="margin-top:6px"><button class="chip" data-q="normal" title="Turn-Karten gleichen Rangs werden gebündelt: etwa 4-mal schneller">Normal</button><button class="chip" data-q="hoch" title="Alle 49 Turn-Karten einzeln: genauer, braucht deutlich länger und mehr Arbeitsspeicher">Genau</button></div>
       <p class="rng">Rechenzeit</p>
-      <div class="chips" id="set-st" style="margin-top:6px"><button class="chip" data-t="0.5">Kurz</button><button class="chip" data-t="1">Normal</button><button class="chip" data-t="2.5">Lang</button></div>
+      <div class="chips" id="set-st" role="group" aria-label="Rechenzeit" style="margin-top:6px"><button class="chip" data-t="0.5">Kurz</button><button class="chip" data-t="1">Normal</button><button class="chip" data-t="2.5">Lang</button></div>
       <div id="set-gpubox" hidden>
         <p class="rng">Flop und Turn rechnen auf</p>
-        <div class="chips" id="set-gpu" style="margin-top:6px"><button class="chip" data-g="1">Grafikkarte</button><button class="chip" data-g="0">Prozessor</button></div>
+        <div class="chips" id="set-gpu" role="group" aria-label="Flop und Turn rechnen auf" style="margin-top:6px"><button class="chip" data-g="1">Grafikkarte</button><button class="chip" data-g="0">Prozessor</button></div>
         <p class="lbl" id="set-gpuinfo"></p>
       </div>
       <p class="rng">Vorgerechnete Drill-Spots (werden im Hintergrund gesammelt, damit der Drill nicht warten muss)</p>
-      <div class="chips" id="set-lib" style="margin-top:6px"><button class="chip" data-m="0">Aus</button><button class="chip" data-m="2000">2.000 Spots</button><button class="chip" data-m="10000">10.000 Spots</button><button class="chip" data-m="50000">50.000 Spots</button></div>
+      <div class="chips" id="set-lib" role="group" aria-label="Vorgerechnete Drill-Spots" style="margin-top:6px"><button class="chip" data-m="0">Aus</button><button class="chip" data-m="2000">2.000 Spots</button><button class="chip" data-m="10000">10.000 Spots</button><button class="chip" data-m="50000">50.000 Spots</button></div>
     </div>
     <label class="rng" for="set-skip">Unwichtige Entscheidungen überspringen: alle Optionen liegen höchstens <b id="skip-out"></b> des Pots auseinander</label>
     <input type="range" id="set-skip" min="0" max="10" step="0.5">
@@ -62,26 +63,26 @@
 </header>
 <main>
 
-<section id="v-spielen" class="play">
+<section id="v-spielen" aria-label="Spielen" class="play">
  <div class="pmain">
   <div class="chips dgame" id="p-game" role="group" aria-label="Spielart"><button class="chip" data-g="cash">Cash Game</button><button class="chip" data-g="icm">Turnier (ICM)</button></div>
   <div class="stats" id="p-stats"></div>
   <div id="p-table"></div>
-  <div class="hnav" id="p-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation">⏭</button></div>
+  <div class="hnav" id="p-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand" title="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück" title="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor" title="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation" title="Zur aktuellen Situation">⏭</button></div>
   <p class="hcap" id="p-cap" hidden></p>
  </div>
  <div class="pdec">
   <div class="sit" id="p-sit" hidden></div>
   <p class="info" id="p-info" aria-live="polite"></p>
   <p class="lockhint" id="p-lock" hidden><span>Rückblick</span> <button class="chip" data-back="p">Zur aktuellen Situation</button></p>
-  <div class="acts" id="p-acts"></div>
+  <div class="acts" id="p-acts" role="group" aria-label="Aktion wählen"></div>
  </div>
  <div class="pside">
   <div class="stbox" id="p-stbox"></div>
   <div class="strip" id="p-strip"><div class="striph"><span>Letzte Hände</span><button class="chip" id="p-strip-now" disabled>Aktuelle Hand</button></div><div class="srow" id="p-srow"></div></div>
   <div class="fb" id="p-fb" aria-live="polite"></div>
   <div class="ptab" id="p-pay"></div>
-  <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><span class="nurvor">Spielen einstellen: </span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="p-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
     <p class="icm-only">Hier spielst du Turnierhände, und alles zählt in Preisgeld (ICM), nicht in Chips: Preflop, ab dem Flop, bei dir und bei deinem Gegner. Chips zu verlieren kostet dabei meist mehr, als dieselbe Menge zu gewinnen bringt. 1 bb Verlust bedeutet: so viel Preisgeld, wie ein Big Blind in deinem Stack wert ist.</p>
@@ -101,7 +102,7 @@
  </div>
 </section>
 
-<section id="v-freizeit" class="play" hidden>
+<section id="v-freizeit" aria-label="Freizeit-Tisch" class="play" hidden>
  <div class="pmain">
   <div class="stats" id="f-stats"></div>
   <div id="f-table"></div>
@@ -109,11 +110,11 @@
  <div class="pdec">
   <div class="sit" id="f-sit" hidden></div>
   <p class="info" id="f-info" aria-live="polite"></p>
-  <div class="acts" id="f-acts"></div>
+  <div class="acts" id="f-acts" role="group" aria-label="Aktion wählen"></div>
  </div>
  <div class="pside">
   <div class="fb" id="f-fb" aria-live="polite"></div>
-  <button class="gearbar" data-ovl="f-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-set" title="Einstellungen für den Freizeit-Tisch"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="f-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="f-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-set" title="Einstellungen für den Freizeit-Tisch"><span class="nurvor">Freizeit-Tisch einstellen: </span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="f-loc-sum"></span></span></button>
   <details><summary>Verlauf dieser Hand</summary><ol class="log" id="f-log"></ol></details>
   <details class="note"><summary>So wird bewertet</summary>
     <p>An diesem Tisch sitzen Freizeitspieler (limpen etwa die Hälfte ihrer Hände, callen viel, setzen selten und meist nur mit starken Händen) und solide Spieler (öffnen nach den Charts, iso-raisen Limper, spielen nach dem Flop vernünftig). Wer welcher Typ ist, wird nicht angezeigt; du musst es wie am echten Tisch aus dem Verhalten lesen.</p>
@@ -123,13 +124,13 @@
  </div>
 </section>
 
-<section id="v-drill" class="play" hidden>
+<section id="v-drill" aria-label="Drill" class="play" hidden>
  <div class="pmain">
   <div class="chips dgame" id="d-game" role="group" aria-label="Spielart"><button class="chip" data-g="cash">Chip-EV (Cash)</button><button class="chip" data-g="icm">Turnier (ICM)</button></div>
   <div class="stats" id="d-stats"></div>
-  <button class="gearbar" data-ovl="d-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="d-set" title="Spot-Auswahl und Einstellungen für den Drill"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="d-sel-sum">Spot-Auswahl</span><span id="d-loc-sum"></span></span></button>
+  <button class="gearbar" data-ovl="d-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="d-set" title="Spot-Auswahl und Einstellungen für den Drill"><span class="nurvor">Drill einstellen: </span><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="d-sel-sum">Spot-Auswahl</span><span id="d-loc-sum"></span></span></button>
   <div id="d-table"></div>
-  <div class="hnav" id="d-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation">⏭</button></div>
+  <div class="hnav" id="d-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand" title="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück" title="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor" title="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation" title="Zur aktuellen Situation">⏭</button></div>
   <p class="hcap" id="d-cap" hidden></p>
   <div class="strip" id="d-strip" hidden><div class="striph"><span>Letzte Spots</span><button class="chip" id="d-strip-now" disabled>Aktueller Spot</button></div><div class="srows" id="d-srow"></div></div>
  </div>
@@ -137,7 +138,7 @@
   <div class="sit" id="d-sit" hidden></div>
   <p class="info" id="d-info" aria-live="polite"></p>
   <p class="lockhint" id="d-lock" hidden><span>Rückblick</span> <button class="chip" data-back="d">Zur aktuellen Situation</button></p>
-  <div class="acts" id="d-acts"></div>
+  <div class="acts" id="d-acts" role="group" aria-label="Aktion wählen"></div>
  </div>
  <div class="pside">
   <div class="stbox" id="d-stbox"></div>
@@ -147,24 +148,24 @@
  </div>
 </section>
 
-<section id="v-charts" class="chs" hidden>
+<section id="v-charts" aria-label="Charts" class="chs" hidden>
  <div class="c1">
   <p class="lbl" id="stack-lbl">Stack-Größe</p>
-    <div class="chips" id="set-stack"></div>
+    <div class="chips" id="set-stack" role="group" aria-label="Stack-Größe"></div>
   <p class="lbl">Situation</p>
-  <div class="chips" id="c-type"></div>
+  <div class="chips" id="c-type" role="group" aria-label="Situation"></div>
   <p class="lbl">Deine Position</p>
-  <div class="chips" id="c-hero"></div>
+  <div class="chips" id="c-hero" role="group" aria-label="Deine Position"></div>
   <p class="lbl" id="c-vl">Gegner</p>
-  <div class="chips" id="c-vill"></div>
+  <div class="chips" id="c-vill" role="group" aria-labelledby="c-vl"></div>
   <p class="lbl" id="c-v2l" hidden>Wer hat ge-3-bettet?</p>
-  <div class="chips" id="c-v2" hidden></div>
-  <p class="info" id="c-desc" style="margin-top:14px"></p>
+  <div class="chips" id="c-v2" role="group" aria-label="Wer hat ge-3-bettet?" hidden></div>
+  <p class="info" id="c-desc" aria-live="polite" style="margin-top:14px"></p>
   <div class="key" id="c-key"></div>
  </div>
  <div class="c2">
-  <div class="grid" id="c-grid"></div>
-  <p class="cdetail" id="c-detail">Tippe auf eine Hand, um die genauen Häufigkeiten zu sehen.</p>
+  <div class="grid" id="c-grid" role="group" tabindex="0" aria-label="Chart: Hand mit den Pfeiltasten wählen" aria-describedby="c-detail"></div>
+  <p class="cdetail" id="c-detail" aria-live="polite">Tippe auf eine Hand, um die genauen Häufigkeiten zu sehen.</p>
  </div>
  <div class="c3">
   <h2 class="sub" id="c-over-h"></h2>
@@ -178,13 +179,13 @@
  </div>
 </section>
 
-<section id="v-statistik" hidden>
-  <div class="chips seg" id="s-tab" style="margin-top:12px"><button class="chip" data-v="ov">Übersicht</button><button class="chip" data-v="pre">Preflop</button><button class="chip" data-v="post">Postflop</button><button class="chip" data-v="hud">HUD</button></div>
-  <div class="row"><span>Zeitraum</span><div class="chips" id="s-range"><button class="chip" data-v="0">Alle</button><button class="chip" data-v="500">Letzte 500</button><button class="chip" data-v="100">Letzte 100</button></div></div>
-  <div class="row"><span>Quelle</span><div class="chips" id="s-src"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="s">Spielen</button><button class="chip" data-v="t">ICM</button><button class="chip" data-v="d">Drill</button><button class="chip" data-v="i">Drill ICM</button><button class="chip" data-v="f">Freizeit-Tisch</button><button class="chip" data-v="r">Review</button></div></div>
-  <div class="row"><span>Spieler am Tisch</span><div class="chips" id="s-sz"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="9">Full Ring (9)</button><button class="chip" data-v="8">8–6 Spieler</button><button class="chip" data-v="5">5–3 Spieler</button><button class="chip" data-v="2">Heads-up (2)</button></div></div>
+<section id="v-statistik" aria-label="Statistik" hidden>
+  <div class="chips seg" id="s-tab" role="group" aria-label="Bereich der Statistik" style="margin-top:12px"><button class="chip" data-v="ov">Übersicht</button><button class="chip" data-v="pre">Preflop</button><button class="chip" data-v="post">Postflop</button><button class="chip" data-v="hud">HUD</button></div>
+  <div class="row"><span>Zeitraum</span><div class="chips" id="s-range" role="group" aria-label="Zeitraum"><button class="chip" data-v="0">Alle</button><button class="chip" data-v="500">Letzte 500</button><button class="chip" data-v="100">Letzte 100</button></div></div>
+  <div class="row"><span>Quelle</span><div class="chips" id="s-src" role="group" aria-label="Quelle"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="s">Spielen</button><button class="chip" data-v="t">ICM</button><button class="chip" data-v="d">Drill</button><button class="chip" data-v="i">Drill ICM</button><button class="chip" data-v="f">Freizeit-Tisch</button><button class="chip" data-v="r">Review</button></div></div>
+  <div class="row"><span>Spieler am Tisch</span><div class="chips" id="s-sz" role="group" aria-label="Spieler am Tisch"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="9">Full Ring (9)</button><button class="chip" data-v="8">8–6 Spieler</button><button class="chip" data-v="5">5–3 Spieler</button><button class="chip" data-v="2">Heads-up (2)</button></div></div>
   <div id="s-body"></div>
-  <div class="resetrow" style="margin-top:14px"><button class="linkbtn" id="s-reset">Statistik zurücksetzen</button></div>
+  <div class="resetrow" style="margin-top:14px"><button class="linkbtn gefahr" id="s-reset">Statistik zurücksetzen</button></div>
   <details class="note"><summary>Wie werden die Züge eingestuft?</summary>
     <p>Jede Entscheidung aus „Spielen“ und dem Drill bekommt eine von fünf Stufen, ähnlich wie Züge bei Lichess: Bester Zug, Guter Zug, Ungenauigkeit, Fehler, Patzer. Die Genauigkeit ist der Durchschnitt daraus (100, 90, 60, 25 und 0 Punkte).</p>
     <p>Preflop zählt der EV-Verlust in bb gegenüber der besten Aktion der Lösung: Die häufigste Aktion ist Bester Zug, jede andere Aktion, die die Lösung spielt, Guter Zug. Weichst du ab: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer. Gerechnet wird mit Equity gegen die Ranges der Gegner, Realisierung nach Position und Handtyp und den Charts für alle weiteren Entscheidungen; bei kurzen Stacks direkt aus der Push/Fold- bzw. All-in-Lösung. Für Limp und kleine 3-Bets bei kurzen Stacks gibt es kein EV-Modell, dort zählt weiter die Häufigkeit.</p>
@@ -193,15 +194,15 @@
   </details>
 </section>
 
-<section id="v-review" class="play review" hidden>
+<section id="v-review" aria-label="Review" class="play review" hidden>
  <div class="pmain">
-  <div class="rtop"><label class="chip rfile">Hand-Historien laden (.txt)<input type="file" id="r-file" accept=".txt,text/plain" multiple hidden></label><span class="lbl" id="r-prog">GGPoker: Hand-Historie aus PokerCraft herunterladen und hier laden (oder Dateien hierher ziehen).</span></div>
-  <div class="rempty"><h3>Noch keine Hände geladen</h3><p>Das Review bewertet deine eigenen <b>Turnier-Hände von GGPoker</b>: preflop mit den Charts, ab dem Flop mit dem Solver.</p><ol><li>In PokerCraft die Hand-Historie eines Turniers herunterladen (Textdatei, Zeilen mit „Poker Hand #TM…“).</li><li>Oben auf „Hand-Historien laden“ tippen oder die Dateien hierher ziehen.</li><li>Rechts eine Hand wählen. Die Analyse ab dem Flop läuft im Hintergrund.</li></ol></div>
+  <div class="rtop"><label class="chip rfile">Hand-Historien laden (.txt)<input type="file" id="r-file" accept=".txt,text/plain" multiple></label><span class="lbl" id="r-prog">GGPoker: Hand-Historie aus PokerCraft herunterladen und hier laden (oder Dateien hierher ziehen).</span></div>
+  <div class="rempty"><h3>Noch keine Hände geladen</h3><p>Das Review bewertet deine eigenen <b>Turnier-Hände von GGPoker</b>: preflop mit den Charts, ab dem Flop mit dem Solver.</p><ol><li>In PokerCraft die Hand-Historie eines Turniers herunterladen (Textdatei, Zeilen mit „Poker Hand #TM…“).</li><li>Oben auf „Hand-Historien laden“ tippen oder die Dateien hierher ziehen.</li><li>Eine Hand aus der Liste wählen. Die Analyse ab dem Flop läuft im Hintergrund.</li></ol></div>
   <div id="r-table"></div>
-  <div class="hnav" id="r-nav"><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zum Ende der Hand">⏭</button></div>
+  <div class="hnav" id="r-nav"><button class="hb" data-go="first" aria-label="Zum Anfang der Hand" title="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück" title="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor" title="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zum Ende der Hand" title="Zum Ende der Hand">⏭</button></div>
  </div>
  <div class="pdec">
-  <p class="info" id="r-info" aria-live="polite">Wähle rechts eine Hand.</p>
+  <p class="info" id="r-info" aria-live="polite">Wähle eine Hand aus der Liste.</p>
   <ol class="log rlog" id="r-log"></ol>
  </div>
  <div class="pside">
@@ -226,7 +227,7 @@
   <div class="row" style="margin:0 0 10px"><label for="p-pos">Deine Position</label>
     <select id="p-pos"><option value="-1">Zufällig</option></select>
   </div>
-  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="p-reset">Hände und Bilanz zurücksetzen</button></div>
+  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn gefahr" id="p-reset">Hände und Bilanz zurücksetzen</button></div>
  </div>
 </div></div>
 <div class="ovl area" id="f-set" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="f-set-h">
@@ -238,7 +239,7 @@
     <select id="f-fish"><option value="0.25">25 %</option><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option></select></div>
    <div class="row" style="margin:0 0 10px"><label for="f-pos">Deine Position</label><select id="f-pos"></select></div>
    <p class="lbl">Spielerzahl und Stacks kommen aus den Einstellungen und vom Spielen-Tab.</p>
-   <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="f-reset">Hände und Bilanz zurücksetzen</button></div>
+   <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn gefahr" id="f-reset">Hände und Bilanz zurücksetzen</button></div>
  </div></div>
 </div></div>
 <div class="ovl area" id="d-set" hidden><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="d-set-h">
@@ -246,23 +247,23 @@
  <div class="spotsel icmsel" id="d-icmsel"></div>
  <div class="spotsel" id="d-sel"><h3 class="sec">Spot-Auswahl</h3><div class="selb">
   <p class="lbl">Welche Street möchtest du üben?</p>
-  <div class="chips" id="d-streets">
+  <div class="chips" id="d-streets" role="group" aria-label="Street">
     <button class="chip" data-s="pre" aria-pressed="true">Preflop</button>
     <button class="chip" data-s="0" aria-pressed="false">Flop</button>
     <button class="chip" data-s="1" aria-pressed="false">Turn</button>
     <button class="chip" data-s="2" aria-pressed="false">River</button>
   </div>
   <p class="lbl" id="d-pot-lbl" hidden>Pot-Art</p>
-  <div class="chips" id="d-pot" hidden>
+  <div class="chips" id="d-pot" role="group" aria-label="Pot-Art" hidden>
     <button class="chip" data-s="srp" aria-pressed="true">Einfach geraist</button>
     <button class="chip" data-s="3b" aria-pressed="false">3-Bet-Pot</button>
     <button class="chip" data-s="4b" aria-pressed="false">4-Bet-Pot</button>
     <button class="chip" data-s="mw" aria-pressed="false" title="Open, Call und Big Blind callt: 3 Spieler sehen den Flop (nur im PC-Programm)">3-Wege-Pot</button>
   </div>
   <p class="lbl" id="d-tex-lbl" hidden>Board-Textur am Flop</p>
-  <div id="d-tex" hidden></div>
+  <div id="d-tex" role="group" aria-label="Board-Textur am Flop" hidden></div>
   <p class="lbl" id="d-types-lbl">Preflop-Spots</p>
-  <div class="chips" id="d-types">
+  <div class="chips" id="d-types" role="group" aria-label="Preflop-Spots">
     <button class="chip" data-t="rfi" aria-pressed="true">Open-Raise</button>
     <button class="chip" data-t="open" aria-pressed="true">Gegen Open</button>
     <button class="chip" data-t="3bet" aria-pressed="true">Gegen 3-Bet</button>
@@ -274,7 +275,7 @@
   <p class="lbl" id="d-lib" hidden></p>
  </div></div>
  <div class="loc" id="d-loc"><h3 class="sec">Einstellungen</h3><div class="locb"></div>
-  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="d-reset">Drill-Statistik zurücksetzen</button></div>
+  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn gefahr" id="d-reset">Drill-Statistik zurücksetzen</button></div>
  </div>
 </div></div>
 </main>

@@ -5,7 +5,7 @@
 }
 $('#d-tex').innerHTML = TEXG.map(
   ([g, name, opts]) =>
-    `<div class="row" style="margin-top:6px"><span style="min-width:58px">${name}</span><div class="chips" data-g="${g}">` +
+    `<div class="row" style="margin-top:6px"><span style="min-width:58px">${name}</span><div class="chips" data-g="${g}" role="group" aria-label="${name}">` +
     opts.map(x => `<button class="chip" data-k="${x[0]}" aria-pressed="${x[0] === 'any'}">${x[1]}</button>`).join('') +
     '</div></div>'
 ).join('');

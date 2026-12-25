@@ -240,7 +240,7 @@ function hudTable(m, f, plain) {
       ? ''
       : `<tfoot><tr><td colspan="5">Pro 100 Entscheidungen = Ø je Entscheidung × 100.${nl && nl < 300 ? ` Grundlage erst ${nl} Entscheidungen, der Wert schwankt noch stark.` : ''}${nn > nl ? ` ${nn - nl} ${nn - nl === 1 ? 'Entscheidung' : 'Entscheidungen'} ohne EV-Berechnung (z. B. Limps) zählen nicht mit.` : ''}</td></tr></tfoot>`;
   const seg = own
-    ? `<div class="szseg"><span>Spieler</span>${SZL.map(([v, l]) => `<button class="chip" data-decn="${v}" aria-pressed="${v === dn}">${l}</button>`).join('')}</div>`
+    ? `<div class="szseg" role="group" aria-label="Spieler am Tisch"><span>Spieler</span>${SZL.map(([v, l]) => `<button class="chip" data-decn="${v}" aria-pressed="${v === dn}">${l}</button>`).join('')}</div>`
     : '';
   return (
     seg +
@@ -280,6 +280,8 @@ function streetBox(m) {
   const open = SET.stOpen && SET.stOpen[m];
   return `<details class="stdet" data-m="${m}"${open ? ' open' : ''}><summary>Je Street</summary>${hudTable(m)}</details>`;
 }
+/* Nachfrage vor dem Löschen eigener Daten */
+const sicher = text => confirm(text);
 const DESK = matchMedia('(min-width:1000px)');
 DESK.addEventListener('change', () => stats());
 function stats() {

@@ -121,6 +121,20 @@ document.addEventListener('click', e => {
   }
   if (e.target.classList && e.target.classList.contains('area')) ovlArea(e.target.id, false);
 });
+/* Offenes Fenster: Tab bleibt darin */
+document.addEventListener('keydown', e => {
+  const o = e.key === 'Tab' && document.querySelector('.ovl:not([hidden])');
+  if (!o) return;
+  const f = [...o.querySelectorAll('button, select, input, summary, a[href]')].filter(
+      x => x.checkVisibility() && !x.disabled && !(x.closest('details:not([open])') && x.tagName !== 'SUMMARY')
+    ),
+    to = e.shiftKey ? f[f.length - 1] : f[0],
+    end = e.shiftKey ? f[0] : f[f.length - 1];
+  if (f.length && (document.activeElement === end || !o.contains(document.activeElement))) {
+    e.preventDefault();
+    to.focus();
+  }
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const o = document.querySelector('.ovl.area:not([hidden])');
@@ -340,6 +354,7 @@ $('#f-loc').addEventListener('change', e => {
   fzHand();
 });
 $('#f-reset').onclick = () => {
+  if (!sicher('Hände und Bilanz am Freizeit-Tisch zurücksetzen?')) return;
   ST.rsT = Object.assign(ST.rsT || {}, {f: Date.now()});
   ST.fh = 0;
   ST.fbb = 0;
@@ -402,6 +417,7 @@ try {
         homes.push({el, parent: el.parentNode, next: el.nextSibling, side: $(sec).querySelector('.pside')})
       );
   const place = () => {
+    col3Off();
     if (wide.matches) {
       const bySide = new Map();
       for (const h of homes) {
@@ -417,9 +433,11 @@ try {
         $(v + ' .pside').prepend($('#' + m + '-game'));
     if (wide.matches) $('#v-drill .pside').insertBefore($('#d-strip'), $('#d-fb'));
     else $('#d-cap').after($('#d-strip'));
+    if (SPALTEN3.matches) col3On();
   };
   place();
   wide.addEventListener('change', place);
+  SPALTEN3.addEventListener('change', place);
 } catch (e) {}
 drillUI();
 drillSelSum();

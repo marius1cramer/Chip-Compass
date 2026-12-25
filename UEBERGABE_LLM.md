@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 137)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 138)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. **Seit Version 137 ist der Code neu geordnet.** Aufbau, Bau, Tests und eine Tabelle
@@ -51,7 +51,7 @@ Drei Auslieferungen aus einer Quelle:
 
 ## 3. Wo was liegt
 
-GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt noch der alte Aufbau von Version 123.
+GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 138.
 Neuester Stand: `chip-compass-quellcode.zip` im neuesten Ordner `version-N/` der Projektdateien. Aufbau (genauer in `UEBERGABE.md` A.1):
 
 ```
@@ -100,7 +100,7 @@ die Windows-Fassung lässt sich nur bauen, nicht starten.
 
 ## 5. GitHub aktualisieren
 
-Seit Version 123 nicht mehr geschehen; ob neuere Versionen dorthin sollen, ist eine offene Frage an den Nutzer. Beim ersten Mal wird der alte Aufbau ersetzt:
+Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt). Ablauf:
 ```bash
 cd <Klon von marius1cramer/chip-compass>
 git rm -rq web native && cp -a <quellcode>/{build.py,web,native,werkzeuge,tests,UEBERGABE.md} .
@@ -176,19 +176,20 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 | Version | Inhalt |
 |---|---|
-| 126 | Drill „Turnier (ICM)“: Preflop am Final Table, im Geld und auf der Bubble, 40 vorgerechnete Situationen, Kopf mit Platz nach Chips und Durchschnitts-Stack. Quellen `web/sv/icm_*.js`. GitHub noch nicht aktualisiert |
-| 127 | Turnier (ICM) auch im Tab „Spielen“ (ganze Hand, ab dem Flop in Chips), Preistabelle in Vielfachen vom Buy-in, 7 echte Preisverteilungen, 49 Situationen. Turnier nur am PC, nicht am Handy. Quellen `web/sv/icm_*`. GitHub noch nicht aktualisiert |
-| 128 | Turnier: „Nur ab dem Flop spielen“ im Tab „Spielen“; Tabelle aus dem Bild ersetzt durch den Auszahlungsschlüssel vom Foxwoods Casino (300 und 500 Spieler), jetzt 8 Verteilungen, 56 Situationen. GitHub noch nicht aktualisiert |
-| 129 | ICM-Prüfprotokoll (Zahnrad der Turnier-Auswahl, Datei speichern; nachrechnen mit `node web/sv/icm_check.js datei.json`); am Turniertisch bleiben alle Stacks auch nach dem Fold sichtbar. GitHub noch nicht aktualisiert |
-| 130 | Turnier: Final Table auch mit 2 bis 8 Spielern (Heads-up mit eigenen Regeln), Auswahl der Spielerzahl, jetzt 104 Situationen. GitHub noch nicht aktualisiert |
-| 131 | Statistik: Filter „Spieler am Tisch“ (9, 8–6, 5–3, Heads-up) für Übersicht, Preflop, Postflop und HUD; Postflop-Züge und Review speichern die echte Spielerzahl. GitHub noch nicht aktualisiert |
-| 132 | Tabelle „Je Street“ (Spielen, Drill, Freizeit-Tisch) nach Spielerzahl aufteilbar: Alle, 9, 8–6, 5–3, 2; auch im Drill Turnier (ICM). GitHub noch nicht aktualisiert |
-| 133 | Am PC heißt der Tab „Spielen“ jetzt „ICM“ (kein Cash Game, kein Freizeit-Tisch mehr dort; Handy unverändert). Solver rechnet ab dem Flop mit ICM statt Chips (Prozessor, Grafikkarte, Browser). GitHub noch nicht aktualisiert |
-| 134 | ICM: bei jedem Spot eine andere Auszahlung (72 neue Strukturen), neue Phase „Satellite“ mit 5 bis 25 gleich viel werten Tickets, ICM-Werte mit zwei Open-Source-Tools verglichen (stimmen überein). GitHub noch nicht aktualisiert |
-| 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. GitHub noch nicht aktualisiert |
-| 137 | Code komplett neu geordnet, am Verhalten und an den Ergebnissen nichts geändert (Einzelheiten in UEBERGABE.md, Teil A). GitHub noch nicht aktualisiert |
-| 136 | Drill mit „Turnier (ICM)“: Street wählbar (Preflop, Flop, Turn, River), bisher nur Preflop. GitHub noch nicht aktualisiert |
-| 124 | Nur PC: Flop und Turn rechnen auf der Grafikkarte (am Flop knapp 7-mal so schnell), sonst Prozessor; Umschalter unter Für Fortgeschrittene. APK unverändert, noch v123. GitHub noch nicht aktualisiert |
+| 126 | Drill „Turnier (ICM)“: Preflop am Final Table, im Geld und auf der Bubble, 40 vorgerechnete Situationen, Kopf mit Platz nach Chips und Durchschnitts-Stack. Quellen `web/sv/icm_*.js`. |
+| 127 | Turnier (ICM) auch im Tab „Spielen“ (ganze Hand, ab dem Flop in Chips), Preistabelle in Vielfachen vom Buy-in, 7 echte Preisverteilungen, 49 Situationen. Turnier nur am PC, nicht am Handy. Quellen `web/sv/icm_*`. |
+| 128 | Turnier: „Nur ab dem Flop spielen“ im Tab „Spielen“; Tabelle aus dem Bild ersetzt durch den Auszahlungsschlüssel vom Foxwoods Casino (300 und 500 Spieler), jetzt 8 Verteilungen, 56 Situationen. |
+| 129 | ICM-Prüfprotokoll (Zahnrad der Turnier-Auswahl, Datei speichern; nachrechnen mit `node web/sv/icm_check.js datei.json`); am Turniertisch bleiben alle Stacks auch nach dem Fold sichtbar. |
+| 130 | Turnier: Final Table auch mit 2 bis 8 Spielern (Heads-up mit eigenen Regeln), Auswahl der Spielerzahl, jetzt 104 Situationen. |
+| 131 | Statistik: Filter „Spieler am Tisch“ (9, 8–6, 5–3, Heads-up) für Übersicht, Preflop, Postflop und HUD; Postflop-Züge und Review speichern die echte Spielerzahl. |
+| 132 | Tabelle „Je Street“ (Spielen, Drill, Freizeit-Tisch) nach Spielerzahl aufteilbar: Alle, 9, 8–6, 5–3, 2; auch im Drill Turnier (ICM). |
+| 133 | Am PC heißt der Tab „Spielen“ jetzt „ICM“ (kein Cash Game, kein Freizeit-Tisch mehr dort; Handy unverändert). Solver rechnet ab dem Flop mit ICM statt Chips (Prozessor, Grafikkarte, Browser). |
+| 134 | ICM: bei jedem Spot eine andere Auszahlung (72 neue Strukturen), neue Phase „Satellite“ mit 5 bis 25 gleich viel werten Tickets, ICM-Werte mit zwei Open-Source-Tools verglichen (stimmen überein). |
+| 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. |
+| 138 | Platz auf allen Bildschirmgrößen besser genutzt (`web/css/bildschirme.css`: Laptop drei Spalten, große Monitore vergrößert, Tablet und Handy quer volle Breite); Knöpfe benannt und per Tastatur bedienbar, Zurücksetzen fragt nach |
+| 137 | Code komplett neu geordnet, am Verhalten und an den Ergebnissen nichts geändert (Einzelheiten in UEBERGABE.md, Teil A). |
+| 136 | Drill mit „Turnier (ICM)“: Street wählbar (Preflop, Flop, Turn, River), bisher nur Preflop. |
+| 124 | Nur PC: Flop und Turn rechnen auf der Grafikkarte (am Flop knapp 7-mal so schnell), sonst Prozessor; Umschalter unter Für Fortgeschrittene. APK unverändert, noch v123. |
 | 118 | Aufgeräumt (19 Dateien, toter Code/CSS), Review-Verlauf verdeckt Tisch nicht mehr, 3 Spalten ab 1700 px, eine Verlustzeile, HUD im Drill erklärt fehlende Werte |
 | 119 | Drill: Bewertung und Lösung erst am Ende einer zu Ende gespielten Hand (Einstellung, Standard an), Auswertung aller Entscheidungen; `pop`/`real` bleiben gespeichert |
 | 120 | Je-Street-Tabelle im Drill (Handy) und unter Statistik → HUD, WTSD/W$SD aus zu Ende gespielten Drill-Händen, HUD-Erklärtexte entfernt |

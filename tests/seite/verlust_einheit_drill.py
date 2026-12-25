@@ -7,14 +7,14 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1280,'height':1000}); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
         await pg.goto(URL+'#drill'); await pg.wait_for_timeout(800)
-        await pg.evaluate("()=>{$('#d-reset').click(); SET.L.d.real=true; SET.L.d.auto=false; saveSet(); syncSetUI(); drillUI(); newDrill(); return 1;}")
+        await pg.evaluate("()=>{window.confirm=()=>true; $('#d-reset').click(); SET.L.d.real=true; SET.L.d.auto=false; saveSet(); syncSetUI(); drillUI(); newDrill(); return 1;}")
         t=time.time()
         while time.time()-t<40:
             await pg.evaluate(CLICK,'#d-acts'); await pg.wait_for_timeout(120)
         vals={}
         for u in 'dh':
             await pg.evaluate("(u)=>{SET.lossU=u; stats(); syncSetUI(); return 1;}",u)
-            row=await pg.evaluate("()=>[...document.querySelectorAll('#d-stats .hudt tbody tr')].pop().innerText")
+            row=await pg.evaluate("()=>[...[...document.querySelectorAll('#d-stbox .hudt tbody tr')].pop().cells].map(c=>c.textContent).join(' | ')")
             print(u,row.replace('\t',' | ')); vals[u]=float(re.findall(r'([\d,]+) bb',row)[0].replace(',','.'))
         print('Ø×100',vals['d']*100,'pro 100',vals['h']); assert abs(round(vals["d"]*100,4)-vals["h"])<1e-9
         print('chips',await pg.evaluate("()=>[...document.querySelectorAll('#set-lossu .chip')].map(b=>b.textContent+':'+b.getAttribute('aria-pressed'))"))

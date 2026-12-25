@@ -17,6 +17,6 @@ async def main():
             info=await pg.inner_text('#p-info'); acts=await pg.inner_text('#p-acts'); log=await pg.evaluate("[...document.querySelectorAll('#p-log li')].map(l=>l.textContent).join(' / ')")
             print(f'Hand {k+1}:', info[:110].replace('\n',' '), '| Optionen:', acts.replace('\n',' · ')[:90])
             print('   Verlauf:', log.replace('\n',' / ')[:260])
-            await pg.evaluate("playHand()"); await pg.wait_for_timeout(500)
+            await pg.evaluate("void playHand()"); await pg.wait_for_timeout(500)
         print('Fehler', errs); await b.close()
 asyncio.run(main())

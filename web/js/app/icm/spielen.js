@@ -419,7 +419,7 @@ for (const m of ['d', 'p'])
     (m === 'd' ? ['st', 't', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
       .map(
         k =>
-          `<div data-ib="${k}"><p class="lbl">${ICM_CH[k][0]}</p><div class="chips" data-ik="${k}">${ICM_CH[k][1].map(y => `<button class="chip" data-v="${y[0]}">${y[1]}</button>`).join('')}</div></div>`
+          `<div data-ib="${k}"><p class="lbl">${ICM_CH[k][0]}</p><div class="chips" data-ik="${k}" role="group" aria-label="${ICM_CH[k][0]}">${ICM_CH[k][1].map(y => `<button class="chip" data-v="${y[0]}">${y[1]}</button>`).join('')}</div></div>`
       )
       .join('') +
     (m === 'p'

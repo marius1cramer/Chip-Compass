@@ -20,8 +20,8 @@ async def main():
         assert hb['f']['h']==1 and hb['f']['n'][0]==1 and hb['d']['h']==0
         await pg.reload(); await pg.wait_for_timeout(500)
         assert await pg.evaluate("()=>JSON.stringify(ST.hb)")==json.dumps(hb,separators=(',',':')), 'kein zweites Übernehmen'
-        # 2) Spielen: Hände und Verluste bleiben im selben Zeitraum
-        await pg.evaluate("()=>{$('#p-reset').click(); SET.lossU='h'; saveSet(); return 1;}")
+        # 2) Spielen (Turnier): Hände und Verluste bleiben im selben Zeitraum
+        await pg.evaluate("()=>{window.confirm=()=>true; $('#p-reset').click(); SET.lossU='h'; saveSet(); return 1;}")
         await pg.evaluate("()=>{document.querySelector('[data-tab=\"play\"]')?.click(); return 1;}")
         await pg.wait_for_timeout(600)
         t=time.time(); hands=0
@@ -29,17 +29,17 @@ async def main():
             r=await pg.evaluate(CLICK,'#p-acts')
             if r=='next': hands+=1
             await pg.wait_for_timeout(150)
-        st=await pg.evaluate("()=>({hb:ST.hb.p,ph:ST.ph,sb:ST.sb.p.map(o=>o?{n:o.ln||0,l:o.l||0}:null)})")
+        st=await pg.evaluate("()=>({hb:ST.hb.t,ph:ST.th,sb:ST.sb.t.map(o=>o?{n:o.ln||0,l:o.l||0}:null)})")
         print('spielen klicks next',hands,'ph',st['ph'],'hb',json.dumps(st['hb']))
         for i in range(4):
             o=st['sb'][i] or {'n':0,'l':0}
             assert o['n']==st['hb']['n'][i] and abs(o['l']-st['hb']['l'][i])<1e-6, (i,o,st['hb'])
-        assert st['hb']['h']==st['ph'], 'nur Spielen-Hände'
+        assert st['hb']['h']==st['ph'], 'nur Turnier-Hände'
         txt=await pg.inner_text('#p-stats'); print(txt.replace('\n',' | ')[:700])
         await pg.screenshot(path=cc.out('lossu_p.png'))
         # 3) Drill: Spots zählen ab Reset
         await pg.goto(URL+'#drill'); await pg.wait_for_timeout(800)
-        await pg.evaluate("()=>{$('#d-reset').click(); SET.L.d.real=true; SET.L.d.auto=false; saveSet(); syncSetUI(); drillUI(); newDrill(); return 1;}")
+        await pg.evaluate("()=>{window.confirm=()=>true; $('#d-reset').click(); SET.L.d.real=true; SET.L.d.auto=false; saveSet(); syncSetUI(); drillUI(); newDrill(); return 1;}")
         await pg.wait_for_timeout(800)
         t=time.time(); n=0
         while time.time()-t<60:

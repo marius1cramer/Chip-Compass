@@ -15,7 +15,7 @@ build.py            baut alles nach out/ (Aufruf und Werkzeuge stehen oben in de
 web/                Oberfläche, Vanilla JS ohne Framework
   index.html        Gerüst mit den Ansichten; <!-- @css … -->, <!-- @js … -->, <!-- @data … --> sagen, was in welcher Reihenfolge hineinkommt
   bundle.py         setzt daraus die eine HTML zusammen (Browser-Fassung; build.py macht daraus auch die Fassung für PC und Handy)
-  css/              grundlagen, layout, tabellen, bereiche, handy-lite
+  css/              grundlagen, layout, tabellen, bereiche, handy-lite, bildschirme (Platz je Bildschirmgröße, lädt als letztes)
   data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json (alles gerechnet, nicht von Hand ändern)
   js/engine/        Rechnen ohne Oberfläche: ranges (Charts und Zugriff), preflop-ev, preflop-kalt (Cold-Spots), kurzstack (Push/Fold, 15–39 bb),
                     postflop-solver (Browser-Ersatz), population
@@ -91,6 +91,16 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 ---
 
 ## B. Änderungen je Version
+
+### Neu in Version 138 (Platz auf allen Bildschirmen, Bedeutung der Knöpfe)
+Wunsch des Nutzers: ungenutzten oder schlecht verteilten Platz auf allen Bildschirmgrößen nutzen, Inhalte, Funktionen und Stil behalten; Knöpfe in ihrer Bedeutung anpassen, wo nötig.
+- Alle Regeln je Bildschirm stehen in `web/css/bildschirme.css` (Übersicht oben in der Datei). Höhenmaße nehmen `var(--vh)` statt `100vh`, weil große Monitore mit `zoom` vergrößert werden.
+- Laptop ab 1280 px im Querformat (Seitenverhältnis ab 31:20), sonst ab 1700 px: drei Spalten. Die Tischgröße hängt seit v125 an der Fensterhöhe, der Tisch verliert dadurch nichts (v118 hatte die Grenze deshalb auf 1700 gesetzt). „Letzte Spots“ steht jetzt oben in der dritten Spalte, darunter Chart und Range. Bedingung doppelt: CSS und `SPALTEN3` in `drill-preflop.js`; verschoben wird nur noch an einer Stelle (`place()` in `einstellungen.js`).
+- Ab 2200×1100 px alles 1,2- bis 2-mal so groß; ultrabreit stehen im Turnier-Drill Lösung und Range nebeneinander.
+- 640 bis 999 px: volle Breite, Drill-Bewertung und Chart nebeneinander; Handy quer (Höhe bis 560 px): Tisch links, Entscheidung rechts.
+- Niedrige Fenster (bis 740 px): flachere Aktionsleiste und etwas kleinerer Tisch, eigene Karten bleiben frei. Handy hochkant unverändert.
+- Bedeutung: Auswahlgruppen und Bereiche sind benannt, Zahnrad-Knöpfe sagen, was sie einstellen, „Hand-Historien laden“ geht mit der Tastatur, Pfeiltasten wählen im Chart eine Hand, Tab bleibt im offenen Fenster. Zurücksetzen-Links sind rot und fragen nach (`sicher()`), vorher war die Statistik mit einem Klick weg.
+- Tests: `tests/seite/platz.py` (viele Größen, Umschalten zwischen den Spalten), `tests/seite/bedeutung.py`.
 
 ### Neu in Version 137 (Code neu geordnet, nichts am Verhalten geändert)
 Wunsch des Nutzers: „kannst du die gesamte software refactorn“. Aufbau siehe Teil A.

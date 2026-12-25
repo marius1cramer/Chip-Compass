@@ -128,6 +128,16 @@ function renderCharts() {
   $('#c-over-h').textContent = 'So viele Hände öffnet der Solver pro Position';
   $('#c-over').innerHTML = ov.join('');
 }
+/* Pfeiltasten im Chart: nächste Hand wählen */
+$('#c-grid').addEventListener('keydown', e => {
+  const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -13, ArrowDown: 13}[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const cells = [...document.querySelectorAll('#c-grid .cell')],
+    i = cells.findIndex(x => x.classList.contains('hl')),
+    to = i < 0 ? 0 : i + step;
+  if (cells[to] && (Math.abs(step) > 1 || ((i / 13) | 0) === ((to / 13) | 0) || i < 0)) cells[to].click();
+});
 $('#c-over').onclick = e => {
   const b = e.target.closest('.ov');
   if (!b) return;
