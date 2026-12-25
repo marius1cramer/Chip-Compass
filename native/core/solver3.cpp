@@ -1,60 +1,24 @@
+// Siehe solver3.hpp
 #include "solver3.hpp"
-#include <algorithm>
-#include <cmath>
-#include <memory>
 #include <cstring>
 #include <stdexcept>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
+#include "cfr.hpp"
 
 namespace pt {
 
-static inline uint64_t bit3(int c) { return 1ull << c; }
 static inline int cid(int a, int b) { return a < b ? a * 52 + b : b * 52 + a; }
-static inline int pc3(int m) { return __builtin_popcount(unsigned(m)); }
-
-// eigener thread-lokaler Blockspeicher (wie im 2-Spieler-Solver)
-namespace {
-struct Arena3 {
-  static constexpr size_t BLK = size_t(1) << 21;
-  std::vector<std::unique_ptr<float[]>> blocks; std::vector<size_t> cap;
-  size_t bi = 0, top = 0, ccap = 0; float* cur = nullptr;
-  float* get(size_t n) { if (top + n > ccap) slow(n); float* p = cur + top; top += n; return p; }
-  void slow(size_t n) {
-    size_t nb = blocks.empty() ? 0 : bi + 1;
-    while (nb < blocks.size() && cap[nb] < n) nb++;
-    if (nb >= blocks.size()) { size_t c = std::max(BLK, n); blocks.emplace_back(new float[c]); cap.push_back(c); nb = blocks.size() - 1; }
-    bi = nb; top = 0; cur = blocks[nb].get(); ccap = cap[nb];
-  }
-};
-thread_local Arena3 g_ar3;
-struct Scope3 {
-  size_t mb, mt, mc; float* mp;
-  Scope3() : mb(g_ar3.bi), mt(g_ar3.top), mc(g_ar3.ccap), mp(g_ar3.cur) {}
-  ~Scope3() { g_ar3.bi = mb; g_ar3.top = mt; g_ar3.ccap = mc; g_ar3.cur = mp; }
-};
-inline void decode3(const int16_t* q, float scale, float* out, size_t n) {
-  const float f = scale / 32767.f;
-  for (size_t i = 0; i < n; i++) out[i] = q[i] * f;
-}
-inline float encode3(const float* x, int16_t* q, size_t n) {
-  float m = 0;
-  for (size_t i = 0; i < n; i++) m = std::max(m, std::fabs(x[i]));
-  if (m == 0) { std::fill(q, q + n, int16_t(0)); return 0.f; }
-  const float f = 32767.f / m;
-  for (size_t i = 0; i < n; i++) { float y = x[i] * f; q[i] = int16_t(y + (y >= 0 ? 0.5f : -0.5f)); }
-  return m;
-}
-}  // namespace
+static inline int popCount(int m) { return __builtin_popcount(unsigned(m)); }
 
 Solver3::Solver3(const Spot3& s) : s_(s) {
   uint64_t bm = 0;
-  for (int c : s_.board) bm |= bit3(c);
+  for (int c : s_.board) bm |= bit(c);
   for (int p = 0; p < 3; p++) {
     hid_[p].assign(52 * 52, -1);
     for (auto& h : s_.range[p])
-      if (h.w > 0 && h.c1 != h.c2 && !(bm & (bit3(h.c1) | bit3(h.c2))) && hid_[p][cid(h.c1, h.c2)] < 0) {
+      if (h.w > 0 && h.c1 != h.c2 && !(bm & (bit(h.c1) | bit(h.c2))) && hid_[p][cid(h.c1, h.c2)] < 0) {
         hid_[p][cid(h.c1, h.c2)] = int(h_[p].size());
         h_[p].push_back(h);
       }
@@ -95,27 +59,7 @@ void Solver3::prepareShowdowns() {
       for (size_t i = 0; i < h_[p].size(); i++) same_[p][q][i] = hid_[q][cid(h_[p][i].c1, h_[p][i].c2)];
     }
   #pragma omp parallel for schedule(dynamic, 16)
-  for (int b = 0; b < int(b5mask_.size()); b++) {
-    uint64_t m = b5mask_[b];
-    std::vector<std::pair<uint32_t, int>> tmp[3];
-    std::vector<uint32_t> all;
-    for (int p = 0; p < 3; p++)
-      for (size_t i = 0; i < h_[p].size(); i++) {
-        uint64_t hm = bit3(h_[p][i].c1) | bit3(h_[p][i].c2);
-        if (hm & m) continue;
-        uint32_t st = evalMask(m | hm);
-        tmp[p].push_back({st, int(i)}); all.push_back(st);
-      }
-    std::sort(all.begin(), all.end()); all.erase(std::unique(all.begin(), all.end()), all.end());
-    for (int p = 0; p < 3; p++) {
-      auto& v = b5_[b].sorted[p];
-      std::sort(tmp[p].begin(), tmp[p].end());
-      v.reserve(tmp[p].size());
-      for (auto& x : tmp[p])
-        v.push_back({uint16_t(x.second), uint16_t(std::lower_bound(all.begin(), all.end(), x.first) - all.begin()),
-                     uint8_t(h_[p][x.second].c1), uint8_t(h_[p][x.second].c2)});
-    }
-  }
+  for (int b = 0; b < int(b5mask_.size()); b++) rankBoard(b5mask_[b], h_, 3, b5_[b].sorted);
 }
 
 int Solver3::addChance(int street, uint64_t bmask, const double* stack, const double* spent, int active, bool runout) {
@@ -126,28 +70,14 @@ int Solver3::addChance(int street, uint64_t bmask, const double* stack, const do
     n.type = Node3::CHANCE; n.street = uint8_t(street); n.active = uint8_t(active); n.boardMask = bmask;
     for (int p = 0; p < 3; p++) n.spent[p] = float(spent[p]);
   }
-  std::vector<std::pair<int, float>> deal;
-  if (((street == 1 && s_.bundleTurn) || (street == 2 && s_.bundleRiver)) && !runout) {
-    int sc[4] = {0, 0, 0, 0};
-    for (int c = 0; c < 52; c++) if (bmask & bit3(c)) sc[c & 3]++;
-    for (int r = 0; r < 13; r++) {
-      std::vector<int> grp;
-      for (int u = 0; u < 4; u++) {
-        int c = r * 4 + u;
-        if (bmask & bit3(c)) continue;
-        if (sc[u] >= 2) deal.push_back({c, 1.f}); else grp.push_back(c);
-      }
-      if (!grp.empty()) deal.push_back({grp[r % grp.size()], float(grp.size())});
-    }
-  } else {
-    for (int c = 0; c < 52; c++) if (!(bmask & bit3(c))) deal.push_back({c, 1.f});
-  }
+  const bool bundle = !runout && ((street == 1 && s_.bundleTurn) || (street == 2 && s_.bundleRiver));
+  const auto deal = dealCards(bmask, bundle);
   bool weighted = false;
   for (auto& d : deal) if (d.second != 1.f) weighted = true;
   std::vector<int> kids, cards; std::vector<float> cw;
   for (auto& d : deal) {
     int c = d.first;
-    uint64_t nb = bmask | bit3(c);
+    uint64_t nb = bmask | bit(c);
     int k;
     if (runout) {
       if (street == 2) {
@@ -206,8 +136,7 @@ int Solver3::build(int street, uint64_t bmask, const double* stackIn, const doub
   const bool rootOverride = ni == 0 && s_.hasRoot && !s_.rootActs.empty();
   auto addSizes = [&](std::vector<double> tos, int kind, double base) {
     if (s_.allin[street]) tos.push_back(capTo);
-    std::sort(tos.begin(), tos.end());
-    tos.erase(std::unique(tos.begin(), tos.end(), [](double a, double b) { return std::fabs(a - b) < 1e-6; }), tos.end());
+    uniqueSizes(tos);
     for (double to : tos) if (to > base + 1e-9) acts.push_back({kind, kind == 3 ? to - betIn[me] : to});
   };
   if (rootOverride) {
@@ -244,7 +173,7 @@ int Solver3::build(int street, uint64_t bmask, const double* stackIn, const doub
     int act = active, nd = need & ~(1 << me), k;
     if (a.kind == 0) {
       act &= ~(1 << me);
-      if (pc3(act) == 1) {
+      if (popCount(act) == 1) {
         k = int(nodes_.size()); nodes_.push_back(Node3{});
         Node3& n = nodes_[k]; n.type = Node3::FOLDEND; n.player = int8_t(me); n.street = uint8_t(street); n.active = uint8_t(act); n.boardMask = bmask;
         for (int p = 0; p < 3; p++) n.spent[p] = float(spent[p]);
@@ -292,10 +221,10 @@ void Solver3::sweep(const Board5& B, int trav, int q, const float* r, float* L, 
   const auto& O = B.sorted[q];
   const int* SM = same_[trav][q].data();
   const size_t nT = T.size(), nO = O.size();
-  Scope3 sc;
-  float* ro = g_ar3.get(nO);
+  ArenaScope sc;
+  float* ro = g_arena.get(nO);
   for (size_t k = 0; k < nO; k++) ro[k] = r[O[k].idx];
-  float* LE = g_ar3.get(nT);
+  float* LE = g_arena.get(nT);
   float accL = 0, accE = 0, csL[52] = {0}, csE[52] = {0};
   size_t k1 = 0, k2 = 0;
   for (size_t a = 0; a < nT; a++) {
@@ -319,22 +248,22 @@ void Solver3::terminal(const Node3& n, int trav, float* const* reach, float* out
   const int j = (trav + 1) % 3, k = (trav + 2) % 3;
   const size_t nT = h_[trav].size();
   const auto& H = h_[trav];
-  Scope3 sc;
+  ArenaScope sc;
   const float potTot = float(pot0_ + n.spent[0] + n.spent[1] + n.spent[2]), sp = n.spent[trav];
   if (n.type == Node3::FOLDEND || !(n.active >> trav & 1)) {
-    float* mj = g_ar3.get(nT); float* mk = g_ar3.get(nT);
+    float* mj = g_arena.get(nT); float* mk = g_arena.get(nT);
     oppMass(trav, j, reach[j], mj);
     oppMass(trav, k, reach[k], mk);
     float u = (n.active == (1 << trav)) ? potTot - sp : -sp;
     const uint64_t bm = n.boardMask;
-    for (size_t i = 0; i < nT; i++) out[i] = (bm & (bit3(H[i].c1) | bit3(H[i].c2))) ? 0.f : u * mj[i] * mk[i];
+    for (size_t i = 0; i < nT; i++) out[i] = (bm & (bit(H[i].c1) | bit(H[i].c2))) ? 0.f : u * mj[i] * mk[i];
     return;
   }
   const Board5& B = b5_[n.board5];
   std::fill(out, out + nT, 0.f);
-  if (pc3(n.active) == 2) {
+  if (popCount(n.active) == 2) {
     int o = (n.active >> j & 1) ? j : k, f = o == j ? k : j;
-    float* L = g_ar3.get(nT); float* E = g_ar3.get(nT); float* mo = g_ar3.get(nT); float* mf = g_ar3.get(nT);
+    float* L = g_arena.get(nT); float* E = g_arena.get(nT); float* mo = g_arena.get(nT); float* mf = g_arena.get(nT);
     sweep(B, trav, o, reach[o], L, E, mo);
     oppMass(trav, f, reach[f], mf);
     for (const auto& t : B.sorted[trav]) {
@@ -343,8 +272,8 @@ void Solver3::terminal(const Node3& n, int trav, float* const* reach, float* out
     }
     return;
   }
-  float* Lj = g_ar3.get(nT); float* Ej = g_ar3.get(nT); float* Mj = g_ar3.get(nT);
-  float* Lk = g_ar3.get(nT); float* Ek = g_ar3.get(nT); float* Mk = g_ar3.get(nT);
+  float* Lj = g_arena.get(nT); float* Ej = g_arena.get(nT); float* Mj = g_arena.get(nT);
+  float* Lk = g_arena.get(nT); float* Ek = g_arena.get(nT); float* Mk = g_arena.get(nT);
   sweep(B, trav, j, reach[j], Lj, Ej, Mj);
   sweep(B, trav, k, reach[k], Lk, Ek, Mk);
   for (const auto& t : B.sorted[trav]) {
@@ -354,7 +283,7 @@ void Solver3::terminal(const Node3& n, int trav, float* const* reach, float* out
   }
 }
 
-void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode, float wpos, float wneg, float wstrat) {
+void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode, Discount d) {
   const Node3& n = nodes_[ni];
   const int nT = int(h_[trav].size());
   if (n.type == Node3::FOLDEND || n.type == Node3::SHOWDOWN || !(n.active >> trav & 1)) { terminal(n, trav, reach, out); return; }
@@ -362,12 +291,12 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
     std::fill(out, out + nT, 0.f);
     const int nc = n.num;
     const bool wt = !n.cw.empty();
-    double wsum = 0; for (int c = 0; c < 52; c++) if (!(n.boardMask & bit3(c))) wsum += 1;
+    double wsum = 0; for (int c = 0; c < 52; c++) if (!(n.boardMask & bit(c))) wsum += 1;
     const auto& Hh = h_[trav];
     auto childReach = [&](int c, float** rr) {
       for (int p = 0; p < 3; p++) {
         const size_t np = h_[p].size();
-        float* x = g_ar3.get(np);
+        float* x = g_arena.get(np);
         std::memcpy(x, reach[p], sizeof(float) * np);
         for (int j : cardHands_[p][c]) x[j] = 0;
         rr[p] = x;
@@ -385,10 +314,10 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
     if (par) {
       std::vector<std::vector<float>> res(nc);
       auto one = [&](int kk) {
-        Scope3 sc;
+        ArenaScope sc;
         float* rr[3]; childReach(n.cards[kk], rr);
         res[kk].assign(nT, 0.f);
-        walk(children_[n.first + kk], trav, rr, res[kk].data(), mode, wpos, wneg, wstrat);
+        walk(children_[n.first + kk], trav, rr, res[kk].data(), mode, d);
       };
 #ifdef _OPENMP
       if (par == 1) {
@@ -420,13 +349,13 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
         for (int i = 0; i < nT; i++) out[i] += w * rv[i];
       }
     } else {
-      Scope3 sc;
-      float* v = g_ar3.get(nT);
+      ArenaScope sc;
+      float* v = g_arena.get(nT);
       for (int kk = 0; kk < nc; kk++) {
-        Scope3 sc2;
+        ArenaScope sc2;
         int c = n.cards[kk];
         float* rr[3]; childReach(c, rr);
-        walk(children_[n.first + kk], trav, rr, v, mode, wpos, wneg, wstrat);
+        walk(children_[n.first + kk], trav, rr, v, mode, d);
         float w = wt ? n.cw[kk] : 1.f;
         for (int i = 0; i < nT; i++) out[i] += w * v[i];
       }
@@ -441,12 +370,12 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
   }
   // Spielerknoten
   const int A = n.num, p = n.player, np = int(h_[p].size());
-  Scope3 sc;
+  ArenaScope sc;
   const size_t sz = size_t(A) * np;
   int16_t* Rq = regret_.data() + n.mem;
   int16_t* Sq = ssum_.data() + n.mem;
-  float* sig = g_ar3.get(sz);
-  float* sum = g_ar3.get(np);
+  float* sig = g_arena.get(sz);
+  float* sum = g_arena.get(np);
   const bool own = p == trav;
   float* R = nullptr; float* S = nullptr;
   auto normalize = [&](const float* src, bool clampPos) {
@@ -461,30 +390,25 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
       for (int i = 0; i < np; i++) sg[i] = sum[i] > 0 ? sg[i] / sum[i] : invA;
     }
   };
-  if (mode == TRAIN) { R = g_ar3.get(sz); decode3(Rq, scale_[2 * n.pid], R, sz); normalize(R, true); }
+  if (mode == TRAIN) { R = g_arena.get(sz); decode(Rq, scale_[2 * n.pid], R, sz); normalize(R, true); }
   else if (!(own && mode == BR)) {
-    S = g_ar3.get(sz); decode3(Sq, scale_[2 * n.pid + 1], S, sz); normalize(S, false);
+    S = g_arena.get(sz); decode(Sq, scale_[2 * n.pid + 1], S, sz); normalize(S, false);
     // Hände ohne Durchschnittsstrategie (Knoten selbst nie erreicht): aktuelle Strategie aus den Regrets statt Gleichverteilung
     const float thr = 8.f * scale_[2 * n.pid + 1] / 32767.f;
     bool need = false;
     for (int i = 0; i < np && !need; i++) need = sum[i] <= thr;
     if (need) {
-      float* Rc = g_ar3.get(sz); decode3(Rq, scale_[2 * n.pid], Rc, sz);
-      for (int i = 0; i < np; i++) {
-        if (sum[i] > thr) continue;
-        float ps = 0; int best = 0;
-        for (int a = 0; a < A; a++) { float r = Rc[size_t(a) * np + i]; if (r > 0) ps += r; if (r > Rc[size_t(best) * np + i]) best = a; }
-        for (int a = 0; a < A; a++) { float r = Rc[size_t(a) * np + i]; sig[size_t(a) * np + i] = ps > 0 ? std::max(r, 0.f) / ps : (a == best ? 1.f : 0.f); }
-      }
+      float* Rc = g_arena.get(sz); decode(Rq, scale_[2 * n.pid], Rc, sz);
+      fallbackFromRegret(sig, sum, thr, Rc, A, np);
     }
   }
   if (own) {
-    float* v = g_ar3.get(size_t(A) * nT);
+    float* v = g_arena.get(size_t(A) * nT);
     float* rr[3] = {reach[0], reach[1], reach[2]};
-    float* myr = g_ar3.get(nT);
+    float* myr = g_arena.get(nT);
     for (int a = 0; a < A; a++) {
       if (mode != BR) { for (int i = 0; i < nT; i++) myr[i] = reach[p][i] * sig[size_t(a) * nT + i]; rr[p] = myr; }
-      walk(children_[n.first + a], trav, rr, v + size_t(a) * nT, mode, wpos, wneg, wstrat);
+      walk(children_[n.first + a], trav, rr, v + size_t(a) * nT, mode, d);
     }
     if (mode == BR) {
       for (int i = 0; i < nT; i++) { float m = v[i]; for (int a = 1; a < A; a++) m = std::max(m, v[size_t(a) * nT + i]); out[i] = m; }
@@ -495,28 +419,28 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
     if (mode == TRAIN) {
       for (int a = 0; a < A; a++) {
         float* ra = R + size_t(a) * nT; const float* va = v + size_t(a) * nT;
-        for (int i = 0; i < nT; i++) { float r = ra[i]; ra[i] = r * (r > 0 ? wpos : wneg) + (va[i] - out[i]); }
+        for (int i = 0; i < nT; i++) { float r = ra[i]; ra[i] = r * (r > 0 ? d.pos : d.neg) + (va[i] - out[i]); }
       }
-      scale_[2 * n.pid] = encode3(R, Rq, sz);
-      S = g_ar3.get(sz); decode3(Sq, scale_[2 * n.pid + 1], S, sz);
+      scale_[2 * n.pid] = encode(R, Rq, sz);
+      S = g_arena.get(sz); decode(Sq, scale_[2 * n.pid + 1], S, sz);
       for (int a = 0; a < A; a++) {
         float* sa = S + size_t(a) * nT; const float* sg = sig + size_t(a) * nT;
-        for (int i = 0; i < nT; i++) sa[i] = sa[i] * wstrat + reach[p][i] * sg[i];
+        for (int i = 0; i < nT; i++) sa[i] = sa[i] * d.strat + reach[p][i] * sg[i];
       }
-      scale_[2 * n.pid + 1] = encode3(S, Sq, sz);
+      scale_[2 * n.pid + 1] = encode(S, Sq, sz);
     }
     return;
   }
   // Gegner am Zug
   std::fill(out, out + nT, 0.f);
-  float* rp = g_ar3.get(np); float* v = g_ar3.get(nT);
+  float* rp = g_arena.get(np); float* v = g_arena.get(nT);
   float* rr[3] = {reach[0], reach[1], reach[2]};
   rr[p] = rp;
   for (int a = 0; a < A; a++) {
     bool any = false;
     for (int j = 0; j < np; j++) { rp[j] = reach[p][j] * sig[size_t(a) * np + j]; any |= rp[j] != 0; }
     if (!any) continue;
-    walk(children_[n.first + a], trav, rr, v, mode, wpos, wneg, wstrat);
+    walk(children_[n.first + a], trav, rr, v, mode, d);
     for (int i = 0; i < nT; i++) out[i] += v[i];
   }
 }
@@ -524,15 +448,12 @@ void Solver3::walk(int ni, int trav, float* const* reach, float* out, Mode mode,
 void Solver3::iterate(int n) {
   for (int k = 0; k < n && !stop; k++) {
     t_++;
-    double t = t_;
-    float wpos = float(std::pow(t, 1.5) / (std::pow(t, 1.5) + 1));
-    float wneg = 0.5f;
-    float wstrat = float(std::pow((t - 1) / t, 4.0));
+    const Discount d = discount(t_);
     for (int trav = 0; trav < 3; trav++) {
       std::vector<float> r[3], out(h_[trav].size());
-      for (int p = 0; p < 3; p++) { r[p].resize(h_[p].size()); for (size_t i = 0; i < h_[p].size(); i++) r[p][i] = h_[p][i].w; }
+      for (int p = 0; p < 3; p++) r[p] = weights(p);
       float* rr[3] = {r[0].data(), r[1].data(), r[2].data()};
-      walk(0, trav, rr, out.data(), TRAIN, wpos, wneg, wstrat);
+      walk(0, trav, rr, out.data(), TRAIN, d);
     }
   }
 }
@@ -541,10 +462,10 @@ double Solver3::exploitability() {
   double gain = 0;
   for (int trav = 0; trav < 3; trav++) {
     std::vector<float> r[3], ev(h_[trav].size()), br(h_[trav].size()), mj(h_[trav].size()), mk(h_[trav].size());
-    for (int p = 0; p < 3; p++) { r[p].resize(h_[p].size()); for (size_t i = 0; i < h_[p].size(); i++) r[p][i] = h_[p][i].w; }
+    for (int p = 0; p < 3; p++) r[p] = weights(p);
     float* rr[3] = {r[0].data(), r[1].data(), r[2].data()};
-    walk(0, trav, rr, ev.data(), EVAL, 0, 0, 0);
-    walk(0, trav, rr, br.data(), BR, 0, 0, 0);
+    walk(0, trav, rr, ev.data(), EVAL, {});
+    walk(0, trav, rr, br.data(), BR, {});
     oppMass(trav, (trav + 1) % 3, rr[(trav + 1) % 3], mj.data());
     oppMass(trav, (trav + 2) % 3, rr[(trav + 2) % 3], mk.data());
     double z = 0, g = 0;
@@ -557,16 +478,14 @@ double Solver3::exploitability() {
 // Durchschnittsstrategie eines Knotens für alle Hände eines Spielers, mit Regret-Ersatz für nie erreichte Hände
 static void avgWithFallback(const int16_t* Sq, float ss, const int16_t* Rq, float rs, int A, int np, std::vector<float>& sig) {
   std::vector<float> S(size_t(A) * np), R(size_t(A) * np);
-  decode3(Sq, ss, S.data(), S.size()); decode3(Rq, rs, R.data(), R.size());
-  sig.assign(size_t(A) * np, 0.f);
-  const float thr = 8.f * ss / 32767.f;
+  decode(Sq, ss, S.data(), S.size()); decode(Rq, rs, R.data(), R.size());
+  sig.resize(size_t(A) * np);
+  std::vector<double> sum(np, 0.0);
   for (int i = 0; i < np; i++) {
-    double sum = 0; for (int a = 0; a < A; a++) sum += S[size_t(a) * np + i];
-    if (sum > thr) { for (int a = 0; a < A; a++) sig[size_t(a) * np + i] = float(S[size_t(a) * np + i] / sum); continue; }
-    float ps = 0; int best = 0;
-    for (int a = 0; a < A; a++) { float r = R[size_t(a) * np + i]; if (r > 0) ps += r; if (r > R[size_t(best) * np + i]) best = a; }
-    for (int a = 0; a < A; a++) { float r = R[size_t(a) * np + i]; sig[size_t(a) * np + i] = ps > 0 ? std::max(r, 0.f) / ps : (a == best ? 1.f : 0.f); }
+    for (int a = 0; a < A; a++) sum[i] += S[size_t(a) * np + i];
+    for (int a = 0; a < A; a++) sig[size_t(a) * np + i] = float(S[size_t(a) * np + i] / sum[i]);
   }
+  fallbackFromRegret(sig.data(), sum.data(), 8.f * ss / 32767.f, R.data(), A, np);
 }
 
 Solver3::NodeInfo Solver3::query(const std::vector<int>& path, int c1, int c2, bool wantEV, bool wantRange) {
@@ -574,7 +493,7 @@ Solver3::NodeInfo Solver3::query(const std::vector<int>& path, int c1, int c2, b
   int perm[4] = {0, 1, 2, 3};   // echte Farbe → Farbe im Baum (gebündelte Turnkarten)
   auto pm = [&](int c) { return (c & ~3) | perm[c & 3]; };
   std::vector<float> r[3];
-  for (int p = 0; p < 3; p++) { r[p].resize(h_[p].size()); for (size_t i = 0; i < h_[p].size(); i++) r[p][i] = h_[p][i].w; }
+  for (int p = 0; p < 3; p++) r[p] = weights(p);
   int ni = 0;
   for (int step : path) {
     const Node3& n = nodes_[ni];
@@ -630,7 +549,7 @@ Solver3::NodeInfo Solver3::query(const std::vector<int>& path, int c1, int c2, b
     oppMass(p, (p + 2) % 3, rr[(p + 2) % 3], mk.data());
     double norm = double(mj[hi]) * mk[hi];
     for (int a = 0; a < A; a++) {   // danach bestmöglich gegen die Lösung der Gegner (siehe Solver::rootEV)
-      walk(children_[n.first + a], p, rr, v.data(), BR, 0, 0, 0);
+      walk(children_[n.first + a], p, rr, v.data(), BR, {});
       info.ev.push_back(norm > 0 ? float(v[hi] / norm) : 0.f);
     }
   }

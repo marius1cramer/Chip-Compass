@@ -1,0 +1,85 @@
+/* ---------- Gemeinsame Grids und Tabellen (Gegner-Range, HUD) ---------- */
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.sygrid .cell {
+  position: relative;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--ink);
+}
+.sygrid .cell .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.sygrid .cell b {
+  position: relative;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.55);
+}
+.sygrid .cell.out b {
+  color: var(--muted);
+  text-shadow: none;
+  opacity: 0.7;
+}
+.sygrid .cell.lo b {
+  color: var(--ink);
+  text-shadow: none;
+}
+.sygrid {
+  max-width: 760px;
+}
+.sytab {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.sytab th,
+.sytab td {
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.sytab th {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sytab td small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sytab .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+.sytab tr.grp td {
+  font-weight: 700;
+  padding-top: 10px;
+}
+.sytab td.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.sytab tr[data-flop] {
+  cursor: pointer;
+}
+.sytab tr[data-flop]:hover {
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+}

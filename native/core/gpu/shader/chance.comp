@@ -1,0 +1,17 @@
+#version 450
+#include "common.glsl"
+// Naechste Karte: Mittel ueber alle Karten. aux = Karte | Gewicht << 8, f0 = Summe der Gewichte, p0 = gebuendelt
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  for (uint i = ID; i < nT; i += WG) {
+    uint h = hs[hT + i], a = c1of(h), b = c2of(h);
+    float s = 0, bl = 0;
+    for (uint k = 0; k < n.num; k++) {
+      uint x = aux[n.aux + k], c = x & 63u; float w = float(x >> 8);
+      s += w * val[(n.cvs + k) * nT + i];
+      if (c == a || c == b) bl += w;
+    }
+    val[n.vs * nT + i] = s / max(1.0, n.p0 != 0u ? n.f0 - bl - 2.0 : n.f0 - 4.0);
+  }
+}

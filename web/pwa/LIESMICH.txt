@@ -1,0 +1,7 @@
+Chip Compass zum Selbsthosten
+
+Alle Dateien in diesem Ordner gehören in denselben Ordner auf dem Webspace
+(keine Unterordner nötig): index.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png
+
+Die Seite muss über https laufen, sonst funktioniert die Offline-Funktion nicht.
+Nach dem ersten Öffnen mit Internet läuft die App komplett offline.

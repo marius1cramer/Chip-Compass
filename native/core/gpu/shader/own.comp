@@ -1,0 +1,35 @@
+#version 450
+#include "common.glsl"
+// Eigener Zug: Wert des Knotens und neue Regrets
+shared uint rm;
+float newR(Item n, uint a, uint i, float fr, float o) {
+  float r = float(int(Rq[n.mem + a * nT + i])) * fr;
+  return r * (r > 0 ? wpos : wneg) + (val[(n.cvs + a) * nT + i] - o);
+}
+void main() {
+  Item n = item(); uint A = n.num;
+  if (alive[n.rs] == 0u) return;
+  if (ID == 0u) rm = 0u;
+  barrier();
+  float fr = scale[2 * n.pid] / 32767.0;
+  float lm = 0;
+  for (uint i = ID; i < nT; i += WG) {
+    float sum = 0, o = 0, pl = 0;
+    for (uint a = 0; a < A; a++) {
+      float r = max(float(int(Rq[n.mem + a * nT + i])) * fr, 0.0), v = val[(n.cvs + a) * nT + i];
+      sum += r; o += r * v; pl += v;
+    }
+    o = sum > 0 ? o / sum : pl / float(A);
+    val[n.vs * nT + i] = o;
+    for (uint a = 0; a < A; a++) lm = max(lm, abs(newR(n, a, i, fr, o)));
+  }
+  atomicMax(rm, floatBitsToUint(lm));
+  barrier();
+  float m = uintBitsToFloat(rm), f = m > 0 ? 32767.0 / m : 0.0;
+  for (uint i = ID; i < nT; i += WG) {
+    float o = val[n.vs * nT + i];
+    for (uint a = 0; a < A; a++) Rq[n.mem + a * nT + i] = int16_t(enc(newR(n, a, i, fr, o) * f));
+  }
+  barrier();
+  if (ID == 0u) scale[2 * n.pid] = m;
+}

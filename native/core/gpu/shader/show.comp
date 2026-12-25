@@ -1,0 +1,38 @@
+#version 450
+#include "common.glsl"
+// Showdown: laufende Summen der nach Staerke sortierten Gegner-Reach, gesamt und je Karte (Blocker)
+shared float pg[MAXH + 1]; shared float pc[2 * MAXH + 53]; shared uint st[WGMAX]; shared float cs[WGMAX];
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  uint b = oB + n.idx * oS, m = uint(ord[b]), rb = n.rs * nO;   // ord: Anzahl, m Haende, 53 Startwerte, 2m Listenplaetze
+  uint ch = (m + WG - 1u) / WG, k0 = min(ID * ch, m), k1 = min(k0 + ch, m);
+  if (ID < 53u) st[ID] = uint(ord[b + 1u + nO + ID]);
+  float s = 0;
+  for (uint k = k0; k < k1; k++) s += reach[rb + uint(ord[b + 1u + k])];
+  cs[ID] = s;
+  barrier();
+  s = 0; for (uint k = 0; k < ID; k++) s += cs[k];
+  for (uint k = k0; k < k1; k++) { pg[k] = s; s += reach[rb + uint(ord[b + 1u + k])]; }
+  if (k1 == m && (k0 < m || ID == 0u)) pg[m] = s;
+  if (ID < 52u) {
+    s = 0;
+    for (uint k = st[ID]; k < st[ID + 1u]; k++) { pc[k + ID] = s; s += reach[rb + uint(ord[b + 54u + nO + k])]; }
+    pc[st[ID + 1u] + ID] = s;
+  }
+  barrier();
+  uint lb = lB + n.idx * lS;
+  for (uint i = ID; i < nT; i += WG) {
+    uint g = look[lb + 2u * i], q = look[lb + 2u * i + 1u];
+    float o = 0;
+    if (g != 0xFFFFFFFFu) {
+      uint h = hs[hT + i], c1 = c1of(h), c2 = c2of(h), b1 = st[c1] + c1, b2 = st[c2] + c2; int j = sameOf(h);
+      float sj = j >= 0 ? reach[rb + uint(j)] : 0.0;
+      float W = pg[g & 2047u] - pc[b1 + (q & 63u)] - pc[b2 + ((q >> 12) & 63u)];
+      float E = pg[(g >> 11) & 2047u] - pc[b1 + ((q >> 6) & 63u)] - pc[b2 + ((q >> 18) & 63u)] + sj;
+      float all = pg[m] - pc[st[c1 + 1u] + c1] - pc[st[c2 + 1u] + c2] + sj;
+      o = n.f0 * W + n.f1 * max(all - E, 0.0) + n.f2 * max(E - W, 0.0);
+    }
+    val[n.vs * nT + i] = o;
+  }
+}

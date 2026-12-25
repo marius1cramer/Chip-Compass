@@ -1,0 +1,582 @@
+/* ---------- Preflop-Drill ---------- */
+const Dv = {table: $('#d-table'), info: $('#d-info'), acts: $('#d-acts'), fb: $('#d-fb'), chart: $('#d-chart')};
+let drillId = 0;
+/* Frühere Aktionen eines Drill-Spots als Schritte in den Verlauf legen (für ← und →) */
+function drillSteps(h, v, stk, hand, seq, allFold) {
+  const T = newTable(h, stk),
+    inv = blindInv();
+  T.seats[h].cards = hand;
+  Dv.info.textContent = `Neue Hand, du bist am ${POS[h]}. SB und BB setzen die Blinds.`;
+  renderTable(Dv.table, T);
+  seq.forEach((x, i) => {
+    const last = i === seq.length - 1;
+    for (let p = 0; p < N; p++) if (p !== h && p !== v && (p < x.p || (last && allFold))) T.seats[p].folded = true;
+    inv[x.p] = x.to;
+    T.seats[x.p].bet = x.to;
+    T.seats[x.p].stack = stk[x.p] - x.to;
+    if (x.p === v) T.seats[v].cards = 'back';
+    T.pot = inv.reduce((a, b) => a + b, 0);
+    Dv.info.textContent = x.text;
+    renderTable(Dv.table, T);
+  });
+}
+/* Nach der Bewertung: direkt zum nächsten Spot (Einstellung), die Bewertung bleibt als „Letzter Spot“ sichtbar */
+let drillG = null,
+  drillMeta = null;
+const gWorse = (a, b) =>
+  !a ? b : !b ? a : ['best', 'ok', 'bad'][Math.max(['best', 'ok', 'bad'].indexOf(a), ['best', 'ok', 'bad'].indexOf(b))];
+/* aktuellen Spot mit Bewertung in den Verlauf legen */
+function drillArchive(label) {
+  if (icmOn()) hbOf('i').h++;
+  else {
+    ST.dh = (ST.dh || 0) + 1;
+    hbOf('d').h++;
+  }
+  save();
+  const H = HIST.d;
+  if (!H || !H.snaps.length) return;
+  histLeaveArch('d');
+  if (!drillG) return;
+  const m = drillMeta || {hand: '?', pos: ''};
+  ARCH.push({
+    snaps: H.snaps.slice(),
+    label: label || `${m.hand} am ${m.pos}`,
+    fb: Dv.fb.innerHTML,
+    cls: Dv.fb.className,
+    chart: Dv.chart.innerHTML,
+    g: drillG,
+    hand: m.hand,
+    pos: m.pos,
+    post: !!m.post
+  });
+  if (ARCH.length > ARCHMAX_D) ARCH.shift();
+  stripUI('d');
+}
+/* Spielen: jede fertige Hand in die Leiste „Letzte Hände“ (Farbe = schlechteste Entscheidung der Hand) */
+let handG = null;
+function handArchive(hand, pos, net) {
+  const H = HIST.p;
+  if (!H || !H.snaps.length) return;
+  histLeaveArch('p');
+  ARCHS.p.push({
+    snaps: H.snaps.slice(),
+    label: `${hand} am ${pos}, ${signed(net)} bb`,
+    fb: P.fb.innerHTML,
+    cls: P.fb.className,
+    chart: '',
+    g: handG || 'none',
+    hand,
+    pos
+  });
+  if (ARCHS.p.length > ARCHMAX) ARCHS.p.shift();
+  stripUI('p');
+}
+/* Knopf „Nächster Spot“; mit Einstellung geht es nach 5 Sekunden von selbst weiter.
+   Der Countdown pausiert, solange du im Verlauf zurückblätterst, die Einstellungen offen sind oder ein anderer Bereich gezeigt wird. */
+/* Wer nach der Entscheidung scrollt oder auf Lösung/Range tippt, schaut sich etwas an: automatisches Weiterschalten anhalten */
+let DHOLD = false;
+for (const ev of ['wheel', 'touchmove'])
+  window.addEventListener(
+    ev,
+    () => {
+      DHOLD = true;
+    },
+    {passive: true}
+  );
+for (const el of [Dv.chart, Dv.fb])
+  el.addEventListener('pointerdown', () => {
+    DHOLD = true;
+  });
+/* v116/118: ab 1700 px wandern Chart/Range (Drill), Verlauf (Spielen) und Handliste (Review) in eine dritte Spalte.
+   Platzhalter merken die alte Stelle, damit beim Verkleinern alles zurückgeht. */
+(function () {
+  const MOVE = {
+    'v-spielen': ['#p-strip', '#v-spielen .pside>details'],
+    'v-drill': ['#d-chart'],
+    'v-freizeit': ['#v-freizeit .pside>details'],
+    'v-review': ['#r-tours', '#r-tsum', '#r-hands', '#v-review .pside>details']
+  };
+  const mq = matchMedia('(min-width:1700px)'),
+    moved = [];
+  function place() {
+    if (mq.matches) {
+      for (const id in MOVE) {
+        const sec = document.getElementById(id);
+        if (!sec) continue;
+        let p2 = sec.querySelector(':scope>.pside2');
+        if (!p2) {
+          p2 = document.createElement('div');
+          p2.className = 'pside2';
+          sec.appendChild(p2);
+        }
+        for (const sel of MOVE[id])
+          for (const el of sec.querySelectorAll(sel)) {
+            if (el.parentNode === p2) continue;
+            if (id === 'v-spielen' && el.tagName === 'DETAILS' && !el.classList.contains('note')) el.open = true;
+            const ph = document.createComment('p2');
+            el.replaceWith(ph);
+            p2.appendChild(el);
+            moved.push([el, ph]);
+          }
+      }
+    } else {
+      while (moved.length) {
+        const [el, ph] = moved.pop();
+        ph.replaceWith(el);
+      }
+    }
+  }
+  mq.addEventListener('change', place);
+  place();
+})();
+/* v115: Bewertung als Kurzfassung in die Aktionsleiste spiegeln (nur Handy sichtbar). Tippen scrollt zur Bewertung und hält den Countdown an. */
+for (const k of ['p', 'd', 'f']) {
+  const fb = $('#' + k + '-fb'),
+    dec = fb && fb.closest('section') && fb.closest('section').querySelector('.pdec');
+  if (!fb || !dec) continue;
+  const pk = document.createElement('button');
+  pk.className = 'fbpeek';
+  pk.hidden = true;
+  pk.type = 'button';
+  dec.prepend(pk);
+  const upd = () => {
+    const st = fb.querySelector(':scope>strong'),
+      g = ['best', 'ok', 'bad'].find(c => fb.classList.contains(c));
+    if (!st || !g) {
+      pk.hidden = true;
+      return;
+    }
+    const m = /EV-Verlust:\s*([\d,]+)\s*bb/.exec(fb.textContent),
+      l = m && m[1] !== '0,00' ? ` · ${m[1]} bb verloren` : '';
+    pk.className = 'fbpeek ' + g;
+    pk.innerHTML = `<b></b><span></span><span class="more">Details ↓</span>`;
+    pk.querySelector('b').textContent = st.textContent.split(':')[0];
+    pk.querySelector('span').textContent = l;
+    pk.hidden = false;
+  };
+  new MutationObserver(upd).observe(fb, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
+  pk.onclick = () => {
+    if (k === 'd') DHOLD = true;
+    const y = fb.getBoundingClientRect().top + scrollY - 70;
+    scrollTo({top: Math.max(0, y), behavior: 'smooth'});
+  };
+}
+async function drillNext(my, label, sec) {
+  const auto = SET.L.d.auto !== false,
+    SEC = sec || 5;
+  let left = SEC * 1000,
+    last = performance.now(),
+    tm = null;
+  DHOLD = false;
+  const p = ask(Dv.acts, [{k: 'next', label: 'Nächster Spot', sub: auto ? `weiter in ${SEC} s` : ''}]);
+  if (auto && !window.__fast) {
+    tm = setInterval(() => {
+      const now = performance.now(),
+        dt = now - last;
+      last = now;
+      if (my !== drillId) {
+        clearInterval(tm);
+        return;
+      }
+      if (histPast('d')) return;
+      const btn = Dv.acts.querySelector('button.next');
+      if (!btn) {
+        clearInterval(tm);
+        return;
+      }
+      const paused = DHOLD || histPast('d') || ovlAny() || $('#v-drill').hidden || document.hidden;
+      if (!paused) left -= dt;
+      const sm = btn.querySelector('small');
+      if (sm) sm.textContent = paused ? 'angehalten' : `weiter in ${Math.max(1, Math.ceil(left / 1000))} s`;
+      if (left <= 0) {
+        clearInterval(tm);
+        btn.click();
+      }
+    }, 200);
+  }
+  await p;
+  clearInterval(tm);
+  if (my !== drillId) return;
+  drillArchive(label);
+  return newDrill();
+}
+/* gemeinsame Bausteine für Drill-Hände, die zu Ende gespielt werden */
+/* Bewertung einer Drill-Entscheidung zählen (Ergebnis, Serie) und anzeigen */
+function drillRecord(g, title, html) {
+  drillG = gWorse(drillG, g);
+  markDec('d', g);
+  ST.dn++;
+  ST.dp += PTS[g];
+  ST.ds = g === 'bad' ? 0 : ST.ds + 1;
+  ST.db = Math.max(ST.db, ST.ds);
+  save();
+  stats();
+  drillShow(g, title, html);
+}
+function drillShow(g, title, html) {
+  Dv.chart.innerHTML = '';
+  Dv.fb.className = 'fb ' + g;
+  Dv.fb.innerHTML = `<strong>${title}</strong>${html}`;
+}
+/* Nächster Spot im Drill: Street aus der Auswahl ziehen, dann Turnier-, Postflop- oder Preflop-Spot */
+async function newDrill(tries) {
+  const my = ++drillId;
+  blindSet(false);
+  histReset('d');
+  drillG = null;
+  drillMeta = null;
+  if (icmOn()) return icmDrill(my);
+  const sts = [...document.querySelectorAll('#d-streets [aria-pressed="true"]')].map(b => b.dataset.s),
+    street = sts[rnd(sts.length)] || 'pre';
+  return street === 'pre' ? drillPre(my, tries || 0) : drillPostNext(my, +street);
+}
+/* Postflop-Spot holen: Vorausrechnung, dann Bibliothek, sonst neu erzeugen */
+async function drillPostNext(my, street) {
+  const L = SET.L.d,
+    fresh = filters =>
+      drillPost(
+        my,
+        street,
+        Math.max(20, L.rand ? Math.min(heroStack(L), STACKS_R[rnd(STACKS_R.length)]) : L.stack),
+        Object.assign({seed: (RANDOM0() * 2147483647) | 0}, filters && {filters})
+      );
+  if (window.ptNative) prefLoad();
+  /* 3-Wege-Pots kommen nicht aus der Bibliothek: bei gemischter Auswahl anteilig direkt erzeugen */
+  const potSel = [...document.querySelectorAll('#d-pot [aria-pressed="true"]')].map(b => b.dataset.s);
+  if (
+    potSel.includes('mw') &&
+    window.ptNative &&
+    SET.solver &&
+    !PREF.q.some(x => x.pt === 'mw') &&
+    Math.random() < 1 / potSel.length
+  )
+    return fresh({sel: texSel(), pf: +$('#d-pos').value, pots: ['mw']});
+  const pq = PREF.key === prefKey() ? PREF.q.shift() : null;
+  if (pq) prefSave();
+  if (pq) return drillPost(my, pq.street, pq.e0, {seed: pq.seed});
+  if (libOn()) {
+    try {
+      const e = await libApi('pick', libFilter());
+      if (my !== drillId) return;
+      LIB.total = e.total || LIB.total;
+      LIB.match = e.match || 0;
+      libUI();
+      if (e && e.id) return drillPost(my, e.street, e.e0, {seed: e.seed, filters: e.gen, libId: e.id});
+    } catch (e) {}
+  }
+  return fresh();
+}
+/* Preflop-Spot der Art t (rfi, open, 3bet, 4bet) für den Spieler h: Gegner, Größen, Strategie und Beschreibung. null = passt nicht zu diesen Stacks */
+function preSpot(t, h, stk) {
+  let v = -1,
+    sp0 = null,
+    rl,
+    desc,
+    eff,
+    canR,
+    os,
+    vb = 0,
+    mask,
+    hb4 = 0,
+    vRange = null,
+    iso = false,
+    isz = 0,
+    commit = false,
+    isoB = false,
+    t3 = 0,
+    s3 = false,
+    s3eq = false;
+  if (t === 'rfi') {
+    eff = behindStack(stk, h);
+    os = openTo(stk, h);
+    sp0 = at(eff, () => baseRfi(h));
+    rl = eff < PF ? 'All-in' : 'Raise';
+    canR = true;
+    desc = h === 0 ? 'Du bist als Erster dran.' : `Alle vor dir folden. Du bist am ${POS[h]}.`;
+  } else if (t === 'open') {
+    v = rnd(h);
+    const e1 = behindStack(stk, v);
+    os = openTo(stk, v);
+    eff = Math.min(stk[h], stk[v]);
+    vRange = at(e1, () => baseRfi(v)).r;
+    if (e1 < PF) {
+      sp0 = at(eff, () => solvePush(v).call[h === N - 2 ? 1 : h === N - 1 ? 2 : 0]);
+      rl = 'All-in';
+      canR = false;
+      iso = stk[h] > os && stk.some((x, q) => q > h && x > 0);
+      if (iso) {
+        isz = isoSize(os, stk[h]);
+        commit = isoCommit(os, stk[h]) || Math.max(...stk.filter((x, q) => q > h && x > 0)) <= isz;
+        isoB = !commit && isoBigOK(os, stk[h]);
+        sp0 = isoSpot(sp0, !commit && !isoB);
+        rl = commit ? 'All-in' : 'Raise';
+        canR = true;
+      }
+    } else if (eff < 40) {
+      sp0 = at(eff, () => solveReshove(v, h, os).open);
+      rl = 'All-in';
+      canR = eff > os;
+      t3 = Math.round(os * (h >= N - 2 ? 3.5 : 3) * 2) / 2;
+      s3eq = stk[h] > eff + 0.01 && t3 < eff - 0.5 && stk.some((x, q) => q > h && x > eff);
+      s3 = canR && (t3 < eff * 0.4 || s3eq);
+    } else {
+      sp0 = at(eff, () => vsOpenSpot(h, v));
+      rl = '3-Bet';
+      canR = true;
+    }
+    desc = `${POS[v]} ${e1 < PF ? `geht mit ${fmt(os)} bb All-in` : `raist auf ${fmt(os)} bb`}. Du bist am ${POS[h]}.`;
+  } else if (t === '4bet') {
+    /* Gegner eröffnet, du 3-bettest, er 4-bettet */
+    v = rnd(h);
+    if (behindStack(stk, v) < PF) return null;
+    eff = Math.min(stk[h], stk[v]);
+    if (eff < 40) return null;
+    os = openTo(stk, v);
+    hb4 = Math.min(eff, h >= N - 2 ? 10 : 7.5);
+    vb = Math.min(eff, hb4 >= 10 ? 23 : 18);
+    vRange = at(eff, () => vs3betSpot(v, h)).r;
+    const o3 = at(eff, () => vsOpenSpot(h, v));
+    mask = o3.r;
+    sp0 = at(eff, () => vs4Spot(h, v));
+    rl = 'All-in';
+    canR = true;
+    desc = `${POS[v]} raist auf ${fmt(os)} bb, du 3-bettest am ${POS[h]} auf ${fmt(hb4)} bb, ${POS[v]} 4-bettet auf ${fmt(vb)} bb.`;
+  } else {
+    const e1 = behindStack(stk, h);
+    if (e1 < PF) return null;
+    v = h + 1 + rnd(N - 1 - h);
+    os = openTo(stk, h);
+    eff = Math.min(stk[h], stk[v]);
+    mask = at(e1, () => spRfi(h)).r;
+    vRange = eff < 40 ? at(eff, () => solveReshove(h, v, os).open).r : at(eff, () => vsOpenSpot(v, h)).r;
+    if (eff < 40) {
+      vb = eff;
+      sp0 = at(eff, () => solveReshove(h, v, os).call);
+      rl = 'All-in';
+      canR = false;
+      desc = `Du raist am ${POS[h]} auf ${fmt(os)} bb, ${POS[v]} geht mit ${fmt(vb)} bb All-in.`;
+    } else {
+      vb = Math.min(eff, v >= N - 2 ? 10 : 7.5);
+      sp0 = at(eff, () => vs3betSpot(h, v));
+      rl = '4-Bet';
+      canR = true;
+      desc = `Du raist am ${POS[h]} auf ${fmt(os)} bb, ${POS[v]} 3-bettet auf ${fmt(vb)} bb.`;
+    }
+  }
+  return {t, h, v, stk, sp: sp0, rl, desc, eff, canR, os, vb, mask, hb4, vRange, iso, isz, commit, isoB, t3, s3, s3eq};
+}
+/* Tisch zu diesem Spot: Einsätze gesetzt, Unbeteiligte gefoldet */
+function preSpotTable({t, h, v, stk, os, vb, hb4}) {
+  const T = newTable(h, stk),
+    inv = blindInv();
+  const put = (p, to) => {
+    inv[p] = to;
+    T.seats[p].bet = to;
+    T.seats[p].stack = stk[p] - to;
+  };
+  if (t === 'rfi') {
+    for (let p = 0; p < h; p++) T.seats[p].folded = true;
+  } else if (t === 'open') {
+    for (let p = 0; p < h; p++) if (p !== v) T.seats[p].folded = true;
+    put(v, os);
+  } else if (t === '4bet') {
+    for (let p = 0; p < N; p++) if (p !== v && p !== h) T.seats[p].folded = true;
+    put(v, vb);
+    put(h, hb4);
+  } else {
+    for (let p = 0; p < N; p++) if (p !== v && p !== h) T.seats[p].folded = true;
+    put(h, os);
+    put(v, vb);
+  }
+  if (v >= 0) T.seats[v].cards = 'back';
+  T.pot = inv.reduce((a, b) => a + b, 0);
+  return T;
+}
+/* Hand für den Spot: nur Hände, mit denen du dort sein kannst, auf Wunsch nur knappe Entscheidungen */
+function preSpotHand({sp, mask}, close) {
+  const cs = closeSet(sp);
+  let hand, idx;
+  for (let k = 0; k < 500; k++) {
+    const d = deck();
+    hand = [d[0], d[1]];
+    idx = cls(hand);
+    if (k < 499 && mask && mask[idx] <= 0) continue;
+    if (close) {
+      if (k < 499 && !cs[idx]) continue;
+    } else if (sp.r[idx] + sp.c[idx] <= 0 && Math.random() < 0.75) continue;
+    break;
+  }
+  return {hand, idx, close: !!cs[idx]};
+}
+/* zu Ende spielen: dieselbe Hand läuft über die Logik von „Spielen“ weiter */
+function drillPlayOut(my, {t, h, v, stk, vRange}, hand) {
+  const used = new Uint8Array(52),
+    hands = [];
+  hands[h] = hand;
+  used[hand[0]] = used[hand[1]] = 1;
+  if (v >= 0 && vRange) {
+    const vh = pickCombo(vRange, used);
+    if (vh) {
+      hands[v] = vh;
+      used[vh[0]] = used[vh[1]] = 1;
+    }
+  }
+  const rest = deck().filter(c => !used[c]),
+    d = [];
+  for (let p = 0; p < N; p++) if (!hands[p]) hands[p] = [rest.pop(), rest.pop()];
+  for (let i = 0; i < 5; i++) d[2 * N + i] = rest.pop();
+  Dv.chart.innerHTML = '';
+  drillSteps(h, v, stk, hand, [], false);
+  return playHand(
+    Object.assign(drillEnv(my), {
+      force: {
+        stk,
+        hi: h,
+        hands,
+        d,
+        opener: t === 'open' || t === '4bet' ? v : -1,
+        auto: t === '3bet' || t === '4bet' ? ['raise'] : [],
+        resp: t === '3bet' ? v : undefined,
+        v4: t === '4bet'
+      }
+    })
+  );
+}
+/* Knöpfe zum Spot und Name deines Raises (hat der Gegner weniger Chips, ist dein All-in nur ein Raise auf seinen Stack) */
+function preSpotOptions({t, v, h, stk, rl, eff, canR, iso, isz, commit, t3, s3}) {
+  const opts = [{k: 'fold', a: 'fold', label: 'Fold'}];
+  if (t === 'rfi') opts.push({k: 'call', a: 'limp', label: 'Limp'});
+  if (t !== 'rfi') opts.push({k: 'call', a: 'call', label: 'Call'});
+  if (canR)
+    opts.push({
+      k: 'raise' + (rl === 'All-in' ? ' allin' : ''),
+      a: 'raise',
+      label: rl,
+      sub: iso && !commit ? fmt(isz) + ' bb' : undefined
+    });
+  if (canR && rl !== 'All-in') opts.push({k: 'raise allin', a: 'allin', label: 'All-in'});
+  if (s3)
+    opts.splice(
+      opts.findIndex(o => o.a === 'raise'),
+      0,
+      {k: 'raise', a: 'raise3', label: '3-Bet', sub: fmt(t3) + ' bb'}
+    );
+  if (t !== 'rfi' && !iso && v >= 0 && stk[h] > eff + 0.01)
+    for (const o of opts)
+      if (o.label === 'All-in') {
+        o.label = 'Raise ' + fmt(eff) + ' bb';
+        o.sub = POS[v] + ' ist dann All-in';
+      }
+  const rlShow =
+    rl === 'All-in' && t !== 'rfi' && !iso && v >= 0 && stk[h] > eff + 0.01
+      ? `Raise auf ${fmt(eff)} bb (${POS[v]} All-in)`
+      : rl;
+  return {opts, rlShow};
+}
+/* Zusatzangaben für die Bewertung */
+function preSpotExt({t, h, v, sp, rl, eff, os, iso, commit, isoB, isz, t3, s3, s3eq}, idx) {
+  return {
+    D: true,
+    S: eff,
+    r3: s3 && t === 'open' ? {h, v, os, t3, S: eff} : null,
+    small3: s3 && !s3eq ? Math.max(sp.r[idx], at(eff, () => vsOpenSpot(h, v)).r[idx]) : null,
+    s3eq: s3 && s3eq,
+    iso,
+    commit,
+    isoBig: iso && isoB ? isz : 0,
+    sbLimp: t === 'rfi' && h === N - 2,
+    pushOK: t === 'rfi' && rl !== 'All-in' && eff < 40 && at(eff, () => solvePush(h).push).r[idx] >= 0.5,
+    pushA: t === 'rfi' && eff >= PF && eff < PUSHMIX ? at(eff, () => rfiMix(h)).a[idx] : null
+  };
+}
+/* Erklärung, was der Gegner mit der gezeigten Range tut */
+function preRangeText({t, v, stk, vb, os, eff}) {
+  return t === 'open'
+    ? vb || os >= stk[v]
+      ? 'geht mit diesen Händen All-in'
+      : 'eröffnet von dieser Position mit diesen Händen'
+    : t === '4bet'
+      ? `4-bettet gegen deine 3-Bet mit diesen Händen`
+      : eff < 40
+        ? 'geht gegen deinen Raise mit diesen Händen All-in'
+        : '3-bettet gegen deinen Raise mit diesen Händen';
+}
+/* Ein Preflop-Spot: austeilen, fragen, bewerten */
+async function drillPre(my, tries) {
+  const L = SET.L.d;
+  setTimeout(prefetchFill, 300);
+  /* Realistisch: eine ganze Preflop-Runde wie am Tisch (zufällige Karten und Position, die anderen spielen nach den Charts) */
+  if (L.real) return playHand(Object.assign(drillEnv(my), {real: true}));
+  const pf = +$('#d-pos').value;
+  let types = [...document.querySelectorAll('#d-types [aria-pressed="true"]')]
+    .map(b => b.dataset.t)
+    .filter(t => L.rand || (t === '3bet' ? L.stack >= PF : t === '4bet' ? L.stack >= 40 : true));
+  const cands = ts => {
+    const c = [];
+    for (const t of ts)
+      for (let p = 0; p < N; p++)
+        if ((pf < 0 || pf === p) && (t === 'open' || t === '4bet' ? p >= 1 : p <= N - 2)) c.push([t, p]);
+    return c;
+  };
+  let cand = cands(types);
+  if (!cand.length) cand = cands(L.rand || L.stack >= PF ? ['rfi', 'open', '3bet'] : ['rfi', 'open']);
+  /* jeder Spieler hat seinen eigenen Stack; es zählt der effektive Stack wie in „Spielen“ */
+  let S = null;
+  for (let tr = 0; tr < 300 && !S; tr++) {
+    const [t, h] = cand[rnd(cand.length)],
+      stk = POS.map(() => (L.rand ? STACKS_R[rnd(STACKS_R.length)] : L.stack));
+    if (L.rand) stk[h] = heroStack(L);
+    S = preSpot(t, h, stk);
+  }
+  if (!S) {
+    Dv.info.textContent =
+      'Für diese Auswahl habe ich keinen passenden Spot gefunden. Ändere Position, Spot-Art oder Stack.';
+    Dv.acts.innerHTML = '';
+    Dv.table.innerHTML = '';
+    return;
+  }
+  const {t, h, v, stk, sp, rl, desc, eff, os, hb4, vRange} = S,
+    T = preSpotTable(S),
+    {hand, idx, close} = preSpotHand(S, L.close);
+  drillMeta = {hand: clsName(idx).replace(/o$/, ''), pos: POS[h], post: false};
+  if (L.full) return drillPlayOut(my, S, hand);
+  const seq = [];
+  if (t === '3bet') seq.push({p: h, to: os, text: `Du raist am ${POS[h]} auf ${fmt(os)} bb.`});
+  if (t === '4bet') {
+    seq.push({p: v, to: os, text: `${POS[v]} raist auf ${fmt(os)} bb.`});
+    seq.push({p: h, to: hb4, text: `Du 3-bettest am ${POS[h]} auf ${fmt(hb4)} bb.`});
+  }
+  drillSteps(h, v, stk, hand, seq, false);
+  T.seats[h].cards = hand;
+  renderTable(Dv.table, T);
+  Dv.info.textContent = desc + (L.rand ? ` Effektiver Stack: ${fmt(eff)} bb.` : '');
+  Dv.fb.className = 'fb';
+  Dv.fb.innerHTML = '';
+  Dv.chart.innerHTML = '';
+  const {opts, rlShow} = preSpotOptions(S),
+    ext = preSpotExt(S, idx);
+  if (tries < 40 && opts.every(x => gradeMine(sp, idx, x.a, ext).q <= 1)) return newDrill(tries + 1);
+  const o = await ask(Dv.acts, opts);
+  if (my !== drillId) return;
+  const res = gradeMine(sp, idx, o.a, ext),
+    {g, fr, q} = res;
+  logPre(t, POS[h], idx, o.a, q, fr, close, eff, 'd', res.loss);
+  stAdd('d', 0, g, res.loss, null);
+  if (res.loss != null) {
+    ST.dfn = (ST.dfn || 0) + 1;
+    ST.dfl = (ST.dfl || 0) + res.loss;
+  }
+  drillRecord(
+    g,
+    QN[q],
+    `<p>Lösung${res.popSp ? ' gegen die Population' : ''} für ${clsName(idx)}:</p>` +
+      mixHTML(fr, rlShow) +
+      evLine(res, rl) +
+      (res.popSp ? popNote(res.popSp, idx, rlShow) : '') +
+      extraNote(o.a, q, ext)
+  );
+  Dv.chart.innerHTML = `<div class="grid">${chartHTML(res.popSp || sp, idx, rl)}</div>`;
+  if (v >= 0 && vRange)
+    Dv.chart.insertAdjacentHTML('beforeend', oppRangeHTML(POS[v], vRange, [], `${POS[v]} ${preRangeText(S)}.`));
+  return drillNext(my, `${clsName(idx)} am ${POS[h]}, ${o.label}`);
+}

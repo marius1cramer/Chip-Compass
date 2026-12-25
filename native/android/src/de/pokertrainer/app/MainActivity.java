@@ -18,52 +18,52 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-
-import java.io.File;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.Map;
+import android.widget.Toast;
 
 /*
  * Chip Compass (früher Poker-Trainer) für Android.
- * Der Solver (dasselbe C++-Programm wie am PC, für ARM64 kompiliert) liegt als libpokertrainer.so in der App
- * und läuft als eigener Prozess. Er bedient die Oberfläche über http://127.0.0.1:8377, die hier in einem WebView läuft.
- * Datenbank und Fehlerprotokoll liegen im privaten Datenordner der App.
+ * Diese Klasse zeigt die Oberfläche in einem WebView und hält den Solver (SolverProcess) am Laufen, solange die App sichtbar ist.
  */
 public class MainActivity extends Activity {
-  static final String BASE = "http://127.0.0.1:8377/";
-  static final int PICK_FILES = 7, PICK_PACK = 8;
-  static Process server;            // ein Solver-Prozess pro App-Prozess
+  private static final int PICK_FILES = 7, PICK_PACK = 8;
+  private static final String STARTING = "Chip Compass startet …";
 
-  WebView web;
-  TextView status;
-  final Handler ui = new Handler(Looper.getMainLooper());
-  ValueCallback<Uri[]> fileCb;
-  volatile boolean resumed, loaded;
-  static volatile String startErr = "";               // Fehlertext beim Starten des Solvers
-  static final StringBuffer out = new StringBuffer();  // letzte Ausgaben des Solvers
-  static volatile String pingErr = "";
+  private WebView web;
+  private TextView status;
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private ValueCallback<Uri[]> fileCb;
+  private volatile boolean resumed, loaded;
+  private SolverProcess solver;
 
   /* Wird vom Oberflächen-Code abgefragt (window.PTAndroid): blendet "Programm beenden" aus */
   public class Bridge {
     @JavascriptInterface public String version() { return "@VERSION@"; }
     /* Spot-Paket (vom PC-Programm gespeichert) auswählen und einlesen */
     @JavascriptInterface public void importPack() {
-      ui.post(new Runnable() { public void run() {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
-        try { startActivityForResult(Intent.createChooser(i, "Spot-Paket wählen (spot-paket.db)"), PICK_PACK); } catch (Exception e) { }
-      } });
+      ui.post(new Runnable() { public void run() { pickPack(); } });
     }
   }
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    FrameLayout root = new FrameLayout(this);
+    solver = new SolverProcess(this);
     web = new WebView(this);
     status = new TextView(this);
-    status.setText("Chip Compass startet …");
+    setupStatus();
+    setupWeb();
+    FrameLayout root = new FrameLayout(this);
+    root.addView(web, fill());
+    root.addView(status, fill());
+    setContentView(root);
+    if (b != null) web.restoreState(b);
+  }
+  private static FrameLayout.LayoutParams fill() {
+    return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+  }
+
+  /* Hinweis beim Start; bleibt der Solver aus, steht hier der Fehlerbericht (Antippen = neu versuchen) */
+  private void setupStatus() {
+    status.setText(STARTING);
     status.setTextSize(18);
     status.setGravity(Gravity.CENTER);
     status.setTextColor(Color.GRAY);
@@ -71,14 +71,14 @@ public class MainActivity extends Activity {
     status.setTextIsSelectable(false);
     status.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
       if (loaded) return;
-      status.setText("Chip Compass startet …");
-      stopServer(); out.setLength(0);
-      new Thread(new Runnable() { public void run() { resumed = true; watch(); } }, "pt-retry").start();
+      status.setText(STARTING);
+      SolverProcess.stop();
+      SolverProcess.clearOutput();
+      inBackground("pt-retry", new Runnable() { public void run() { resumed = true; watch(); } });
     } });
-    root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    root.addView(status, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    setContentView(root);
+  }
 
+  private void setupWeb() {
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     s.setTextZoom(100);
     web.addJavascriptInterface(new Bridge(), "PTAndroid");
     web.setWebViewClient(new WebViewClient() {
-      @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+      @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {   // fremde Links im Browser öffnen
         Uri u = Uri.parse(url);
         if ("127.0.0.1".equals(u.getHost())) return false;
         try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
@@ -97,68 +97,81 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView v, String url) { status.setVisibility(View.GONE); }
     });
     web.setWebChromeClient(new WebChromeClient() {
-      /* Hand-Historien für das Review auswählen */
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (fileCb != null) fileCb.onReceiveValue(null);
         fileCb = cb;
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/octet-stream"});
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-        try { startActivityForResult(Intent.createChooser(i, "Hand-Historien wählen"), PICK_FILES); }
-        catch (Exception e) { fileCb = null; return false; }
-        return true;
+        if (pickHistories(p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE)) return true;
+        fileCb = null;
+        return false;
       }
     });
-    if (b != null) web.restoreState(b);
+  }
+
+  // ---------------- Dateien auswählen ----------------
+  private static Intent openFile() {
+    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+    i.addCategory(Intent.CATEGORY_OPENABLE);
+    i.setType("*/*");
+    return i;
+  }
+  private boolean choose(Intent i, String title, int request) {
+    try { startActivityForResult(Intent.createChooser(i, title), request); return true; } catch (Exception e) { return false; }
+  }
+  private void pickPack() { choose(openFile(), "Spot-Paket wählen (spot-paket.db)", PICK_PACK); }
+  /* Hand-Historien für das Review */
+  private boolean pickHistories(boolean multiple) {
+    Intent i = openFile();
+    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/octet-stream"});
+    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+    return choose(i, "Hand-Historien wählen", PICK_FILES);
   }
 
   @Override protected void onActivityResult(int req, int res, Intent data) {
+    Intent ok = res == RESULT_OK ? data : null;
     if (req == PICK_PACK) {
-      if (res == RESULT_OK && data != null && data.getData() != null) {
-        final Uri u = data.getData();
-        android.widget.Toast.makeText(this, "Spot-Paket wird eingelesen …", android.widget.Toast.LENGTH_LONG).show();
-        new Thread(new Runnable() { public void run() {
-          try {
-            copy(getContentResolver().openInputStream(u), new File(getFilesDir(), "spot-paket.db"));
-            stopServer();
-            for (int k = 0; k < 400 && !ping(); k++) { if (!alive()) startServer(); sleep(150); }
-            ui.post(new Runnable() { public void run() { web.reload(); android.widget.Toast.makeText(MainActivity.this, "Spot-Paket eingelesen.", android.widget.Toast.LENGTH_LONG).show(); } });
-          } catch (Exception e) {
-            final String m = e.toString();
-            ui.post(new Runnable() { public void run() { android.widget.Toast.makeText(MainActivity.this, "Fehler: " + m, android.widget.Toast.LENGTH_LONG).show(); } });
-          }
-        } }, "pt-pack").start();
+      if (ok != null && ok.getData() != null) importPack(ok.getData());
+    } else if (req == PICK_FILES && fileCb != null) {
+      fileCb.onReceiveValue(pickedFiles(ok));
+      fileCb = null;
+    } else super.onActivityResult(req, res, data);
+  }
+  private static Uri[] pickedFiles(Intent data) {
+    if (data == null) return null;
+    if (data.getClipData() == null) return data.getData() == null ? null : new Uri[]{data.getData()};
+    Uri[] files = new Uri[data.getClipData().getItemCount()];
+    for (int k = 0; k < files.length; k++) files[k] = data.getClipData().getItemAt(k).getUri();
+    return files;
+  }
+  /* Das Paket kommt in den Datenordner, der Solver liest es beim Neustart ein */
+  private void importPack(final Uri u) {
+    toast("Spot-Paket wird eingelesen …");
+    inBackground("pt-pack", new Runnable() { public void run() {
+      try {
+        solver.copyPack(getContentResolver().openInputStream(u));
+        SolverProcess.stop();
+        solver.waitUntilUp(400);
+        ui.post(new Runnable() { public void run() { web.reload(); } });
+        toast("Spot-Paket eingelesen.");
+      } catch (Exception e) {
+        toast("Fehler: " + e);
       }
-      return;
-    }
-    if (req != PICK_FILES || fileCb == null) { super.onActivityResult(req, res, data); return; }
-    Uri[] out = null;
-    if (res == RESULT_OK && data != null) {
-      if (data.getClipData() != null) {
-        int n = data.getClipData().getItemCount();
-        out = new Uri[n];
-        for (int k = 0; k < n; k++) out[k] = data.getClipData().getItemAt(k).getUri();
-      } else if (data.getData() != null) out = new Uri[]{data.getData()};
-    }
-    fileCb.onReceiveValue(out);
-    fileCb = null;
+    } });
   }
 
+  // ---------------- Lebenslauf ----------------
   @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
 
   @Override protected void onResume() {
     super.onResume();
     resumed = true;
     web.onResume();
-    new Thread(new Runnable() { public void run() { watch(); } }, "pt-watch").start();
+    inBackground("pt-watch", new Runnable() { public void run() { watch(); } });
   }
 
   @Override protected void onPause() { resumed = false; web.onPause(); super.onPause(); }
 
   @Override protected void onDestroy() {
-    if (isFinishing()) stopServer();
+    if (isFinishing()) SolverProcess.stop();
     web.destroy();
     super.onDestroy();
   }
@@ -168,102 +181,26 @@ public class MainActivity extends Activity {
   }
 
   /* Solange die App sichtbar ist: Solver am Laufen halten (er beendet sich nach einer Stunde ohne Anfragen selbst) */
-  void watch() {
+  private void watch() {
     while (resumed) {
-      boolean up = ping();
+      boolean up = SolverProcess.ping();
       if (!up) {
-        if (!alive()) startServer();
-        for (int k = 0; k < 200 && resumed && !(up = ping()); k++) sleep(150);
+        if (!SolverProcess.alive()) solver.start();
+        for (int k = 0; k < 200 && resumed && !(up = SolverProcess.ping()); k++) SolverProcess.sleep(150);
       }
-      if (up && !loaded) { loaded = true; ui.post(new Runnable() { public void run() { web.loadUrl(BASE); } }); }
-      if (!up && !loaded) { final String d = diag(); ui.post(new Runnable() { public void run() { status.setText(d); } }); }
-      sleep(3000);
+      if (up && !loaded) {
+        loaded = true;
+        ui.post(new Runnable() { public void run() { web.loadUrl(SolverProcess.BASE); } });
+      }
+      if (!up && !loaded) showStatus(solver.report());
+      SolverProcess.sleep(3000);
     }
   }
-
-  static boolean alive() {
-    if (server == null) return false;
-    try { server.exitValue(); return false; } catch (IllegalThreadStateException e) { return true; }
+  private void showStatus(final String text) {
+    ui.post(new Runnable() { public void run() { status.setText(text); } });
   }
-
-  static void copy(InputStream in, File dst) throws java.io.IOException {
-    File tmp = new File(dst.getPath() + ".tmp");
-    java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
-    byte[] buf = new byte[1 << 16]; int n;
-    try { while ((n = in.read(buf)) > 0) o.write(buf, 0, n); } finally { o.close(); in.close(); }
-    if (!tmp.renameTo(dst)) throw new java.io.IOException("Umbenennen fehlgeschlagen");
+  private void toast(final String text) {
+    ui.post(new Runnable() { public void run() { Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show(); } });
   }
-
-  synchronized void startServer() {
-    if (alive()) return;
-    try {
-      /* mitgelieferte, fertig gelöste Spots: einmal je App-Version in den Datenordner legen, der Solver liest sie beim Start ein */
-      android.content.SharedPreferences pr = getSharedPreferences("pt", MODE_PRIVATE);
-      if (pr.getInt("pack", 0) != @VERSION@) {
-        try { copy(getAssets().open("spot-paket.db"), new File(getFilesDir(), "spot-paket.db")); } catch (Exception e) { }
-        pr.edit().putInt("pack", @VERSION@).apply();
-      }
-      File exe = new File(getApplicationInfo().nativeLibraryDir, "libpokertrainer.so");
-      File data = getFilesDir();
-      ProcessBuilder pb = new ProcessBuilder(exe.getAbsolutePath());
-      Map<String, String> env = pb.environment();
-      env.put("POKER_DATA_DIR", data.getAbsolutePath());
-      env.put("POKER_NO_BROWSER", "1");
-      env.put("POKER_NO_SUPERVISOR", "1");
-      env.put("HOME", data.getAbsolutePath());
-      pb.directory(data);
-      pb.redirectErrorStream(true);
-      server = pb.start();
-      final InputStream in = server.getInputStream();
-      new Thread(new Runnable() { public void run() { byte[] buf = new byte[4096]; int n; try { while ((n = in.read(buf)) >= 0) { synchronized (out) { out.append(new String(buf, 0, n, "UTF-8")); if (out.length() > 4000) out.delete(0, out.length() - 4000); } } } catch (Exception e) { } } }, "pt-out").start();
-      startErr = "";
-    } catch (Exception e) {
-      startErr = e.toString();
-    }
-  }
-
-  static void stopServer() {
-    if (server != null) { server.destroy(); server = null; }
-  }
-
-  static boolean ping() {
-    try {
-      HttpURLConnection c = (HttpURLConnection) new URL(BASE + "api/info").openConnection();
-      c.setConnectTimeout(800); c.setReadTimeout(1500); c.setUseCaches(false);
-      int code = c.getResponseCode();
-      c.disconnect();
-      return code == 200;
-    } catch (Exception e) { pingErr = e.toString(); return false; }
-  }
-
-  /* Fehlerbericht, wenn der Solver nicht antwortet (zum Abfotografieren) */
-  String diag() {
-    StringBuilder b = new StringBuilder("Der Solver startet nicht.\n\n");
-    try {
-      File exe = new File(getApplicationInfo().nativeLibraryDir, "libpokertrainer.so");
-      b.append("Version @VERSION@, Android ").append(android.os.Build.VERSION.RELEASE).append(" (API ").append(android.os.Build.VERSION.SDK_INT).append("), ")
-       .append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append('\n');
-      b.append("ABI: ").append(java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS)).append('\n');
-      b.append("Programm: ").append(exe.exists() ? exe.length() + " Bytes" : "fehlt").append(exe.canExecute() ? ", ausführbar" : ", NICHT ausführbar").append('\n');
-      if (!startErr.isEmpty()) b.append("Startfehler: ").append(startErr).append('\n');
-      if (server != null) {
-        try { b.append("Prozess beendet, Code ").append(server.exitValue()).append('\n'); }
-        catch (IllegalThreadStateException e) { b.append("Prozess läuft\n"); }
-      } else b.append("Kein Prozess\n");
-      if (!pingErr.isEmpty()) b.append("Verbindung: ").append(pingErr).append('\n');
-      String o; synchronized (out) { o = out.toString(); }
-      if (!o.isEmpty()) b.append("Ausgabe: ").append(o.length() > 600 ? o.substring(o.length() - 600) : o).append('\n');
-      File log = new File(getFilesDir(), "chip-compass-fehler.log");
-      if (log.exists()) {
-        byte[] d = new byte[(int) Math.min(600, log.length())];
-        java.io.RandomAccessFile f = new java.io.RandomAccessFile(log, "r");
-        f.seek(Math.max(0, log.length() - d.length)); f.readFully(d); f.close();
-        b.append("Protokoll: ").append(new String(d, "UTF-8")).append('\n');
-      }
-    } catch (Exception e) { b.append(e.toString()); }
-    b.append("\nBitte einen Screenshot davon schicken. Antippen = neu versuchen.");
-    return b.toString();
-  }
-
-  static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { } }
+  private void inBackground(String name, Runnable r) { new Thread(r, name).start(); }
 }

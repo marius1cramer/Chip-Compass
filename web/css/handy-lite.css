@@ -1,0 +1,39 @@
+/* ---------- Schlanke Handy-App (html.lite): nur Drill und Charts, weniger Zahlen ---------- */
+html.lite nav {
+  grid-template-columns: repeat(2, 1fr);
+}
+html.lite nav a[href='#spielen'],
+html.lite nav a[href='#review'],
+html.lite nav a[href='#statistik'] {
+  display: none;
+}
+html.lite header > .top h1,
+html.lite h1 {
+  font-size: 24px;
+}
+html.lite #ver {
+  display: none;
+}
+html.lite #d-strip,
+html.lite #d-nav,
+html.lite #d-cap,
+html.lite #d-reset,
+html.lite #d-lib {
+  display: none !important;
+}
+html.lite #d-stats {
+  display: flex;
+  gap: 18px;
+  margin: 10px 0 4px;
+}
+html.lite #d-stats > div b {
+  font-size: 22px;
+}
+html.lite #c-over-h,
+html.lite #c-over,
+html.lite #v-charts details.note {
+  display: none;
+}
+html.lite #d-chart {
+  margin-top: 8px;
+}

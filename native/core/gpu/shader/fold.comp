@@ -1,0 +1,17 @@
+#version 450
+#include "common.glsl"
+shared float cs[WGMAX];
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  float s = 0;
+  if (ID < 52u) for (uint k = hs[hO + nO + ID]; k < hs[hO + nO + ID + 1u]; k++) s += reach[n.rs * nO + hs[hO + nO + 53u + k]];
+  cs[ID] = s;
+  barrier();
+  float tot = 0; for (uint c = 0; c < 52u; c++) tot += cs[c];
+  tot *= 0.5;
+  for (uint i = ID; i < nT; i += WG) {
+    uint h = hs[hT + i]; int j = sameOf(h);
+    val[n.vs * nT + i] = blocked(n, h) ? 0.0 : n.f0 * (tot - cs[c1of(h)] - cs[c2of(h)] + (j >= 0 ? reach[n.rs * nO + uint(j)] : 0.0));
+  }
+}

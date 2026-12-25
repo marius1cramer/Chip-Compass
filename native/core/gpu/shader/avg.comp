@@ -1,0 +1,28 @@
+#version 450
+#include "common.glsl"
+// Abstand zu GTO, Gegner am Zug: Durchschnittsstrategie statt aktueller Strategie (wie average() in solver.cpp)
+shared uint mx[16];
+void main() {
+  Item n = item(); uint A = n.num;
+  if (alive[n.rs] == 0u) { if (ID < A) alive[n.crs + ID] = 0u; return; }
+  if (ID < 16u) mx[ID] = 0u;
+  barrier();
+  float fr = scale[2 * n.pid] / 32767.0, fs = scale[2 * n.pid + 1] / 32767.0, thr = 8.0 * fs;
+  float lm[16]; for (uint a = 0; a < A; a++) lm[a] = 0;
+  for (uint j = ID; j < nO; j += WG) {
+    float sum = 0, ps = 0, br = -1e38; uint best = 0;
+    for (uint a = 0; a < A; a++) {
+      uint k = n.mem + a * nO + j; float r = float(int(Rq[k])) * fr;
+      sum += float(int(Sq[k])) * fs; ps += max(r, 0.0); if (r > br) { br = r; best = a; }
+    }
+    float w = blocked(n, hs[hO + j]) ? 0.0 : reach[n.rs * nO + j];
+    for (uint a = 0; a < A; a++) {
+      uint k = n.mem + a * nO + j;
+      float sg = sum > thr ? float(int(Sq[k])) * fs / sum : ps > 0 ? max(float(int(Rq[k])) * fr, 0.0) / ps : a == best ? 1.0 : 0.0;
+      float x = w * sg; reach[(n.crs + a) * nO + j] = x; lm[a] = max(lm[a], x);
+    }
+  }
+  for (uint a = 0; a < A; a++) if (lm[a] > 0) atomicMax(mx[a], floatBitsToUint(lm[a]));
+  barrier();
+  if (ID < A) alive[n.crs + ID] = mx[ID] != 0u ? 1u : 0u;
+}

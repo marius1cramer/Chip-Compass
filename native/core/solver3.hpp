@@ -57,7 +57,6 @@ class Solver3 {
   size_t nodeCount() const { return nodes_.size(); }
   std::atomic<bool> stop{false};
   int threads = 0;
-  int sampleRiver = 0;   // Training: nur so viele River-Karten je Knoten (0 = alle), hochskaliert
 
   // Abfrage eines Knotens über den Pfad: Einträge >= 0 = Aktionsindex, Einträge -1-c = Karte c (Chance)
   struct NodeInfo {
@@ -75,21 +74,21 @@ class Solver3 {
  private:
   Spot3 s_;
   std::vector<Combo> h_[3];
-  std::vector<int> hid_[3];
+  std::vector<int> hid_[3];       // Kombo → Index in h_[p], -1 = nicht in der Range
   std::vector<int> cardHands_[3][52];
   std::vector<int> same_[3][3];   // [Traverser][Gegner]: Index derselben Kombo beim Gegner, -1 = keine
-  bool nest_ = false;   // Kombo-Nummer (0..1325) → Index in h_[p], -1 = nicht in der Range
+  bool nest_ = false;   // die Turn-Karten füllen die Threads nicht: auch River-Knoten parallel
   std::vector<Node3> nodes_;
   std::vector<int> children_;
   std::vector<int16_t> regret_, ssum_;
   std::vector<float> scale_;
   int t_ = 0;
   double pot0_ = 0;
-  struct SH { uint16_t idx, rk; uint8_t c1, c2; };
-  struct Board5 { std::vector<SH> sorted[3]; };
+  struct Board5 { std::vector<Ranked> sorted[3]; };
   std::vector<Board5> b5_;
   std::vector<uint64_t> b5mask_;
 
+  std::vector<float> weights(int p) const { std::vector<float> w; for (auto& h : h_[p]) w.push_back(h.w); return w; }   // Start-Range
   int board5Index(uint64_t mask);
   void prepareShowdowns();
   int build(int street, uint64_t bmask, const double* stack, const double* bet, const double* spent,
@@ -99,7 +98,7 @@ class Solver3 {
 
   enum Mode { TRAIN, EVAL, BR };
   // reach[p] für alle drei Spieler (auch den Traverser selbst, für die Strategiesummen)
-  void walk(int ni, int trav, float* const* reach, float* out, Mode mode, float wpos, float wneg, float wstrat);
+  void walk(int ni, int trav, float* const* reach, float* out, Mode mode, Discount d);
   void oppMass(int trav, int q, const float* r, float* out) const;   // Σ Reach von q ohne Kartenkonflikt je Hand des Traversers
   void terminal(const Node3& n, int trav, float* const* reach, float* out);
   void sweep(const Board5& B, int trav, int q, const float* r, float* L, float* E, float* M) const;

@@ -1,9 +1,9 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 22.12.2026, Version 123)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 137)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
-Umgebung baut und ausliefert, und was offen ist. Die Einzelheiten jeder Version stehen in `UEBERGABE.md` (Abschnitte
-„Neu in Version …“, neueste oben). Achtung: Die Abschnitte 1–9 am Ende von `UEBERGABE.md` stammen teils aus Version 40–72
-und sind an manchen Stellen veraltet (z. B. Zeilenzahlen, Bet-Größen, „8 Turn-Karten“ gilt nur für den Browser-Solver).
+Umgebung baut und ausliefert, und was offen ist. **Seit Version 137 ist der Code neu geordnet.** Aufbau, Bau, Tests und eine Tabelle
+„alter Name → neuer Name“ stehen in `UEBERGABE.md` (im Quellcode-Zip), Teil A. Teil B dort sind die Änderungen je Version,
+Teil C die fachlichen Einzelheiten. Wo unten in Abschnitt 6 bis 8 noch alte Dateinamen stehen (`web/sv/…`, `tests3/…`, `main.cpp`), gilt diese Tabelle.
 Im Zweifel gilt der Code.
 
 ---
@@ -38,9 +38,9 @@ Drei Auslieferungen aus einer Quelle:
   Bei Bewertungsfragen erst prüfen, ob die App recht hat (nachrechnen), dann ehrlich erklären oder korrigieren.
   Eigene Fehler offen zugeben (er rechnet nach).
 - Ziel immer: **so nah an GTO wie möglich, aber nicht zu langsam.**
-- **Jede Änderung = neue Version** (Zähler in `native/app/main.cpp`, `static const char* VERSION = "123";`).
+- **Jede Änderung = neue Version** (Zähler `VERSION` in `native/app/version.hpp`).
   Danach immer:
-  1. Abschnitt „### Neu in Version N (…)“ oben in `UEBERGABE.md` (unter „## 0“, vor der vorigen Version),
+  1. Abschnitt „### Neu in Version N (…)“ oben in Teil B von `UEBERGABE.md` (vor der vorigen Version),
   2. kompletter Build (PC-Zip, APK),
   3. Quellcode-Zip,
   4. **die Dateien einzeln senden**: immer `chip-compass-pc.zip` und `chip-compass.apk` zum direkten Testen (ausdrücklich gewünscht: Zip statt EXE),
@@ -51,23 +51,16 @@ Drei Auslieferungen aus einer Quelle:
 
 ## 3. Wo was liegt
 
-GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`). Aufbau:
+GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt noch der alte Aufbau von Version 123.
+Neuester Stand: `chip-compass-quellcode.zip` im neuesten Ordner `version-N/` der Projektdateien. Aufbau (genauer in `UEBERGABE.md` A.1):
 
 ```
-web/chip-compass.html   die gesamte Oberfläche (~4500 Zeilen, Vanilla JS, kein Framework), MASTER der UI
-web/sv/refs.js          Preflop-Chart-Generator (Modell, Realisierung, Gleichgewichte) – erzeugt die Charts
-web/sv/runrefs.js, rundeep.js, insert_pre.py, chk_dom.js   Charts neu rechnen und in die HTML einsetzen
-web/build.py            baut alles (PC-HTML, Exe, APK, Zips)
-web/logo/               Logo-Generator (make_logo.py) und SVGs
-native/app/main.cpp     Server: HTTP-API, SQLite, Solver-Jobs, configFor (Bet-Größen), Budgets
-native/core/solver.cpp/.hpp   Heads-up-Postflop-Solver (Discounted CFR, voller Baum, int16-Speicher)
-native/core/solver3.cpp       3-Wege-Solver
-native/android/         Android-Projekt, build_apk.sh, Keystore (NICHT im öffentlichen Repo)
-native/tools/           calib.cpp (Kalibrierung), eqr_table.py, apply_eqr.py, scenarios*.js, flops80.py, embed.py
-native/calib/           Kalibrierdaten (eqr.json = Realisierungstabellen), Szenarien, Ergebnisse
-native/tests3/          Tests (Playwright/Python, Node, C++), je Version meist einer: t_<thema>.py
-downloads/              fertige chip-compass.apk und chip-compass-pc.zip + LIESMICH.md (Versionszeile)
-UEBERGABE.md            ausführliche Übergabe mit Versionsgeschichte
+build.py        baut alles nach out/
+web/            Oberfläche: index.html (Gerüst), css/, js/engine (Rechnen), js/app (Ansichten, icm/, freizeit/, review/), data/ (Charts, ICM), bundle.py
+native/         Programm in C++: Makefile, app/ (Server, Datenbank, Aufträge), core/ (Solver, 3-Wege, Grafikkarte), android/ (Handy-App, Keystore)
+werkzeuge/      Charts, ICM-Situationen, Kalibrierung und Spot-Bibliothek rechnen
+tests/          run.py startet alles; seite/, programm/, solver/
+UEBERGABE.md    ausführliche Übergabe mit Versionsgeschichte
 ```
 
 **Privat (nie ins öffentliche Repo):** `native/android/poker-trainer.keystore` (Passwort `pokertrainer`, Alias im
@@ -78,75 +71,57 @@ lassen sich App-Updates nicht über die alte App installieren. Ebenfalls nicht i
 `pokertrainer-*`, Datenbank `poker_trainer.db`, Umgebungsvariablen `POKER_*`, `libpokertrainer.so`.
 Das PC-Programm übernimmt beim ersten Start die alte Datenbank aus `../Poker-Trainer/` (`migrateOldFolder`).
 
-## 4. Bauen in einer frischen Umgebung (am 19.12.2026 so erfolgreich gemacht)
+## 4. Bauen in einer frischen Umgebung
 
-Die Build-Skripte erwarten feste Pfade: Web-Quelle in `/home/claude/src`, native Quelle in `/home/claude/pt`,
-die **Master-UI in `/mnt/user-data/outputs/chip-compass.html`**, Arbeitsordner für Android `/home/claude/and`.
+Keine festen Pfade mehr, der Ordner kann überall liegen.
 
 ```bash
 # 1) Werkzeuge
 apt-get update && apt-get install -y mingw-w64 aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign ninja-build
-pip install --break-system-packages ziglang cmake      # zig = Android-Crosscompiler (arm64), cmake für libomp
-# vorhanden sein müssen außerdem: g++, java, node, python3, rsvg-convert, zip, Playwright (python) für Tests
+pip install --break-system-packages ziglang cmake      # zig = Android-Übersetzer, cmake für libomp
+# außerdem nötig: g++, make, java, node, python3, rsvg-convert, Playwright (python) für die Tests
 
-# 2) Quellen aus dem privaten Quellcode-Zip (enthält den Keystore!) oder aus dem Repo + Keystore
-unzip chip-compass-quellcode.zip -d /home/claude/qz
-cp -a /home/claude/qz/chip-compass-quellcode/web    /home/claude/src
-cp -a /home/claude/qz/chip-compass-quellcode/native /home/claude/pt
-cp /home/claude/qz/chip-compass-quellcode/UEBERGABE.md /home/claude/src/UEBERGABE.md
-mkdir -p /home/claude/src/pwa /home/claude/src/desk /home/claude/pt/ui /home/claude/pt/build
-cd /home/claude/src && npm install                       # Schriften (@fontsource) für die eingebettete HTML
-cp /home/claude/src/chip-compass.html /mnt/user-data/outputs/chip-compass.html   # falls die Master-UI fehlt
+# 2) Quellen aus dem privaten Quellcode-Zip (enthält den Keystore!)
+unzip chip-compass-quellcode.zip && cd chip-compass-quellcode && (cd web && npm install)
 
-# 3) Spot-Bibliothek für Android: liegt NICHT im Quellcode-Zip (11 MB). Aus der letzten APK holen:
-mkdir -p /home/claude/pt/android/assets
-unzip -o downloads/chip-compass.apk assets/spot-paket.db -d /tmp/x && mv /tmp/x/assets/spot-paket.db /home/claude/pt/android/assets/
-#    Ohne sie wird die APK nur ~1,5 MB statt ~40 MB groß (seit v115: 4.685 Spots, 124 MB) und die Handy-App muss alles selbst rechnen.
+# 3) Spot-Bibliothek fürs Handy liegt nicht im Zip, aus der letzten APK holen (sonst ist die APK nur 1,5 statt 40 MB groß)
+unzip -o <letzte>/chip-compass.apk assets/spot-paket.db -d native/android
 
-# 4) Bauen (erstes Mal ~15–20 min, weil build_apk.sh LLVM für libomp klont und baut; danach ~5–8 min)
-cd /home/claude/src && python3 build.py
-#    Ergebnis: /mnt/user-data/outputs/chip-compass-pc.zip, chip-compass.apk
+# 4) Bauen
+python3 build.py ui linux      # schnell: Oberfläche und Testprogramm (native/build/chip-compass)
+python3 build.py               # alles nach out/: PC-Zip, APK, Quellcode-Zip, HTML (erstes Mal 15–20 min wegen libomp)
+
+# 5) Testen
+python3 tests/run.py           # oder einzelne: python3 tests/run.py seite icm_ft
 ```
-
-Linux-Testprogramm (gleicher Code wie die Exe):
-```bash
-cd /home/claude/pt && g++ -O3 -march=x86-64-v2 -fopenmp -std=c++17 -Iapp -o build/chip-compass \
-  app/main.cpp core/solver.cpp core/solver3.cpp build/ui_html.cpp build/sqlite3_linux.o -lpthread
-# Start ohne Browser, eigener Datenordner, ohne Wächter; Tests in einem eigenen Netz-Namensraum (unshare -n, lo hochfahren):
-POKER_DATA_DIR=/tmp/t POKER_NO_BROWSER=1 POKER_NO_SUPERVISOR=1 ./build/chip-compass   # → http://127.0.0.1:8377, /api/info
-# POKER_UI_FILE=… lädt eine andere HTML (z. B. pt/ui/index.html mit ptNative-Einbindung aus dem QUICK-Build)
-```
-`QUICK=1 python3 build.py` baut nur die UI. Wine läuft in der Sandbox nicht; Windows-spezifisch sind nur Sockets,
-Pfade und Browserstart.
-
-Quellcode-Zip: Ordner `chip-compass-quellcode/` mit `web/`, `native/` (inkl. Keystore), `UEBERGABE.md`; vorige Version
-kopieren, geänderte Dateien ersetzen, `zip -qr -X /mnt/user-data/outputs/chip-compass-quellcode.zip chip-compass-quellcode`.
+Testprogramm von Hand starten: `POKER_DATA_DIR=/tmp/t POKER_NO_BROWSER=1 POKER_NO_SUPERVISOR=1 native/build/chip-compass`, dann
+http://127.0.0.1:8377 (`/api/info` zeigt die Version). `POKER_UI_FILE=…` lädt eine andere HTML. Wine läuft in der Umgebung nicht,
+die Windows-Fassung lässt sich nur bauen, nicht starten.
 
 ## 5. GitHub aktualisieren
 
+Seit Version 123 nicht mehr geschehen; ob neuere Versionen dorthin sollen, ist eine offene Frage an den Nutzer. Beim ersten Mal wird der alte Aufbau ersetzt:
 ```bash
 cd <Klon von marius1cramer/chip-compass>
-rm -rf web native && cp -a <quellcode>/web web && cp -a <quellcode>/native native
-find web native -name "*.keystore" -delete            # NIE den Keystore committen
-git checkout web/logo/chip-compass-logo.png          # liegt nur im Repo (README-Bild)
-cp <quellcode>/UEBERGABE.md . ; cp chip-compass.apk chip-compass-pc.zip downloads/
-sed -i '1s/Version 122/Version 123/' downloads/LIESMICH.md
-git add web native UEBERGABE.md downloads            # gezielt, nicht -A (keine Arbeitsordner mitnehmen)
+git rm -rq web native && cp -a <quellcode>/{build.py,web,native,werkzeuge,tests,UEBERGABE.md} .
+find . -name "*.keystore" -not -path "./.git/*" -delete      # NIE den Keystore committen
+git checkout HEAD -- web/logo/chip-compass-logo.png          # liegt nur im Repo (README-Bild)
+cp out/chip-compass.apk out/chip-compass-pc.zip downloads/   # Versionszeile in downloads/LIESMICH.md anpassen
+git add build.py web native werkzeuge tests UEBERGABE.md downloads   # gezielt, nicht -A
 git commit -m "Version N: …"  &&  git push origin main
 ```
 Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db$"` muss leer sein.
 
 ## 6. Technik in Kürze
 
-**Preflop** (`web/sv/refs.js`, Ergebnis als Tabellen `PRE` in der HTML, auf 5-%-Schritte kodiert):
+**Preflop** (`werkzeuge/charts/modell.js`, Ergebnis `web/data/preflop-charts.json`, auf 5-%-Schritte kodiert):
 - Charts für 6–9 Spieler, 3–200 bb; RFI, gegen Open (Call/3-Bet), gegen 3-Bet (Call/4-Bet/All-in), gegen 4-Bet, Squeeze/Cold.
 - EV-Modell mit Equity-Realisierung `R(i, Rolle, SPR, p3)`; gemessene Realisierung aus Solver-Kalibrierung
-  (`native/calib/eqr.json` → `tools/apply_eqr.py` schreibt `EQR_T`/`eqrMeas` in refs.js **und** HTML).
+  (`werkzeuge/kalibrierung/tabelle.py` schreibt `web/data/realisierung.json`).
   In 4-Bet-Pots: `p3='c'` (Caller) bzw. `'a'` (4-Bettor), Messpunkte nach SPR (50/100/200 bb), nach Handgruppen geglättet.
 - 4-Bet-Bluffs per Bisektion ins Gleichgewicht (`solveDown`, `BM`), Antwort auf 4-Bet mit `T.tau4`.
-- Charts neu rechnen: `node sv/runrefs.js` → `python3 sv/insert_pre.py <html>`; tiefe Stacks `node sv/rundeep.js` →
-  `python3 sv/insert_pre.py --merge sv/pre_deep.json <html>` (zusammen ~25–30 min). Prüfen: `node sv/chk_dom.js <Stack>`
-  (0 Dominanz-Verstöße), `tests3/t_stimm.py` (Chart ↔ EV-Modell), `tests3/t_p4b.py` (Antworten auf 4-Bets).
+- Charts neu rechnen: `node werkzeuge/charts/rechnen.js [Stacks] [Spieler]`. Prüfen: `node werkzeuge/charts/dominanz.js` (0 Verstöße),
+  `node werkzeuge/charts/pruefen.js`, `python3 tests/run.py chart_`.
 - Bewertung preflop über Chart-Häufigkeit und EV-Abstand; Isolations-Raise gegen kurze All-ins (`isoNeed`).
 
 **Postflop** (nativer Solver, `startSolveNative` in der HTML → `POST /api/solve`):
@@ -201,6 +176,19 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 | Version | Inhalt |
 |---|---|
+| 126 | Drill „Turnier (ICM)“: Preflop am Final Table, im Geld und auf der Bubble, 40 vorgerechnete Situationen, Kopf mit Platz nach Chips und Durchschnitts-Stack. Quellen `web/sv/icm_*.js`. GitHub noch nicht aktualisiert |
+| 127 | Turnier (ICM) auch im Tab „Spielen“ (ganze Hand, ab dem Flop in Chips), Preistabelle in Vielfachen vom Buy-in, 7 echte Preisverteilungen, 49 Situationen. Turnier nur am PC, nicht am Handy. Quellen `web/sv/icm_*`. GitHub noch nicht aktualisiert |
+| 128 | Turnier: „Nur ab dem Flop spielen“ im Tab „Spielen“; Tabelle aus dem Bild ersetzt durch den Auszahlungsschlüssel vom Foxwoods Casino (300 und 500 Spieler), jetzt 8 Verteilungen, 56 Situationen. GitHub noch nicht aktualisiert |
+| 129 | ICM-Prüfprotokoll (Zahnrad der Turnier-Auswahl, Datei speichern; nachrechnen mit `node web/sv/icm_check.js datei.json`); am Turniertisch bleiben alle Stacks auch nach dem Fold sichtbar. GitHub noch nicht aktualisiert |
+| 130 | Turnier: Final Table auch mit 2 bis 8 Spielern (Heads-up mit eigenen Regeln), Auswahl der Spielerzahl, jetzt 104 Situationen. GitHub noch nicht aktualisiert |
+| 131 | Statistik: Filter „Spieler am Tisch“ (9, 8–6, 5–3, Heads-up) für Übersicht, Preflop, Postflop und HUD; Postflop-Züge und Review speichern die echte Spielerzahl. GitHub noch nicht aktualisiert |
+| 132 | Tabelle „Je Street“ (Spielen, Drill, Freizeit-Tisch) nach Spielerzahl aufteilbar: Alle, 9, 8–6, 5–3, 2; auch im Drill Turnier (ICM). GitHub noch nicht aktualisiert |
+| 133 | Am PC heißt der Tab „Spielen“ jetzt „ICM“ (kein Cash Game, kein Freizeit-Tisch mehr dort; Handy unverändert). Solver rechnet ab dem Flop mit ICM statt Chips (Prozessor, Grafikkarte, Browser). GitHub noch nicht aktualisiert |
+| 134 | ICM: bei jedem Spot eine andere Auszahlung (72 neue Strukturen), neue Phase „Satellite“ mit 5 bis 25 gleich viel werten Tickets, ICM-Werte mit zwei Open-Source-Tools verglichen (stimmen überein). GitHub noch nicht aktualisiert |
+| 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. GitHub noch nicht aktualisiert |
+| 137 | Code komplett neu geordnet, am Verhalten und an den Ergebnissen nichts geändert (Einzelheiten in UEBERGABE.md, Teil A). GitHub noch nicht aktualisiert |
+| 136 | Drill mit „Turnier (ICM)“: Street wählbar (Preflop, Flop, Turn, River), bisher nur Preflop. GitHub noch nicht aktualisiert |
+| 124 | Nur PC: Flop und Turn rechnen auf der Grafikkarte (am Flop knapp 7-mal so schnell), sonst Prozessor; Umschalter unter Für Fortgeschrittene. APK unverändert, noch v123. GitHub noch nicht aktualisiert |
 | 118 | Aufgeräumt (19 Dateien, toter Code/CSS), Review-Verlauf verdeckt Tisch nicht mehr, 3 Spalten ab 1700 px, eine Verlustzeile, HUD im Drill erklärt fehlende Werte |
 | 119 | Drill: Bewertung und Lösung erst am Ende einer zu Ende gespielten Hand (Einstellung, Standard an), Auswertung aller Entscheidungen; `pop`/`real` bleiben gespeichert |
 | 120 | Je-Street-Tabelle im Drill (Handy) und unter Statistik → HUD, WTSD/W$SD aus zu Ende gespielten Drill-Händen, HUD-Erklärtexte entfernt |
@@ -225,9 +213,9 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 
 ## 9. Checkliste für die nächste Änderung
 
-1. Code ändern (UI: `/mnt/user-data/outputs/chip-compass.html` ist Master; nach `web/` im Repo kopieren).
-2. Test schreiben/ausführen (`native/tests3/t_<thema>.py`), bei Chart-Änderungen Dominanz und Stimmigkeit prüfen.
-3. `VERSION` erhöhen, Abschnitt in `UEBERGABE.md`, `python3 build.py`, APK-Größe prüfen (~40 MB mit Spot-Bibliothek seit v115).
-4. Linux-Programm bauen und kurz starten (`/api/info` zeigt die neue Version).
-5. Quellcode-Zip bauen (mit Keystore), drei Dateien einzeln senden, GitHub aktualisieren (ohne Keystore).
+1. Code ändern (`web/js`, `web/css`, `native`), Test in `tests/` ergänzen oder anpassen.
+2. `VERSION` in `native/app/version.hpp` erhöhen, Abschnitt oben in Teil B von `UEBERGABE.md`.
+3. `python3 build.py ui linux`, passende Tests laufen lassen; bei Chart-Änderungen Dominanz und Stimmigkeit prüfen.
+4. `python3 build.py`, APK-Größe prüfen (~40 MB), Dateien nach `version-N/` in die Projektdateien legen und einzeln senden.
+5. GitHub nur nach Zustimmung des Nutzers, ohne Keystore und ohne `*.db`.
 6. Dem Nutzer kurz auf Deutsch sagen, was sich ändert und warum, ohne Code-Begriffe.

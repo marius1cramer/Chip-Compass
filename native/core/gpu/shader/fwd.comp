@@ -1,0 +1,38 @@
+#version 450
+#include "common.glsl"
+// Gegner am Zug: aktuelle Strategie, Reach der Kinder, Strategiesumme
+shared uint mx[16]; shared uint sm;
+void main() {
+  Item n = item(); uint A = n.num;
+  if (alive[n.rs] == 0u) { if (ID < A) alive[n.crs + ID] = 0u; return; }
+  if (ID < 16u) mx[ID] = 0u;
+  if (ID == 0u) sm = 0u;
+  barrier();
+  float fr = scale[2 * n.pid] / 32767.0, fs = scale[2 * n.pid + 1] / 32767.0 * wstrat;
+  float lm[16], ls = 0;   // erst je Faden sammeln, dann einmal gemeinsam: spart fast alle Sperr-Zugriffe
+  for (uint a = 0; a < A; a++) lm[a] = 0;
+  for (uint j = ID; j < nO; j += WG) {
+    float sum = 0;
+    for (uint a = 0; a < A; a++) sum += max(float(int(Rq[n.mem + a * nO + j])) * fr, 0.0);
+    float r = blocked(n, hs[hO + j]) ? 0.0 : reach[n.rs * nO + j];
+    for (uint a = 0; a < A; a++) {
+      float sg = sum > 0 ? max(float(int(Rq[n.mem + a * nO + j])) * fr, 0.0) / sum : 1.0 / float(A);
+      float x = r * sg;
+      reach[(n.crs + a) * nO + j] = x;
+      lm[a] = max(lm[a], x);
+      ls = max(ls, float(int(Sq[n.mem + a * nO + j])) * fs + x);
+    }
+  }
+  for (uint a = 0; a < A; a++) if (lm[a] > 0) atomicMax(mx[a], floatBitsToUint(lm[a]));
+  atomicMax(sm, floatBitsToUint(ls));
+  barrier();
+  float m = uintBitsToFloat(sm), f = m > 0 ? 32767.0 / m : 0.0;
+  for (uint j = ID; j < nO; j += WG)
+    for (uint a = 0; a < A; a++) {
+      uint k = n.mem + a * nO + j;
+      Sq[k] = int16_t(enc((float(int(Sq[k])) * fs + reach[(n.crs + a) * nO + j]) * f));
+    }
+  barrier();
+  if (ID < A) alive[n.crs + ID] = mx[ID] != 0u ? 1u : 0u;
+  if (ID == 0u) scale[2 * n.pid + 1] = m;
+}

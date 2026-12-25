@@ -1,0 +1,1714 @@
+Poker Hand #TM1000: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 10:00:00
+Table '3' 6-max Seat #1 is the button
+Seat 1: p2 (25,000 in chips)
+Seat 2: p3 (100,000 in chips)
+Seat 3: p1 (25,000 in chips)
+Seat 4: Hero (140,000 in chips)
+Seat 5: p4 (100,000 in chips)
+Seat 6: p5 (140,000 in chips)
+p2: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+p3: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [2h 2d]
+Hero: calls 1,000
+p4: calls 1,000
+p5: folds
+p2: folds
+p3: folds
+p1: raises 3,000 to 4,000
+Hero: calls 3,000
+p4: calls 3,000
+*** FLOP *** [6s Ad Tc]
+p1: checks
+Hero: bets 4,362
+p4: raises 6,106 to 10,468
+p1: calls 10,468
+Hero: calls 6,106
+*** TURN *** [6s Ad Tc] [7s]
+p1: checks
+Hero: checks
+p4: checks
+*** RIVER *** [6s Ad Tc 7s] [Ac]
+p1: bets 10,412 and is all-in
+Hero: folds
+p4: folds
+p1 collected 55,036 from pot
+*** SUMMARY ***
+Total pot 55,036 | Rake 0
+
+
+Poker Hand #TM1001: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 11:00:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p3 (140,000 in chips)
+Seat 2: p8 (18,000 in chips)
+Seat 3: Hero (140,000 in chips)
+Seat 4: p6 (40,000 in chips)
+Seat 5: p2 (25,000 in chips)
+Seat 6: p5 (60,000 in chips)
+Seat 7: p4 (25,000 in chips)
+Seat 8: p1 (60,000 in chips)
+Seat 9: p7 (25,000 in chips)
+p3: posts the ante 120
+p8: posts the ante 120
+Hero: posts the ante 120
+p6: posts the ante 120
+p2: posts the ante 120
+p5: posts the ante 120
+p4: posts the ante 120
+p1: posts the ante 120
+p7: posts the ante 120
+p8: posts small blind 500
+Hero: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [As 8c]
+p6: folds
+p2: folds
+p5: raises 1,400 to 2,400
+p4: calls 2,400
+p1: raises 3,360 to 5,760
+p7: folds
+p3: folds
+p8: calls 5,260
+Hero: calls 4,760
+p5: folds
+p4: folds
+*** FLOP *** [3s Ad 5d]
+p8: checks
+Hero: checks
+p1: bets 7,642
+p8: calls 7,642
+Hero: calls 7,642
+*** TURN *** [3s Ad 5d] [4s]
+p8: checks
+Hero: checks
+p1: checks
+*** RIVER *** [3s Ad 5d 4s] [Jh]
+p8: bets 4,478 and is all-in
+Hero: calls 4,478
+p1: calls 4,478
+*** SHOWDOWN ***
+p8: shows [2s Ks]
+Hero: shows [As 8c]
+p1: shows [Js 5c]
+Hero collected 59,520 from pot
+*** SUMMARY ***
+Total pot 59,520 | Rake 0
+
+
+Poker Hand #TM1002: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 12:00:00
+Table '3' 5-max Seat #1 is the button
+Seat 1: Hero (60,000 in chips)
+Seat 2: p3 (100,000 in chips)
+Seat 3: p1 (12,000 in chips)
+Seat 4: p4 (140,000 in chips)
+Seat 5: p2 (25,000 in chips)
+Hero: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p2: posts the ante 120
+p3: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Kc Qc]
+p4: folds
+p2: folds
+Hero: calls 1,000
+p3: folds
+p1: raises 3,000 to 4,000
+Hero: calls 3,000
+*** FLOP *** [2h 6c 3c]
+p1: checks
+Hero: checks
+*** TURN *** [2h 6c 3c] [9s]
+p1: checks
+Hero: checks
+*** RIVER *** [2h 6c 3c 9s] [Qd]
+p1: checks
+Hero: checks
+*** SHOWDOWN ***
+Hero: shows [Kc Qc]
+p1: shows [Kd 5c]
+Hero collected 9,100 from pot
+*** SUMMARY ***
+Total pot 9,100 | Rake 0
+
+
+Poker Hand #TM1003: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 13:00:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: p2 (18,000 in chips)
+Seat 2: p3 (60,000 in chips)
+Seat 3: p6 (12,000 in chips)
+Seat 4: p1 (40,000 in chips)
+Seat 5: Hero (40,000 in chips)
+Seat 6: p4 (25,000 in chips)
+Seat 7: p5 (40,000 in chips)
+p2: posts the ante 120
+p3: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+p3: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [9h 6s]
+p1: folds
+Hero: raises 1,400 to 2,400
+p4: folds
+p5: folds
+p2: calls 2,400
+p3: folds
+p6: calls 1,400
+*** FLOP *** [4h Qh Jd]
+p6: checks
+Hero: checks
+p2: bets 4,270
+p6: calls 4,270
+Hero: calls 4,270
+*** TURN *** [4h Qh Jd] [5c]
+p6: checks
+Hero: bets 10,675
+p2: raises 535 to 11,210 and is all-in
+p6: folds
+Hero: folds
+p2 collected 43,235 from pot
+*** SUMMARY ***
+Total pot 43,235 | Rake 0
+
+
+Poker Hand #TM1004: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 14:00:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p7 (25,000 in chips)
+Seat 2: p2 (12,000 in chips)
+Seat 3: p5 (140,000 in chips)
+Seat 4: p6 (18,000 in chips)
+Seat 5: Hero (140,000 in chips)
+Seat 6: p3 (40,000 in chips)
+Seat 7: p1 (12,000 in chips)
+Seat 8: p4 (40,000 in chips)
+Seat 9: p8 (60,000 in chips)
+p7: posts the ante 120
+p2: posts the ante 120
+p5: posts the ante 120
+p6: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p8: posts the ante 120
+p2: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Qc 4d]
+p6: folds
+Hero: folds
+p3: calls 1,000
+p1: folds
+p4: folds
+p8: folds
+p7: folds
+p2: folds
+p5: raises 3,000 to 4,000
+p3: raises 5,600 to 9,600
+p5: folds
+p3 collected 15,180 from pot
+*** SUMMARY ***
+Total pot 15,180 | Rake 0
+
+
+Poker Hand #TM1005: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 15:00:00
+Table '3' 6-max Seat #1 is the button
+Seat 1: p1 (60,000 in chips)
+Seat 2: p3 (140,000 in chips)
+Seat 3: p5 (12,000 in chips)
+Seat 4: p4 (12,000 in chips)
+Seat 5: Hero (100,000 in chips)
+Seat 6: p2 (18,000 in chips)
+p1: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+p4: posts the ante 120
+Hero: posts the ante 120
+p2: posts the ante 120
+p3: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Qs Tc]
+p4: folds
+Hero: calls 1,000
+p2: folds
+p1: raises 1,400 to 2,400
+p3: folds
+p5: folds
+Hero: calls 1,400
+*** FLOP *** [7s Js 2s]
+Hero: checks
+p1: checks
+*** TURN *** [7s Js 2s] [As]
+Hero: bets 5,265
+p1: raises 7,371 to 12,636
+Hero: calls 7,371
+*** RIVER *** [7s Js 2s As] [7c]
+Hero: bets 16,146
+p1: calls 16,146
+*** SHOWDOWN ***
+p1: shows [5c 6s]
+Hero: shows [Qs Tc]
+p1 collected 64,584 from pot
+*** SUMMARY ***
+Total pot 64,584 | Rake 0
+
+
+Poker Hand #TM1006: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 16:00:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p2 (100,000 in chips)
+Seat 2: Hero (12,000 in chips)
+Seat 3: p6 (100,000 in chips)
+Seat 4: p4 (25,000 in chips)
+Seat 5: p5 (12,000 in chips)
+Seat 6: p3 (60,000 in chips)
+Seat 7: p8 (100,000 in chips)
+Seat 8: p7 (12,000 in chips)
+Seat 9: p1 (12,000 in chips)
+p2: posts the ante 120
+Hero: posts the ante 120
+p6: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+p3: posts the ante 120
+p8: posts the ante 120
+p7: posts the ante 120
+p1: posts the ante 120
+Hero: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ts Qh]
+p4: folds
+p5: raises 1,400 to 2,400
+p3: raises 3,360 to 5,760
+p8: folds
+p7: folds
+p1: folds
+p2: folds
+Hero: folds
+p6: calls 4,760
+p5: calls 3,360
+*** FLOP *** [Ah 6s 9d]
+p6: checks
+p5: checks
+p3: checks
+*** TURN *** [Ah 6s 9d] [Jd]
+p6: bets 9,430
+p5: calls 6,120 and is all-in
+p3: folds
+*** RIVER *** [Ah 6s 9d Jd] [Js]
+*** SHOWDOWN ***
+p6: shows [4d 6h]
+p5: shows [8d Kh]
+p6 collected 34,410 from pot
+*** SUMMARY ***
+Total pot 34,410 | Rake 0
+
+
+Poker Hand #TM1007: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 17:00:00
+Table '3' 8-max Seat #1 is the button
+Seat 1: p4 (140,000 in chips)
+Seat 2: p3 (25,000 in chips)
+Seat 3: p5 (25,000 in chips)
+Seat 4: p2 (12,000 in chips)
+Seat 5: Hero (100,000 in chips)
+Seat 6: p1 (12,000 in chips)
+Seat 7: p6 (100,000 in chips)
+Seat 8: p7 (40,000 in chips)
+p4: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+p2: posts the ante 120
+Hero: posts the ante 120
+p1: posts the ante 120
+p6: posts the ante 120
+p7: posts the ante 120
+p3: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [8c 4h]
+p2: folds
+Hero: calls 1,000
+p1: folds
+p6: folds
+p7: folds
+p4: folds
+p3: folds
+p5: checks
+*** FLOP *** [Th 9c Qd]
+p5: checks
+Hero: checks
+*** TURN *** [Th 9c Qd] [2s]
+p5: bets 1,141
+Hero: calls 1,141
+*** RIVER *** [Th 9c Qd 2s] [4s]
+p5: bets 1,894
+Hero: calls 1,894
+*** SHOWDOWN ***
+p5: shows [9s Ah]
+Hero: shows [8c 4h]
+p5 collected 9,530 from pot
+*** SUMMARY ***
+Total pot 9,530 | Rake 0
+
+
+Poker Hand #TM1008: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 18:00:00
+Table '3' 8-max Seat #1 is the button
+Seat 1: p5 (140,000 in chips)
+Seat 2: p6 (12,000 in chips)
+Seat 3: p1 (12,000 in chips)
+Seat 4: p2 (60,000 in chips)
+Seat 5: p7 (18,000 in chips)
+Seat 6: Hero (60,000 in chips)
+Seat 7: p4 (12,000 in chips)
+Seat 8: p3 (140,000 in chips)
+p5: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+p7: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p3: posts the ante 120
+p6: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [4c Qh]
+p2: folds
+p7: folds
+Hero: calls 1,000
+p4: folds
+p3: raises 1,400 to 2,400
+p5: calls 2,400
+p6: calls 1,900
+p1: folds
+Hero: calls 1,400
+*** FLOP *** [Jd 8d Qc]
+p6: checks
+Hero: checks
+p3: checks
+p5: checks
+*** TURN *** [Jd 8d Qc] [2h]
+p6: checks
+Hero: bets 5,780
+p3: folds
+p5: calls 5,780
+p6: calls 5,780
+*** RIVER *** [Jd 8d Qc 2h] [9c]
+p6: checks
+Hero: checks
+p5: bets 14,450
+p6: calls 3,700 and is all-in
+Hero: calls 14,450
+*** SHOWDOWN ***
+p5: shows [4d As]
+p6: shows [2c Td]
+Hero: shows [4c Qh]
+Hero collected 61,500 from pot
+*** SUMMARY ***
+Total pot 61,500 | Rake 0
+
+
+Poker Hand #TM1009: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 19:00:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p3 (18,000 in chips)
+Seat 2: p6 (60,000 in chips)
+Seat 3: p4 (40,000 in chips)
+Seat 4: p1 (18,000 in chips)
+Seat 5: p7 (25,000 in chips)
+Seat 6: Hero (18,000 in chips)
+Seat 7: p5 (25,000 in chips)
+Seat 8: p8 (25,000 in chips)
+Seat 9: p2 (12,000 in chips)
+p3: posts the ante 120
+p6: posts the ante 120
+p4: posts the ante 120
+p1: posts the ante 120
+p7: posts the ante 120
+Hero: posts the ante 120
+p5: posts the ante 120
+p8: posts the ante 120
+p2: posts the ante 120
+p6: posts small blind 500
+p4: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [4s Qh]
+p1: folds
+p7: folds
+Hero: calls 1,000
+p5: folds
+p8: folds
+p2: folds
+p3: folds
+p6: calls 500
+p4: raises 3,000 to 4,000
+Hero: calls 3,000
+p6: calls 3,000
+*** FLOP *** [4c 5c Kc]
+p6: checks
+p4: checks
+Hero: checks
+*** TURN *** [4c 5c Kc] [6d]
+p6: checks
+p4: checks
+Hero: bets 4,316
+p6: calls 4,316
+p4: calls 4,316
+*** RIVER *** [4c 5c Kc 6d] [8h]
+p6: checks
+p4: checks
+Hero: checks
+*** SHOWDOWN ***
+p6: shows [4h 7c]
+p4: shows [7d 6c]
+Hero: shows [4s Qh]
+p6 collected 26,028 from pot
+*** SUMMARY ***
+Total pot 26,028 | Rake 0
+
+
+Poker Hand #TM1010: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 10:01:00
+Table '3' 6-max Seat #1 is the button
+Seat 1: p1 (25,000 in chips)
+Seat 2: Hero (60,000 in chips)
+Seat 3: p2 (40,000 in chips)
+Seat 4: p4 (60,000 in chips)
+Seat 5: p3 (40,000 in chips)
+Seat 6: p5 (60,000 in chips)
+p1: posts the ante 120
+Hero: posts the ante 120
+p2: posts the ante 120
+p4: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+Hero: posts small blind 500
+p2: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [7s Kh]
+p4: folds
+p3: folds
+p5: calls 1,000
+p1: folds
+Hero: calls 500
+p2: checks
+*** FLOP *** [5s Jd Qh]
+Hero: bets 1,227
+p2: folds
+p5: calls 1,227
+*** TURN *** [5s Jd Qh] [2c]
+Hero: bets 2,037
+p5: raises 2,851 to 4,888
+Hero: folds
+p5 collected 13,099 from pot
+*** SUMMARY ***
+Total pot 13,099 | Rake 0
+
+
+Poker Hand #TM1011: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 11:01:00
+Table '3' 3-max Seat #1 is the button
+Seat 1: p2 (18,000 in chips)
+Seat 2: p1 (18,000 in chips)
+Seat 3: Hero (100,000 in chips)
+p2: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p1: posts small blind 500
+Hero: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Qh 4s]
+p2: folds
+p1: folds
+Hero collected 1,860 from pot
+*** SUMMARY ***
+Total pot 1,860 | Rake 0
+
+
+Poker Hand #TM1012: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 12:01:00
+Table '3' 5-max Seat #1 is the button
+Seat 1: p2 (25,000 in chips)
+Seat 2: p3 (140,000 in chips)
+Seat 3: p1 (140,000 in chips)
+Seat 4: Hero (140,000 in chips)
+Seat 5: p4 (18,000 in chips)
+p2: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p3: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [As Ah]
+Hero: calls 1,000
+p4: folds
+p2: folds
+p3: folds
+p1: checks
+*** FLOP *** [2h 6s Js]
+p1: checks
+Hero: checks
+*** TURN *** [2h 6s Js] [Ac]
+p1: bets 2,325
+Hero: calls 2,325
+*** RIVER *** [2h 6s Js Ac] [8c]
+p1: bets 2,557
+Hero: folds
+p1 collected 10,307 from pot
+*** SUMMARY ***
+Total pot 10,307 | Rake 0
+
+
+Poker Hand #TM1013: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 13:01:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p1 (140,000 in chips)
+Seat 2: p2 (12,000 in chips)
+Seat 3: p6 (12,000 in chips)
+Seat 4: p8 (140,000 in chips)
+Seat 5: p5 (140,000 in chips)
+Seat 6: p3 (18,000 in chips)
+Seat 7: p7 (25,000 in chips)
+Seat 8: p4 (140,000 in chips)
+Seat 9: Hero (12,000 in chips)
+p1: posts the ante 120
+p2: posts the ante 120
+p6: posts the ante 120
+p8: posts the ante 120
+p5: posts the ante 120
+p3: posts the ante 120
+p7: posts the ante 120
+p4: posts the ante 120
+Hero: posts the ante 120
+p2: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Td Tc]
+p8: folds
+p5: folds
+p3: raises 1,400 to 2,400
+p7: raises 3,360 to 5,760
+p4: folds
+Hero: folds
+p1: calls 5,760
+p2: calls 5,260
+p6: folds
+p3: folds
+*** FLOP *** [3d 4h 3s]
+p2: checks
+p7: bets 16,320
+p1: folds
+p2: folds
+p7 collected 38,080 from pot
+*** SUMMARY ***
+Total pot 38,080 | Rake 0
+
+
+Poker Hand #TM1014: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 14:01:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p8 (25,000 in chips)
+Seat 2: p6 (18,000 in chips)
+Seat 3: p7 (140,000 in chips)
+Seat 4: p3 (100,000 in chips)
+Seat 5: p5 (25,000 in chips)
+Seat 6: Hero (25,000 in chips)
+Seat 7: p2 (140,000 in chips)
+Seat 8: p1 (18,000 in chips)
+Seat 9: p4 (18,000 in chips)
+p8: posts the ante 120
+p6: posts the ante 120
+p7: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+Hero: posts the ante 120
+p2: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p6: posts small blind 500
+p7: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [3h Ts]
+p3: calls 1,000
+p5: folds
+Hero: calls 1,000
+p2: folds
+p1: folds
+p4: folds
+p8: folds
+p6: folds
+p7: checks
+*** FLOP *** [4c 5s Ac]
+p7: bets 2,290
+p3: calls 2,290
+Hero: folds
+*** TURN *** [4c 5s Ac] [9c]
+p7: checks
+p3: checks
+*** RIVER *** [4c 5s Ac 9c] [9h]
+p7: checks
+p3: checks
+*** SHOWDOWN ***
+p7: shows [3d As]
+p3: shows [8c 3s]
+p3 collected 9,160 from pot
+*** SUMMARY ***
+Total pot 9,160 | Rake 0
+
+
+Poker Hand #TM1015: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 15:01:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p3 (12,000 in chips)
+Seat 2: p8 (100,000 in chips)
+Seat 3: p5 (12,000 in chips)
+Seat 4: p2 (12,000 in chips)
+Seat 5: Hero (25,000 in chips)
+Seat 6: p1 (18,000 in chips)
+Seat 7: p6 (25,000 in chips)
+Seat 8: p7 (25,000 in chips)
+Seat 9: p4 (25,000 in chips)
+p3: posts the ante 120
+p8: posts the ante 120
+p5: posts the ante 120
+p2: posts the ante 120
+Hero: posts the ante 120
+p1: posts the ante 120
+p6: posts the ante 120
+p7: posts the ante 120
+p4: posts the ante 120
+p8: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [7c Qd]
+p2: folds
+Hero: calls 1,000
+p1: folds
+p6: folds
+p7: folds
+p4: calls 1,000
+p3: folds
+p8: raises 1,400 to 2,400
+p5: folds
+Hero: folds
+p4: folds
+p8 collected 6,480 from pot
+*** SUMMARY ***
+Total pot 6,480 | Rake 0
+
+
+Poker Hand #TM1016: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 16:01:00
+Table '3' 8-max Seat #1 is the button
+Seat 1: p1 (60,000 in chips)
+Seat 2: p2 (18,000 in chips)
+Seat 3: Hero (40,000 in chips)
+Seat 4: p7 (12,000 in chips)
+Seat 5: p5 (18,000 in chips)
+Seat 6: p4 (25,000 in chips)
+Seat 7: p3 (12,000 in chips)
+Seat 8: p6 (100,000 in chips)
+p1: posts the ante 120
+p2: posts the ante 120
+Hero: posts the ante 120
+p7: posts the ante 120
+p5: posts the ante 120
+p4: posts the ante 120
+p3: posts the ante 120
+p6: posts the ante 120
+p2: posts small blind 500
+Hero: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [5s 3h]
+p7: calls 1,000
+p5: raises 1,400 to 2,400
+p4: folds
+p3: folds
+p6: folds
+p1: raises 3,360 to 5,760
+p2: folds
+Hero: folds
+p7: folds
+p5: folds
+p1 collected 11,620 from pot
+*** SUMMARY ***
+Total pot 11,620 | Rake 0
+
+
+Poker Hand #TM1017: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 17:01:00
+Table '3' 3-max Seat #1 is the button
+Seat 1: p2 (100,000 in chips)
+Seat 2: p1 (60,000 in chips)
+Seat 3: Hero (40,000 in chips)
+p2: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p1: posts small blind 500
+Hero: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [2s 4c]
+p2: folds
+p1: calls 500
+Hero: raises 3,000 to 4,000
+p1: folds
+Hero collected 5,360 from pot
+*** SUMMARY ***
+Total pot 5,360 | Rake 0
+
+
+Poker Hand #TM1018: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 18:01:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: p2 (40,000 in chips)
+Seat 2: p6 (40,000 in chips)
+Seat 3: p5 (140,000 in chips)
+Seat 4: Hero (100,000 in chips)
+Seat 5: p3 (60,000 in chips)
+Seat 6: p1 (12,000 in chips)
+Seat 7: p4 (18,000 in chips)
+p2: posts the ante 120
+p6: posts the ante 120
+p5: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p6: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Kh Ac]
+Hero: calls 1,000
+p3: calls 1,000
+p1: folds
+p4: folds
+p2: calls 1,000
+p6: folds
+p5: raises 3,000 to 4,000
+Hero: calls 3,000
+p3: folds
+p2: folds
+*** FLOP *** [6h Ts 8s]
+p5: bets 8,505
+Hero: calls 8,505
+*** TURN *** [6h Ts 8s] [3s]
+p5: bets 14,175
+Hero: folds
+p5 collected 42,525 from pot
+*** SUMMARY ***
+Total pot 42,525 | Rake 0
+
+
+Poker Hand #TM1019: Tournament #770, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/01 19:01:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: p4 (12,000 in chips)
+Seat 2: p2 (100,000 in chips)
+Seat 3: p6 (18,000 in chips)
+Seat 4: Hero (18,000 in chips)
+Seat 5: p3 (18,000 in chips)
+Seat 6: p5 (140,000 in chips)
+Seat 7: p1 (60,000 in chips)
+p4: posts the ante 120
+p2: posts the ante 120
+p6: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+p1: posts the ante 120
+p2: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [4c 7s]
+Hero: calls 1,000
+p3: folds
+p5: raises 1,400 to 2,400
+p1: folds
+p4: folds
+p2: folds
+p6: folds
+Hero: folds
+p5 collected 5,740 from pot
+*** SUMMARY ***
+Total pot 5,740 | Rake 0
+
+
+Poker Hand #TM1020: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 10:02:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: p2 (18,000 in chips)
+Seat 2: Hero (140,000 in chips)
+Seat 3: p4 (12,000 in chips)
+Seat 4: p6 (40,000 in chips)
+Seat 5: p5 (100,000 in chips)
+Seat 6: p3 (18,000 in chips)
+Seat 7: p1 (18,000 in chips)
+p2: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p6: posts the ante 120
+p5: posts the ante 120
+p3: posts the ante 120
+p1: posts the ante 120
+Hero: posts small blind 500
+p4: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [7h 6d]
+p6: calls 1,000
+p5: folds
+p3: calls 1,000
+p1: folds
+p2: raises 1,400 to 2,400
+Hero: calls 1,900
+p4: folds
+p6: folds
+p3: folds
+*** FLOP *** [8s Jd 8h]
+Hero: checks
+p2: bets 2,851
+Hero: calls 2,851
+*** TURN *** [8s Jd 8h] [7c]
+Hero: checks
+p2: checks
+*** RIVER *** [8s Jd 8h 7c] [Kd]
+Hero: bets 7,171
+p2: folds
+Hero collected 21,513 from pot
+*** SUMMARY ***
+Total pot 21,513 | Rake 0
+
+
+Poker Hand #TM1021: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 11:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p1 (12,000 in chips)
+Seat 2: p3 (100,000 in chips)
+Seat 3: p2 (25,000 in chips)
+Seat 4: p7 (40,000 in chips)
+Seat 5: p8 (18,000 in chips)
+Seat 6: p6 (25,000 in chips)
+Seat 7: p5 (25,000 in chips)
+Seat 8: p4 (140,000 in chips)
+Seat 9: Hero (140,000 in chips)
+p1: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p7: posts the ante 120
+p8: posts the ante 120
+p6: posts the ante 120
+p5: posts the ante 120
+p4: posts the ante 120
+Hero: posts the ante 120
+p3: posts small blind 500
+p2: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Jh 7d]
+p7: calls 1,000
+p8: folds
+p6: folds
+p5: folds
+p4: folds
+Hero: calls 1,000
+p1: folds
+p3: folds
+p2: checks
+*** FLOP *** [5d Qs 8d]
+p2: bets 2,290
+p7: calls 2,290
+Hero: calls 2,290
+*** TURN *** [5d Qs 8d] [3d]
+p2: bets 3,778
+p7: folds
+Hero: calls 3,778
+*** RIVER *** [5d Qs 8d 3d] [4d]
+p2: bets 6,271
+Hero: calls 6,271
+*** SHOWDOWN ***
+p2: shows [4s 7h]
+Hero: shows [Jh 7d]
+p2 collected 31,548 from pot
+*** SUMMARY ***
+Total pot 31,548 | Rake 0
+
+
+Poker Hand #TM1022: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 12:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: Hero (12,000 in chips)
+Seat 2: p4 (25,000 in chips)
+Seat 3: p5 (100,000 in chips)
+Seat 4: p3 (25,000 in chips)
+Seat 5: p8 (25,000 in chips)
+Seat 6: p1 (40,000 in chips)
+Seat 7: p2 (100,000 in chips)
+Seat 8: p7 (18,000 in chips)
+Seat 9: p6 (12,000 in chips)
+Hero: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+p3: posts the ante 120
+p8: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+p7: posts the ante 120
+p6: posts the ante 120
+p4: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ac 2h]
+p3: folds
+p8: folds
+p1: folds
+p2: calls 1,000
+p7: folds
+p6: folds
+Hero: folds
+p4: folds
+p5: checks
+*** FLOP *** [8c 3s 6c]
+p5: bets 1,790
+p2: calls 1,790
+*** TURN *** [8c 3s 6c] [3d]
+p5: checks
+p2: checks
+*** RIVER *** [8c 3s 6c 3d] [As]
+p5: checks
+p2: checks
+*** SHOWDOWN ***
+p5: shows [Th Js]
+p2: shows [8d Jh]
+p5 collected 7,160 from pot
+*** SUMMARY ***
+Total pot 7,160 | Rake 0
+
+
+Poker Hand #TM1023: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 13:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p7 (100,000 in chips)
+Seat 2: Hero (25,000 in chips)
+Seat 3: p4 (12,000 in chips)
+Seat 4: p6 (18,000 in chips)
+Seat 5: p1 (12,000 in chips)
+Seat 6: p3 (100,000 in chips)
+Seat 7: p2 (12,000 in chips)
+Seat 8: p8 (140,000 in chips)
+Seat 9: p5 (100,000 in chips)
+p7: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p8: posts the ante 120
+p5: posts the ante 120
+Hero: posts small blind 500
+p4: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [4s Jh]
+p6: folds
+p1: folds
+p3: folds
+p2: folds
+p8: folds
+p5: folds
+p7: calls 1,000
+Hero: folds
+p4: raises 3,000 to 4,000
+p7: folds
+p4 collected 6,580 from pot
+*** SUMMARY ***
+Total pot 6,580 | Rake 0
+
+
+Poker Hand #TM1024: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 14:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p8 (140,000 in chips)
+Seat 2: Hero (40,000 in chips)
+Seat 3: p4 (100,000 in chips)
+Seat 4: p3 (25,000 in chips)
+Seat 5: p2 (100,000 in chips)
+Seat 6: p6 (25,000 in chips)
+Seat 7: p5 (12,000 in chips)
+Seat 8: p1 (60,000 in chips)
+Seat 9: p7 (18,000 in chips)
+p8: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p6: posts the ante 120
+p5: posts the ante 120
+p1: posts the ante 120
+p7: posts the ante 120
+Hero: posts small blind 500
+p4: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [7s 5h]
+p3: raises 1,400 to 2,400
+p2: folds
+p6: raises 3,360 to 5,760
+p5: folds
+p1: folds
+p7: folds
+p8: calls 5,760
+Hero: calls 5,260
+p4: folds
+p3: folds
+*** FLOP *** [4c 2d Qc]
+Hero: checks
+p6: bets 16,320
+p8: calls 16,320
+Hero: raises 17,800 to 34,120 and is all-in
+p6: calls 2,800 and is all-in
+p8: calls 17,800
+*** TURN *** [4c 2d Qc] [Td]
+*** RIVER *** [4c 2d Qc Td] [8h]
+*** SHOWDOWN ***
+p8: shows [5d Ks]
+Hero: shows [7s 5h]
+p6: shows [8d 3s]
+p6 collected 109,120 from pot
+*** SUMMARY ***
+Total pot 109,120 | Rake 0
+
+
+Poker Hand #TM1025: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 15:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: Hero (60,000 in chips)
+Seat 2: p2 (60,000 in chips)
+Seat 3: p5 (140,000 in chips)
+Seat 4: p8 (60,000 in chips)
+Seat 5: p1 (100,000 in chips)
+Seat 6: p4 (12,000 in chips)
+Seat 7: p3 (25,000 in chips)
+Seat 8: p7 (140,000 in chips)
+Seat 9: p6 (18,000 in chips)
+Hero: posts the ante 120
+p2: posts the ante 120
+p5: posts the ante 120
+p8: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p3: posts the ante 120
+p7: posts the ante 120
+p6: posts the ante 120
+p2: posts small blind 500
+p5: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ad 5s]
+p8: folds
+p1: folds
+p4: calls 1,000
+p3: folds
+p7: folds
+p6: folds
+Hero: raises 1,400 to 2,400
+p2: folds
+p5: folds
+p4: folds
+Hero collected 5,980 from pot
+*** SUMMARY ***
+Total pot 5,980 | Rake 0
+
+
+Poker Hand #TM1026: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 16:02:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: p4 (12,000 in chips)
+Seat 2: Hero (25,000 in chips)
+Seat 3: p3 (12,000 in chips)
+Seat 4: p5 (140,000 in chips)
+Seat 5: p6 (18,000 in chips)
+Seat 6: p1 (18,000 in chips)
+Seat 7: p2 (25,000 in chips)
+p4: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p5: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+Hero: posts small blind 500
+p3: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Jc 8d]
+p5: folds
+p6: folds
+p1: raises 1,400 to 2,400
+p2: folds
+p4: folds
+Hero: calls 1,900
+p3: folds
+*** FLOP *** [7d Js 4d]
+Hero: checks
+p1: checks
+*** TURN *** [7d Js 4d] [8s]
+Hero: checks
+p1: bets 4,980
+Hero: calls 4,980
+*** RIVER *** [7d Js 4d 8s] [7c]
+Hero: checks
+p1: bets 8,300
+Hero: calls 8,300
+*** SHOWDOWN ***
+Hero: shows [Jc 8d]
+p1: shows [7h 9c]
+p1 collected 33,200 from pot
+*** SUMMARY ***
+Total pot 33,200 | Rake 0
+
+
+Poker Hand #TM1027: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 17:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p6 (18,000 in chips)
+Seat 2: Hero (100,000 in chips)
+Seat 3: p8 (12,000 in chips)
+Seat 4: p3 (12,000 in chips)
+Seat 5: p2 (12,000 in chips)
+Seat 6: p1 (60,000 in chips)
+Seat 7: p4 (40,000 in chips)
+Seat 8: p5 (40,000 in chips)
+Seat 9: p7 (12,000 in chips)
+p6: posts the ante 120
+Hero: posts the ante 120
+p8: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+p7: posts the ante 120
+Hero: posts small blind 500
+p8: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [2s 4s]
+p3: folds
+p2: folds
+p1: folds
+p4: folds
+p5: calls 1,000
+p7: folds
+p6: calls 1,000
+Hero: calls 500
+p8: checks
+*** FLOP *** [Qh 5c 7s]
+Hero: checks
+p8: bets 2,540
+p5: calls 2,540
+p6: raises 3,556 to 6,096
+Hero: calls 6,096
+p8: calls 3,556
+p5: calls 3,556
+*** TURN *** [Qh 5c 7s] [Td]
+Hero: checks
+p8: bets 4,784 and is all-in
+p5: calls 4,784
+p6: raises 6,000 to 10,784 and is all-in
+Hero: calls 10,784
+p5: calls 6,000
+*** RIVER *** [Qh 5c 7s Td] [Jd]
+Hero: bets 49,950
+p5: calls 22,000 and is all-in
+*** SHOWDOWN ***
+p6: shows [Ts Qd]
+Hero: shows [2s 4s]
+p8: shows [3d 8h]
+p5: shows [8d 7c]
+p5 collected 138,550 from pot
+*** SUMMARY ***
+Total pot 138,550 | Rake 0
+
+
+Poker Hand #TM1028: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 18:02:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: Hero (25,000 in chips)
+Seat 2: p6 (18,000 in chips)
+Seat 3: p1 (40,000 in chips)
+Seat 4: p4 (12,000 in chips)
+Seat 5: p8 (60,000 in chips)
+Seat 6: p7 (12,000 in chips)
+Seat 7: p3 (40,000 in chips)
+Seat 8: p2 (25,000 in chips)
+Seat 9: p5 (18,000 in chips)
+Hero: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+p4: posts the ante 120
+p8: posts the ante 120
+p7: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p5: posts the ante 120
+p6: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [8c 7c]
+p4: calls 1,000
+p8: raises 1,400 to 2,400
+p7: folds
+p3: calls 2,400
+p2: folds
+p5: folds
+Hero: folds
+p6: folds
+p1: folds
+p4: raises 3,360 to 5,760
+p8: folds
+p3: folds
+p4 collected 13,140 from pot
+*** SUMMARY ***
+Total pot 13,140 | Rake 0
+
+
+Poker Hand #TM1029: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 19:02:00
+Table '3' 8-max Seat #1 is the button
+Seat 1: p1 (25,000 in chips)
+Seat 2: p7 (12,000 in chips)
+Seat 3: p6 (25,000 in chips)
+Seat 4: p4 (100,000 in chips)
+Seat 5: p5 (40,000 in chips)
+Seat 6: Hero (40,000 in chips)
+Seat 7: p2 (60,000 in chips)
+Seat 8: p3 (60,000 in chips)
+p1: posts the ante 120
+p7: posts the ante 120
+p6: posts the ante 120
+p4: posts the ante 120
+p5: posts the ante 120
+Hero: posts the ante 120
+p2: posts the ante 120
+p3: posts the ante 120
+p7: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [9h Qc]
+p4: folds
+p5: folds
+Hero: folds
+p2: folds
+p3: folds
+p1: folds
+p7: folds
+p6 collected 2,460 from pot
+*** SUMMARY ***
+Total pot 2,460 | Rake 0
+
+
+Poker Hand #TM1030: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 10:03:00
+Table '3' 5-max Seat #1 is the button
+Seat 1: p3 (18,000 in chips)
+Seat 2: Hero (100,000 in chips)
+Seat 3: p4 (140,000 in chips)
+Seat 4: p1 (40,000 in chips)
+Seat 5: p2 (100,000 in chips)
+p3: posts the ante 120
+Hero: posts the ante 120
+p4: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+Hero: posts small blind 500
+p4: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [3h Ac]
+p1: folds
+p2: folds
+p3: raises 1,400 to 2,400
+Hero: folds
+p4: raises 3,360 to 5,760
+p3: calls 3,360
+*** FLOP *** [5c Jc 6c]
+p4: bets 6,310
+p3: folds
+p4 collected 18,930 from pot
+*** SUMMARY ***
+Total pot 18,930 | Rake 0
+
+
+Poker Hand #TM1031: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 11:03:00
+Table '3' 3-max Seat #1 is the button
+Seat 1: Hero (60,000 in chips)
+Seat 2: p1 (40,000 in chips)
+Seat 3: p2 (18,000 in chips)
+Hero: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+p1: posts small blind 500
+p2: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ac 8s]
+Hero: calls 1,000
+p1: raises 1,400 to 2,400
+p2: folds
+Hero: calls 1,400
+*** FLOP *** [Qc 8c 3h]
+p1: checks
+Hero: checks
+*** TURN *** [Qc 8c 3h] [3d]
+p1: bets 2,032
+Hero: folds
+p1 collected 8,192 from pot
+*** SUMMARY ***
+Total pot 8,192 | Rake 0
+
+
+Poker Hand #TM1032: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 12:03:00
+Table '3' 5-max Seat #1 is the button
+Seat 1: p4 (40,000 in chips)
+Seat 2: p2 (12,000 in chips)
+Seat 3: Hero (100,000 in chips)
+Seat 4: p1 (25,000 in chips)
+Seat 5: p3 (60,000 in chips)
+p4: posts the ante 120
+p2: posts the ante 120
+Hero: posts the ante 120
+p1: posts the ante 120
+p3: posts the ante 120
+p2: posts small blind 500
+Hero: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [9d 8d]
+p1: folds
+p3: folds
+p4: calls 1,000
+p2: folds
+Hero: raises 3,000 to 4,000
+p4: folds
+Hero collected 6,100 from pot
+*** SUMMARY ***
+Total pot 6,100 | Rake 0
+
+
+Poker Hand #TM1033: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 13:03:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p3 (25,000 in chips)
+Seat 2: p2 (25,000 in chips)
+Seat 3: p1 (40,000 in chips)
+Seat 4: Hero (18,000 in chips)
+Seat 5: p6 (25,000 in chips)
+Seat 6: p4 (12,000 in chips)
+Seat 7: p8 (60,000 in chips)
+Seat 8: p5 (12,000 in chips)
+Seat 9: p7 (100,000 in chips)
+p3: posts the ante 120
+p2: posts the ante 120
+p1: posts the ante 120
+Hero: posts the ante 120
+p6: posts the ante 120
+p4: posts the ante 120
+p8: posts the ante 120
+p5: posts the ante 120
+p7: posts the ante 120
+p2: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ks 4h]
+Hero: calls 1,000
+p6: folds
+p4: folds
+p8: folds
+p5: folds
+p7: folds
+p3: raises 1,400 to 2,400
+p2: folds
+p1: folds
+Hero: calls 1,400
+*** FLOP *** [As 4c Kc]
+Hero: checks
+p3: checks
+*** TURN *** [As 4c Kc] [9s]
+Hero: checks
+p3: checks
+*** RIVER *** [As 4c Kc 9s] [3d]
+Hero: bets 5,535
+p3: raises 7,749 to 13,284
+Hero: calls 7,749
+*** SHOWDOWN ***
+p3: shows [6d 9d]
+Hero: shows [Ks 4h]
+Hero collected 33,948 from pot
+*** SUMMARY ***
+Total pot 33,948 | Rake 0
+
+
+Poker Hand #TM1034: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 14:03:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p5 (60,000 in chips)
+Seat 2: p4 (60,000 in chips)
+Seat 3: p1 (25,000 in chips)
+Seat 4: p2 (18,000 in chips)
+Seat 5: p7 (12,000 in chips)
+Seat 6: p6 (60,000 in chips)
+Seat 7: p8 (100,000 in chips)
+Seat 8: Hero (40,000 in chips)
+Seat 9: p3 (60,000 in chips)
+p5: posts the ante 120
+p4: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+p7: posts the ante 120
+p6: posts the ante 120
+p8: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p4: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [6h 2h]
+p2: folds
+p7: folds
+p6: calls 1,000
+p8: folds
+Hero: folds
+p3: raises 1,400 to 2,400
+p5: raises 3,360 to 5,760
+p4: folds
+p1: folds
+p6: calls 4,760
+p3: calls 3,360
+*** FLOP *** [8h 3c 5d]
+p6: bets 14,895
+p3: raises 20,853 to 35,748
+p5: folds
+p6: calls 20,853
+*** TURN *** [8h 3c 5d] [7s]
+p6: checks
+p3: checks
+*** RIVER *** [8h 3c 5d 7s] [Ts]
+p6: checks
+p3: bets 18,372 and is all-in
+p6: calls 18,372 and is all-in
+*** SHOWDOWN ***
+p6: shows [6d 9c]
+p3: shows [Jh Jd]
+p6 collected 128,100 from pot
+*** SUMMARY ***
+Total pot 128,100 | Rake 0
+
+
+Poker Hand #TM1035: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 15:03:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p4 (12,000 in chips)
+Seat 2: p2 (12,000 in chips)
+Seat 3: p1 (100,000 in chips)
+Seat 4: p5 (25,000 in chips)
+Seat 5: Hero (40,000 in chips)
+Seat 6: p3 (140,000 in chips)
+Seat 7: p8 (40,000 in chips)
+Seat 8: p6 (18,000 in chips)
+Seat 9: p7 (18,000 in chips)
+p4: posts the ante 120
+p2: posts the ante 120
+p1: posts the ante 120
+p5: posts the ante 120
+Hero: posts the ante 120
+p3: posts the ante 120
+p8: posts the ante 120
+p6: posts the ante 120
+p7: posts the ante 120
+p2: posts small blind 500
+p1: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Ks Jc]
+p5: folds
+Hero: raises 1,400 to 2,400
+p3: raises 3,360 to 5,760
+p8: folds
+p6: folds
+p7: folds
+p4: calls 5,760
+p2: folds
+p1: calls 4,760
+Hero: calls 3,360
+*** FLOP *** [2d 6s Ts]
+p1: checks
+Hero: checks
+p3: checks
+p4: bets 6,120 and is all-in
+p1: calls 6,120
+Hero: calls 6,120
+p3: calls 6,120
+*** TURN *** [2d 6s Ts] [8c]
+p1: bets 36,825
+Hero: calls 28,000 and is all-in
+p3: folds
+*** RIVER *** [2d 6s Ts 8c] [3c]
+*** SHOWDOWN ***
+p4: shows [Js Th]
+p1: shows [As Qc]
+Hero: shows [Ks Jc]
+Hero collected 113,925 from pot
+*** SUMMARY ***
+Total pot 113,925 | Rake 0
+
+
+Poker Hand #TM1036: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 16:03:00
+Table '3' 9-max Seat #1 is the button
+Seat 1: p4 (100,000 in chips)
+Seat 2: p1 (12,000 in chips)
+Seat 3: p8 (25,000 in chips)
+Seat 4: p2 (140,000 in chips)
+Seat 5: p7 (140,000 in chips)
+Seat 6: Hero (60,000 in chips)
+Seat 7: p5 (25,000 in chips)
+Seat 8: p3 (18,000 in chips)
+Seat 9: p6 (140,000 in chips)
+p4: posts the ante 120
+p1: posts the ante 120
+p8: posts the ante 120
+p2: posts the ante 120
+p7: posts the ante 120
+Hero: posts the ante 120
+p5: posts the ante 120
+p3: posts the ante 120
+p6: posts the ante 120
+p1: posts small blind 500
+p8: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [8d Kc]
+p2: raises 1,400 to 2,400
+p7: raises 3,360 to 5,760
+Hero: calls 5,760
+p5: folds
+p3: folds
+p6: folds
+p4: calls 5,760
+p1: folds
+p8: calls 4,760
+p2: folds
+*** FLOP *** [2s Qc 6s]
+p8: checks
+p7: bets 8,916
+Hero: calls 8,916
+p4: raises 12,482 to 21,398
+p8: calls 19,120 and is all-in
+p7: calls 12,482
+Hero: folds
+*** TURN *** [2s Qc 6s] [9d]
+p7: bets 73,389
+p4: calls 72,722 and is all-in
+*** RIVER *** [2s Qc 6s 9d] [Qh]
+*** SHOWDOWN ***
+p4: shows [Qd Ah]
+p8: shows [Tc 5d]
+p7: shows [Th 9h]
+p8 collected 243,963 from pot
+*** SUMMARY ***
+Total pot 243,963 | Rake 0
+
+
+Poker Hand #TM1037: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 17:03:00
+Table '3' 6-max Seat #1 is the button
+Seat 1: p4 (60,000 in chips)
+Seat 2: p3 (18,000 in chips)
+Seat 3: p2 (25,000 in chips)
+Seat 4: p5 (60,000 in chips)
+Seat 5: Hero (40,000 in chips)
+Seat 6: p1 (60,000 in chips)
+p4: posts the ante 120
+p3: posts the ante 120
+p2: posts the ante 120
+p5: posts the ante 120
+Hero: posts the ante 120
+p1: posts the ante 120
+p3: posts small blind 500
+p2: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [7c 4s]
+p5: raises 1,400 to 2,400
+Hero: calls 2,400
+p1: folds
+p4: calls 2,400
+p3: raises 3,360 to 5,760
+p2: folds
+p5: folds
+Hero: calls 3,360
+p4: calls 3,360
+*** FLOP *** [Td 7s 9s]
+p3: bets 7,062
+Hero: folds
+p4: calls 7,062
+*** TURN *** [Td 7s 9s] [Th]
+p3: bets 5,058 and is all-in
+p4: calls 5,058
+*** RIVER *** [Td 7s 9s Th] [Qc]
+*** SHOWDOWN ***
+p4: shows [6s 9d]
+p3: shows [3s 6d]
+p3 collected 45,640 from pot
+*** SUMMARY ***
+Total pot 45,640 | Rake 0
+
+
+Poker Hand #TM1038: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 18:03:00
+Table '3' 5-max Seat #1 is the button
+Seat 1: p3 (100,000 in chips)
+Seat 2: p1 (25,000 in chips)
+Seat 3: p2 (60,000 in chips)
+Seat 4: p4 (40,000 in chips)
+Seat 5: Hero (60,000 in chips)
+p3: posts the ante 120
+p1: posts the ante 120
+p2: posts the ante 120
+p4: posts the ante 120
+Hero: posts the ante 120
+p1: posts small blind 500
+p2: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Jh 3d]
+p4: folds
+Hero: raises 1,400 to 2,400
+p3: folds
+p1: folds
+p2: folds
+Hero collected 4,500 from pot
+*** SUMMARY ***
+Total pot 4,500 | Rake 0
+
+
+Poker Hand #TM1039: Tournament #771, Bounty Hunters $10.80 Hold'em No Limit - Level12(500/1,000(120)) - 2026/12/02 19:03:00
+Table '3' 7-max Seat #1 is the button
+Seat 1: Hero (40,000 in chips)
+Seat 2: p3 (60,000 in chips)
+Seat 3: p6 (60,000 in chips)
+Seat 4: p1 (40,000 in chips)
+Seat 5: p5 (25,000 in chips)
+Seat 6: p2 (100,000 in chips)
+Seat 7: p4 (25,000 in chips)
+Hero: posts the ante 120
+p3: posts the ante 120
+p6: posts the ante 120
+p1: posts the ante 120
+p5: posts the ante 120
+p2: posts the ante 120
+p4: posts the ante 120
+p3: posts small blind 500
+p6: posts big blind 1,000
+*** HOLE CARDS ***
+Dealt to Hero [Jc 3c]
+p1: calls 1,000
+p5: folds
+p2: folds
+p4: calls 1,000
+Hero: calls 1,000
+p3: folds
+p6: raises 3,000 to 4,000
+p1: folds
+p4: folds
+Hero: calls 3,000
+*** FLOP *** [Ac Ah 5d]
+p6: checks
+Hero: bets 5,670
+p6: raises 7,938 to 13,608
+Hero: calls 7,938
+*** TURN *** [Ac Ah 5d] [4s]
+p6: checks
+Hero: checks
+*** RIVER *** [Ac Ah 5d 4s] [3s]
+p6: checks
+Hero: bets 19,278
+p6: folds
+Hero collected 57,834 from pot
+*** SUMMARY ***
+Total pot 57,834 | Rake 0

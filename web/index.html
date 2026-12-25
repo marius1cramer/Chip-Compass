@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chip Compass: Spielen, Preflop-Drill und Charts</title>
+<!--FONTS--><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet"><!--/FONTS-->
+<!--PWA-HEAD-->
+<style>
+<!-- @css css/grundlagen.css -->
+<!-- @css css/layout.css -->
+<!-- @css css/tabellen.css -->
+<!-- @css css/handy-lite.css -->
+<!-- @css css/bereiche.css -->
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.93 4.27L10.34 1.53L13.66 1.53L14.07 4.27A8.0 8.0 0 0 1 16.00 5.07L18.23 3.42L20.58 5.77L18.93 8.00A8.0 8.0 0 0 1 19.73 9.93L22.47 10.34L22.47 13.66L19.73 14.07A8.0 8.0 0 0 1 18.93 16.00L20.58 18.23L18.23 20.58L16.00 18.93A8.0 8.0 0 0 1 14.07 19.73L13.66 22.47L10.34 22.47L9.93 19.73A8.0 8.0 0 0 1 8.00 18.93L5.77 20.58L3.42 18.23L5.07 16.00A8.0 8.0 0 0 1 4.27 14.07L1.53 13.66L1.53 10.34L4.27 9.93A8.0 8.0 0 0 1 5.07 8.00L3.42 5.77L5.77 3.42L8.00 5.07A8.0 8.0 0 0 1 9.93 4.27ZM15.3 12a3.3 3.3 0 1 0 -6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></symbol></svg>
+<div class="wrap">
+<header>
+  <div class="top"><h1><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1E5E4C"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(0 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(45 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(90 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(135 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(180 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(225 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(270 32 32)"/><rect x="28.70" y="4.40" width="6.60" height="6.30" rx="1.50" fill="#ECEFEA" transform="rotate(315 32 32)"/><circle cx="32" cy="32" r="17.40" fill="none" stroke="#ECEFEA" stroke-width="1.50" opacity=".5"/><g transform="rotate(45 32 32)"><path d="M32 17.60 L36.50 32 L27.50 32Z" fill="#C9952F"/><path d="M32 46.40 L36.50 32 L27.50 32Z" fill="#ECEFEA"/></g><circle cx="32" cy="32" r="1.80" fill="#1E5E4C"/></svg>Chip Compass<small id="ver" style="font-size:.38em;opacity:.55;margin-left:.6em;font-weight:500;letter-spacing:0"></small></h1><button class="chip setbtn" id="set-btn" aria-expanded="false" aria-controls="set-panel">Einstellungen</button></div>
+  <nav aria-label="Bereiche">
+    <a href="#spielen">Spielen</a><a href="#drill">Drill</a><a href="#charts">Charts</a><a href="#review">Review</a><a href="#statistik">Statistik</a>
+  </nav>
+  <div class="ovl" id="set-panel" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-h">
+    <div class="top"><h2 id="set-h">Einstellungen</h2><button class="chip" id="set-close">Fertig</button></div>
+  <div class="row" style="margin-top:4px"><span>Spieler am Tisch</span>
+    <div class="chips" id="set-n"><button class="chip" data-n="6">6</button><button class="chip" data-n="7">7</button><button class="chip" data-n="8">8</button><button class="chip" data-n="9">9</button></div>
+  </div>
+    <label class="chk"><input type="checkbox" id="set-solver"> Ab dem Flop mit Solver bewerten</label>
+    <p class="lbl" style="margin-top:14px">Verlust anzeigen als</p>
+    <div class="chips" id="set-lossu"><button class="chip" data-v="d">Ø bb je Entscheidung</button><button class="chip" data-v="h">bb pro 100 Entscheidungen</button></div>
+    <label class="chk" id="set-fullbox" hidden style="margin-top:14px"><input type="checkbox" id="set-full"> Alle Bereiche anzeigen (Spielen, Review, Statistik)</label>
+    <details class="adv"><summary>Für Fortgeschrittene</summary>
+    <div id="set-native" hidden>
+      <p class="rng">Solver am Flop</p>
+      <div class="chips" id="set-sq" style="margin-top:6px"><button class="chip" data-q="normal" title="Turn-Karten gleichen Rangs werden gebündelt: etwa 4-mal schneller">Normal</button><button class="chip" data-q="hoch" title="Alle 49 Turn-Karten einzeln: genauer, braucht deutlich länger und mehr Arbeitsspeicher">Genau</button></div>
+      <p class="rng">Rechenzeit</p>
+      <div class="chips" id="set-st" style="margin-top:6px"><button class="chip" data-t="0.5">Kurz</button><button class="chip" data-t="1">Normal</button><button class="chip" data-t="2.5">Lang</button></div>
+      <div id="set-gpubox" hidden>
+        <p class="rng">Flop und Turn rechnen auf</p>
+        <div class="chips" id="set-gpu" style="margin-top:6px"><button class="chip" data-g="1">Grafikkarte</button><button class="chip" data-g="0">Prozessor</button></div>
+        <p class="lbl" id="set-gpuinfo"></p>
+      </div>
+      <p class="rng">Vorgerechnete Drill-Spots (werden im Hintergrund gesammelt, damit der Drill nicht warten muss)</p>
+      <div class="chips" id="set-lib" style="margin-top:6px"><button class="chip" data-m="0">Aus</button><button class="chip" data-m="2000">2.000 Spots</button><button class="chip" data-m="10000">10.000 Spots</button><button class="chip" data-m="50000">50.000 Spots</button></div>
+    </div>
+    <label class="rng" for="set-skip">Unwichtige Entscheidungen überspringen: alle Optionen liegen höchstens <b id="skip-out"></b> des Pots auseinander</label>
+    <input type="range" id="set-skip" min="0" max="10" step="0.5">
+    <div id="set-packbox" hidden style="margin-top:14px">
+      <p class="lbl" id="set-packinfo"></p>
+      <button class="chip" id="set-pack"></button>
+    </div>
+    </details>
+    <div id="set-quitbox" hidden style="margin-top:18px">
+      <p class="lbl">Das Programm läuft unsichtbar im Hintergrund und beendet sich nach 60 Minuten ohne Nutzung von selbst. Erneut öffnen: chip-compass.exe starten.</p>
+      <button class="chip" id="set-quit">Chip Compass beenden</button>
+    </div>
+  </div></div>
+</header>
+<main>
+
+<section id="v-spielen" class="play">
+ <div class="pmain">
+  <div class="chips dgame" id="p-game" role="group" aria-label="Spielart"><button class="chip" data-g="cash">Cash Game</button><button class="chip" data-g="icm">Turnier (ICM)</button></div>
+  <div class="stats" id="p-stats"></div>
+  <div id="p-table"></div>
+  <div class="hnav" id="p-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation">⏭</button></div>
+  <p class="hcap" id="p-cap" hidden></p>
+ </div>
+ <div class="pdec">
+  <div class="sit" id="p-sit" hidden></div>
+  <p class="info" id="p-info" aria-live="polite"></p>
+  <p class="lockhint" id="p-lock" hidden><span>Rückblick</span> <button class="chip" data-back="p">Zur aktuellen Situation</button></p>
+  <div class="acts" id="p-acts"></div>
+ </div>
+ <div class="pside">
+  <div class="stbox" id="p-stbox"></div>
+  <div class="strip" id="p-strip"><div class="striph"><span>Letzte Hände</span><button class="chip" id="p-strip-now" disabled>Aktuelle Hand</button></div><div class="srow" id="p-srow"></div></div>
+  <div class="fb" id="p-fb" aria-live="polite"></div>
+  <div class="ptab" id="p-pay"></div>
+  <button class="gearbar" data-ovl="p-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="p-set" title="Einstellungen für Spielen"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="p-loc-sum"></span></span></button>
+  <details><summary>Verlauf dieser Hand</summary><ol class="log" id="p-log"></ol></details>
+  <details class="note"><summary>So wird bewertet</summary>
+    <p class="icm-only">Hier spielst du Turnierhände, und alles zählt in Preisgeld (ICM), nicht in Chips: Preflop, ab dem Flop, bei dir und bei deinem Gegner. Chips zu verlieren kostet dabei meist mehr, als dieselbe Menge zu gewinnen bringt. 1 bb Verlust bedeutet: so viel Preisgeld, wie ein Big Blind in deinem Stack wert ist.</p>
+    <p class="icm-only">Preflop zählt der Verlust gegenüber der besten Aktion: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer. Cash Game (Chip-EV) übst du im Drill.</p>
+    <p class="cash-only">Cash Game mit 6 bis 9 Spielern. Die Stack-Größe (3 bis 200 bb) stellst du in „Spielen“ und im Drill über das Zahnrad ein, für beide Bereiche getrennt. Mit „Zufällige Stack-Größe für jeden Spieler“ bekommt jeder Spieler in jeder Hand einen eigenen Stack (deinen eigenen kannst du auf Short, Mid oder Big einschränken); es zählt dann der effektive Stack, also der kleinere der beiden beteiligten Stacks, und der überschüssige Einsatz geht zurück. Das gilt genauso im Drill. Mit „Ab dem Flop spielen“ übernimmt der Computer in „Spielen“ deine Preflop-Entscheidungen nach Chart (ohne Bewertung); ausgeteilt werden nur Hände, mit denen du den Flop siehst, und du spielst ab dem Flop selbst. Mit der Einstellung „Nur knappe Preflop-Hände austeilen“ bekommst du nur Hände, die in deinem ersten Spot gemischt gespielt werden oder direkt an der Grenze der Range liegen. Nach deiner Preflop-Entscheidung geht es höchstens mit einem Gegner weiter, alle anderen folden.</p>
+    <p class="cash-only">Preflop hast du bis zu vier Optionen: beim Eröffnen Fold, Limp, Raise und All-in, gegen einen Raise oder eine 3-Bet Fold, Call, Raise und All-in. Limp und All-in kommen in den Charts nicht vor und zählen meist als Fehler; ein All-in ist bei Stacks unter 40 bb ein guter Zug, wenn die Hand in der Push-Range liegt, und ein Limp im Small Blind höchstens eine Ungenauigkeit. Nach einem Limp checkt in „Spielen“ vereinfacht der Big Blind, alle anderen folden. Bei 15 bis 39 bb gibt es gegen einen Raise auch einen kleinen 3-Bet (auf das 3-Fache, aus den Blinds das 3,5-Fache) neben dem All-in; mit Händen, die All-in gehen oder tief 3-betten würden, ist er ein guter Zug. Gegen eine 4-Bet und bei sehr kurzen Stacks gibt es weniger Optionen. Geht ein Spieler mit einem kurzen Stack All-in und sitzen hinter dir noch Spieler, kannst du raisen, um zu isolieren (auf das 2,5-Fache des All-ins). Mit den Händen, die weiterspielen, ist der Raise meist die beste Aktion, ein Call ein guter Zug. Maßstab ist, wie viel Equity du nach dem Raise bräuchtest, um ein All-in von hinten zu callen: unter 25 % bist du festgelegt und das All-in ist selbst der Raise (nur All-in); bei 25 bis 33 % sind Raise und All-in gleich gut; darüber ist ein All-in zu groß und zählt als Ungenauigkeit.</p>
+    <p class="cash-only">Preflop wird jede Aktion mit den Charts verglichen (dieselben wie im Bereich Charts). Spielst du eine Aktion der Lösung, ist das richtig. Weichst du ab, zählt, wie viel EV (in bb) das gegenüber der besten Aktion der Lösung kostet.</p>
+    <p class="cash-only">Ab 40 bb gelten die normalen Charts. Bei 15 bis 30 bb wird klein geraist, und die 3-Bet ist immer ein All-in. Unter 15 bb wird Push-or-Fold gespielt: All-in oder Fold, dahinter Call oder Fold. Die Ranges für kurze Stacks berechnet ein eingebauter, vereinfachter Solver (ohne Antes, höchstens ein Caller).</p>
+    <p>Ab dem Flop hast du je nach Situation zwei bis sieben Optionen: Check oder Bet (am Flop 10 % mit mindestens 1 bb, ⅓, ¾, 1¼ und 2½ Pot; am Turn und River ⅓, ½, ¾, 1¼ und 2½ Pot) und All-in, gegen eine Bet Fold, Call, Raise auf das 2,5- oder 4-Fache und All-in. Nach Bet, Raise und Re-Raise bleibt nur noch All-in. Der Gegner hat dieselben Optionen. Preflop gibt es pro Aktion eine feste Größe.</p>
+    <p class="cash-only">Mit „Hand nach der Entscheidung zu Ende spielen“ (Zahnrad im Drill) geht ein Drill-Spot nach deiner Entscheidung als normale Hand bis zum Showdown weiter. Jede weitere Entscheidung wird ebenfalls bewertet und zählt in die Drill-Statistik, das Ergebnis aber nicht in die Bilanz.</p>
+    <p>Mit den Pfeilen unter dem Tisch oder den Pfeiltasten ← und → blätterst du durch die bisherigen Aktionen der laufenden Hand und siehst frühere Bets; Pos1 und Ende springen zum Anfang und zur aktuellen Situation. Im Drill zeigt „Letzte Spots“ die letzten 16 Spots als Kästchen: grün richtig, gelb Ungenauigkeit, rot Fehler (bei zu Ende gespielten Händen zählt die schlechteste Entscheidung). Ein Klick zeigt den Spot mit seiner Bewertung, „Aktueller Spot“ bringt dich zurück. Nach einer Bewertung geht es nach 5 Sekunden zum nächsten Spot; der Countdown hält an, solange du einen vergangenen Spot ansiehst, und „Nächster Spot“ springt sofort weiter.</p>
+    <p class="cash-only">Im Drill kannst du auch Flop, Turn und River üben und die Flop-Textur aus Höhe, Farben und Struktur zusammenstellen. Als Pot-Art kannst du einfach geraiste Pots, 3-Bet-Pots und 4-Bet-Pots wählen, immer gegen einen Gegner; die Streets davor spielt der Computer für beide Seiten. Stacks unter 20 bb werden dafür auf 20 bb angehoben, für 3-Bet- und 4-Bet-Pots auf mindestens 40 bb.</p>
+    <p class="nat-only">Ab dem Flop bewertet ein eingebauter Solver deine Entscheidung: Er löst den Spot Range gegen Range und zeigt für deine Hand, wie oft jede Option gespielt wird und welchen Erwartungswert (EV, in bb ab diesem Moment) sie hat. Er rechnet den ganzen Rest der Hand bis zum River durch. Damit es schnell geht, gibt es auf späteren Streets weniger Bet-Größen (zum Beispiel ⅓ und ¾ Pot am Flop, ¾ Pot am Turn und River, dazu immer All-in), und Turn-Karten gleichen Rangs werden zusammengefasst. Mit „Genau“ in den Einstellungen rechnet er jede Turn-Karte einzeln, das dauert länger. Er rechnet, bis die Lösung nah genug an GTO ist (am Flop etwa 1 % vom Pot, am Turn 0,5 %, am River 0,3 %) oder die Rechenzeit um ist. Ist die Lösung noch ungenau, steht das unter der Bewertung, und kleine EV-Unterschiede zählen dann nicht als Fehler.</p>
+    <p class="nat-only">Die häufigste Aktion der Lösung ist immer Bester Zug. Sonst zählt der EV-Verlust gegenüber der besten Option in Prozent vom Pot: bis 0,5 % Bester Zug, bis 1,5 % Guter Zug, bis 5 % Ungenauigkeit, bis 15 % Fehler, darüber Patzer. Am Flop sind die Grenzen 1,2-mal, am Turn 1,1-mal so weit. Spielt die Lösung deine Aktion selbst mindestens 15 % der Zeit, ist sie mindestens ein Guter Zug, ab 5 % mindestens eine Ungenauigkeit. Die Ranges sind die Preflop-Ranges, eingegrenzt durch die bisherigen Aktionen. Auch der Gegner entscheidet nach dem Flop mit dem Solver. Nach dem Preflop ist immer nur ein Gegner in der Hand. Ist der Unterschied zwischen der besten und der schlechtesten Option sehr klein (Standard: höchstens 3 % des Pots), wird die Entscheidung nicht abgefragt: In „Spielen“ wird die beste Aktion automatisch gespielt, im Drill kommt ein neuer Spot. Die Grenze stellst du in den Einstellungen unter „Für Fortgeschrittene“ ein, 0 schaltet das ab.</p>
+    <p class="web-only">Ab dem Flop bewertet ein eingebauter Solver deine Entscheidung: Er löst den Spot Range gegen Range und zeigt für deine Hand, wie oft jede Option gespielt wird und welchen Erwartungswert (EV, in bb ab diesem Moment) sie hat. Am River ist die Lösung genau. Am Turn rechnet er mit 16 River-Karten und einer festen Bet-Größe am River. Am Flop rechnet er mit 8 Turn-Karten und einer Setzrunde am Turn (eine Bet-Größe, keine Raises); der River wird danach ohne weitere Bets aufgedeckt. Dadurch unterschätzt er Bets am Flop, vor allem kleine C-Bets. Deshalb sind die Grenzen am Flop 2,5-mal so weit, und eine kleine C-Bet (bis ½ Pot) in Position als Preflop-Aggressor gilt bis 15 % Verlust als guter Zug. Flop-Bewertungen sind ein Richtwert, Turn und River sind deutlich verlässlicher. Damit dieselbe Situation immer ähnlich bewertet wird, wählt der Solver die Kombos jeder Handklasse und die Turn- und River-Karten gleichmäßig verteilt aus statt zufällig. Eine vollständige Flop-Lösung über alle Karten braucht Minuten und sehr viel Speicher, das geht in der App nicht. Die Ranges sind die Preflop-Ranges, eingegrenzt durch die bisherigen Aktionen. Auch der Gegner entscheidet nach dem Flop mit dem Solver: Er rechnet den Spot aus seiner Sicht und wählt seine Aktion nach der Lösung für seine Hand (Check oder Bet ⅓ bzw. ¾ Pot, gegen eine Bet Fold, Call oder Raise). Nur die Streets, die im Drill vor dem geübten Spot automatisch gespielt werden, laufen schneller nach einer Faustregel. Nach dem Preflop ist immer nur ein Gegner in der Hand, Squeezes und Pots mit mehreren Spielern gibt es nicht. Ist der Unterschied zwischen der besten und der schlechtesten Option sehr klein (Standard: höchstens 3 % des Pots; am Turn gilt das 1,5-Fache, am Flop das 2,5-Fache, weil die Lösung dort ungenauer ist), wird die Entscheidung nicht abgefragt: In „Spielen“ und beim Zu-Ende-Spielen wird die beste Aktion automatisch gespielt, im Drill kommt ein neuer Spot. Die Grenze stellst du in den Einstellungen ein, 0 schaltet das ab. Im Drill kommen außerdem keine Spots, in denen jede Option mindestens ein guter Zug wäre, preflop wie postflop. Dafür rechnet der Solver vor jeder Entscheidung kurz: am River meist unter einer Sekunde, am Flop und Turn ein bis zwei Sekunden. In den Einstellungen kannst du den Solver auch abschalten, dann gilt die Faustregel aus Equity und Pot Odds.</p>
+  </details>
+ </div>
+</section>
+
+<section id="v-freizeit" class="play" hidden>
+ <div class="pmain">
+  <div class="stats" id="f-stats"></div>
+  <div id="f-table"></div>
+ </div>
+ <div class="pdec">
+  <div class="sit" id="f-sit" hidden></div>
+  <p class="info" id="f-info" aria-live="polite"></p>
+  <div class="acts" id="f-acts"></div>
+ </div>
+ <div class="pside">
+  <div class="fb" id="f-fb" aria-live="polite"></div>
+  <button class="gearbar" data-ovl="f-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="f-set" title="Einstellungen für den Freizeit-Tisch"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="f-loc-sum"></span></span></button>
+  <details><summary>Verlauf dieser Hand</summary><ol class="log" id="f-log"></ol></details>
+  <details class="note"><summary>So wird bewertet</summary>
+    <p>An diesem Tisch sitzen Freizeitspieler (limpen etwa die Hälfte ihrer Hände, callen viel, setzen selten und meist nur mit starken Händen) und solide Spieler (öffnen nach den Charts, iso-raisen Limper, spielen nach dem Flop vernünftig). Wer welcher Typ ist, wird nicht angezeigt; du musst es wie am echten Tisch aus dem Verhalten lesen.</p>
+    <p>Für Pots mit mehreren Spielern gibt es keine GTO-Lösung. Deshalb schätzt das Programm die Hände der Gegner aus ihren bisherigen Aktionen und spielt jede deiner Optionen viele Male bis zum Ende durch. Bewertet wird der EV gegen genau diese Gegner, also das, was gegen sie am meisten Geld bringt.</p>
+    <p>Die Simulation hat eine kleine Messunsicherheit. Sie wird vom EV-Verlust abgezogen, damit knappe Entscheidungen nicht als Fehler zählen. Preflop gelten dieselben bb-Grenzen wie sonst, ab dem Flop der Anteil am Pot.</p>
+  </details>
+ </div>
+</section>
+
+<section id="v-drill" class="play" hidden>
+ <div class="pmain">
+  <div class="chips dgame" id="d-game" role="group" aria-label="Spielart"><button class="chip" data-g="cash">Chip-EV (Cash)</button><button class="chip" data-g="icm">Turnier (ICM)</button></div>
+  <div class="stats" id="d-stats"></div>
+  <button class="gearbar" data-ovl="d-set" aria-haspopup="dialog" aria-expanded="false" aria-controls="d-set" title="Spot-Auswahl und Einstellungen für den Drill"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg><span class="gsum"><span id="d-sel-sum">Spot-Auswahl</span><span id="d-loc-sum"></span></span></button>
+  <div id="d-table"></div>
+  <div class="hnav" id="d-nav" hidden><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zur aktuellen Situation">⏭</button></div>
+  <p class="hcap" id="d-cap" hidden></p>
+  <div class="strip" id="d-strip" hidden><div class="striph"><span>Letzte Spots</span><button class="chip" id="d-strip-now" disabled>Aktueller Spot</button></div><div class="srows" id="d-srow"></div></div>
+ </div>
+ <div class="pdec">
+  <div class="sit" id="d-sit" hidden></div>
+  <p class="info" id="d-info" aria-live="polite"></p>
+  <p class="lockhint" id="d-lock" hidden><span>Rückblick</span> <button class="chip" data-back="d">Zur aktuellen Situation</button></p>
+  <div class="acts" id="d-acts"></div>
+ </div>
+ <div class="pside">
+  <div class="stbox" id="d-stbox"></div>
+  <div class="fb" id="d-fb" aria-live="polite"></div>
+  <div class="ptab" id="d-pay"></div>
+  <div id="d-chart"></div>
+ </div>
+</section>
+
+<section id="v-charts" class="chs" hidden>
+ <div class="c1">
+  <p class="lbl" id="stack-lbl">Stack-Größe</p>
+    <div class="chips" id="set-stack"></div>
+  <p class="lbl">Situation</p>
+  <div class="chips" id="c-type"></div>
+  <p class="lbl">Deine Position</p>
+  <div class="chips" id="c-hero"></div>
+  <p class="lbl" id="c-vl">Gegner</p>
+  <div class="chips" id="c-vill"></div>
+  <p class="lbl" id="c-v2l" hidden>Wer hat ge-3-bettet?</p>
+  <div class="chips" id="c-v2" hidden></div>
+  <p class="info" id="c-desc" style="margin-top:14px"></p>
+  <div class="key" id="c-key"></div>
+ </div>
+ <div class="c2">
+  <div class="grid" id="c-grid"></div>
+  <p class="cdetail" id="c-detail">Tippe auf eine Hand, um die genauen Häufigkeiten zu sehen.</p>
+ </div>
+ <div class="c3">
+  <h2 class="sub" id="c-over-h"></h2>
+  <div id="c-over"></div>
+  <details class="note"><summary>Woher kommen die Ranges?</summary>
+    <p>Ab 40 bb sind die Charts Referenz-Charts mit der Struktur von GTO-Lösungen. Die Open-Ranges richten sich danach, wie viele Spieler noch hinter dir sitzen: UTG am 9er-Tisch etwa 11 %, LJ 18 %, CO 28 %, BTN 44 %, SB (nur Raise) 45 %. Open 2,5 bb (Small Blind 3 bb), 3-Bet 7,5 bb (aus den Blinds 10 bb), 4-Bet 18 bzw. 23 bb, danach All-in. Es gibt Charts für 6 bis 9 Spieler von 3 bis 200 bb; gespielt wird mit dem Chart, der dem effektiven Stack am nächsten liegt. Die Stack-Größe wählst du oben links.</p>
+    <p>3-Bets und 4-Bets sind wie bei GTO polarisiert: starke Hände für Value, dazu Bluffs mit Blockern und guter Spielbarkeit (vor allem A5s–A2s, Suited-Könige, Suited Connectors). Kleine Paare und viele Suited-Hände callen lieber. Ob eine Hand callt, hängt von ihrer Equity gegen die Range des Gegners ab und davon, wie viel davon sie nach dem Flop realisiert (Position, Spielbarkeit, Stacktiefe). Alle All-in-Entscheidungen sind exakt über Fold Equity und Pot Odds mit Card Removal gerechnet. Limps und Pots mit drei oder mehr Spielern kommen nicht vor; gemischte Hände können von einem echten Solver abweichen.</p>
+    <p>Bei 15 bis 39 bb berechnet ein zweiter Solver für jede Hand All-in, Call und Fold gegen die Open-Range; unter 15 bb zeigt der Chart Push-or-Fold-Ranges (ohne Antes, höchstens ein Caller).</p>
+    <p>All-in ist lila. Unter 15 bb wird nur geschoben oder gefoldet. Zwischen 15 und 25 bb mischt der Open-Chart kleine Raises und All-ins: Hände aus der Push-Range gehen bei 15 bb ganz, bei 20 bb zur Hälfte All-in, ab 25 bb nicht mehr. Die stärksten Hände (TT+, AK, AQs) raisen klein, damit sie gegen All-ins Value bekommen. 3-Bet-All-ins gegen eine Eröffnung bleiben bis etwa 40 bb sinnvoll.</p>
+  </details>
+ </div>
+</section>
+
+<section id="v-statistik" hidden>
+  <div class="chips seg" id="s-tab" style="margin-top:12px"><button class="chip" data-v="ov">Übersicht</button><button class="chip" data-v="pre">Preflop</button><button class="chip" data-v="post">Postflop</button><button class="chip" data-v="hud">HUD</button></div>
+  <div class="row"><span>Zeitraum</span><div class="chips" id="s-range"><button class="chip" data-v="0">Alle</button><button class="chip" data-v="500">Letzte 500</button><button class="chip" data-v="100">Letzte 100</button></div></div>
+  <div class="row"><span>Quelle</span><div class="chips" id="s-src"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="s">Spielen</button><button class="chip" data-v="t">ICM</button><button class="chip" data-v="d">Drill</button><button class="chip" data-v="i">Drill ICM</button><button class="chip" data-v="f">Freizeit-Tisch</button><button class="chip" data-v="r">Review</button></div></div>
+  <div class="row"><span>Spieler am Tisch</span><div class="chips" id="s-sz"><button class="chip" data-v="all">Alle</button><button class="chip" data-v="9">Full Ring (9)</button><button class="chip" data-v="8">8–6 Spieler</button><button class="chip" data-v="5">5–3 Spieler</button><button class="chip" data-v="2">Heads-up (2)</button></div></div>
+  <div id="s-body"></div>
+  <div class="resetrow" style="margin-top:14px"><button class="linkbtn" id="s-reset">Statistik zurücksetzen</button></div>
+  <details class="note"><summary>Wie werden die Züge eingestuft?</summary>
+    <p>Jede Entscheidung aus „Spielen“ und dem Drill bekommt eine von fünf Stufen, ähnlich wie Züge bei Lichess: Bester Zug, Guter Zug, Ungenauigkeit, Fehler, Patzer. Die Genauigkeit ist der Durchschnitt daraus (100, 90, 60, 25 und 0 Punkte).</p>
+    <p>Preflop zählt der EV-Verlust in bb gegenüber der besten Aktion der Lösung: Die häufigste Aktion ist Bester Zug, jede andere Aktion, die die Lösung spielt, Guter Zug. Weichst du ab: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer. Gerechnet wird mit Equity gegen die Ranges der Gegner, Realisierung nach Position und Handtyp und den Charts für alle weiteren Entscheidungen; bei kurzen Stacks direkt aus der Push/Fold- bzw. All-in-Lösung. Für Limp und kleine 3-Bets bei kurzen Stacks gibt es kein EV-Modell, dort zählt weiter die Häufigkeit.</p>
+    <p>Ab dem Flop zählt der EV-Verlust laut Solver in Prozent vom Pot, damit kleine und große Pots (einfach geraist, 3-Bet, 4-Bet, 1 bis 100 bb) gleich behandelt werden: bis 1,5 % Guter Zug, bis 5 % Ungenauigkeit, bis 15 % Fehler, darüber Patzer. Am Turn sind die Grenzen 1,5-mal, am Flop 2,5-mal so weit, weil die Lösung dort ungenauer ist. Eine kleine C-Bet in Position als Preflop-Aggressor am Flop zählt bis 15 % Verlust als guter Zug. Eine Aktion, die in der Lösung mit mindestens 5 % vorkommt und höchstens 4 % des Pots kostet, zählt ebenfalls als guter Zug.</p>
+    <p>Gespeichert werden die letzten 8.000 Einträge (Entscheidungen und Hände). Quelle und Zeitraum gelten für alle Zahlen auf dieser Seite.</p>
+  </details>
+</section>
+
+<section id="v-review" class="play review" hidden>
+ <div class="pmain">
+  <div class="rtop"><label class="chip rfile">Hand-Historien laden (.txt)<input type="file" id="r-file" accept=".txt,text/plain" multiple hidden></label><span class="lbl" id="r-prog">GGPoker: Hand-Historie aus PokerCraft herunterladen und hier laden (oder Dateien hierher ziehen).</span></div>
+  <div class="rempty"><h3>Noch keine Hände geladen</h3><p>Das Review bewertet deine eigenen <b>Turnier-Hände von GGPoker</b>: preflop mit den Charts, ab dem Flop mit dem Solver.</p><ol><li>In PokerCraft die Hand-Historie eines Turniers herunterladen (Textdatei, Zeilen mit „Poker Hand #TM…“).</li><li>Oben auf „Hand-Historien laden“ tippen oder die Dateien hierher ziehen.</li><li>Rechts eine Hand wählen. Die Analyse ab dem Flop läuft im Hintergrund.</li></ol></div>
+  <div id="r-table"></div>
+  <div class="hnav" id="r-nav"><button class="hb" data-go="first" aria-label="Zum Anfang der Hand">⏮</button><button class="hb" data-go="-1" aria-label="Einen Schritt zurück">◀</button><span class="hpos" aria-live="polite"></span><button class="hb" data-go="1" aria-label="Einen Schritt vor">▶</button><button class="hb" data-go="last" aria-label="Zum Ende der Hand">⏭</button></div>
+ </div>
+ <div class="pdec">
+  <p class="info" id="r-info" aria-live="polite">Wähle rechts eine Hand.</p>
+  <ol class="log rlog" id="r-log"></ol>
+ </div>
+ <div class="pside">
+  <div class="fb" id="r-fb" aria-live="polite"></div>
+  <div id="r-tours"></div>
+  <div id="r-tsum"></div>
+  <div id="r-hands"></div>
+  <details class="note"><summary>So wird bewertet</summary>
+   <p>Preflop vergleicht das Review jede Entscheidung mit denselben Charts wie im Drill (Open, gegen Open, gegen 3-Bet und 4-Bet, Push-or-Fold bei kurzen Stacks). Die Charts sind ohne Antes gerechnet; mit Antes spielt man in Turnieren etwas lockerer, vor allem beim Stehlen und Verteidigen. Limp-Pots und Spots mit mehreren Callern stehen nicht in den Charts und werden nur gezeigt.</p>
+   <p>Ab dem Flop bewertet der Solver deine Entscheidungen, sobald die Hände geladen sind (automatisch im Hintergrund, das ausgewählte Turnier zuerst). Heads-up rechnet der normale Solver, zu dritt der 3-Wege-Solver; ab vier Spielern wird nur gezeigt. Die Ranges kommen aus den Charts und werden über die Aktionen der Hand eingeengt, wie im Drill. In Limp-Pots und bei Cold-Calls gibt es keine Charts: dort nimmt das Review Näherungen (Limp-Range etwa wie die Button-Range plus schwächere Hände, ohne Premium-Hände) und die Bewertung ist ungenauer.</p>
+   <p>Bewertet wird in Chips (Chip-EV), ohne ICM: Kurz vor dem Geld und am Finaltisch sind manche Calls laut Solver gut, im Turnier aber zu riskant.</p>
+  </details>
+ </div>
+</section>
+
+<div class="ovl area" id="p-set" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="p-set-h">
+ <div class="top"><h2 id="p-set-h">Spielen einstellen</h2><button class="chip" data-close>Fertig</button></div>
+ <div class="spotsel icmsel" id="p-icmsel"></div>
+ <div class="loc" id="p-loc"><div class="locb"></div>
+  <div class="row" style="margin:0 0 10px"><label for="p-mode">Gegner</label>
+    <select id="p-mode" class="pmode"><option value="gto">Solver-Spielweise (heads-up nach dem Flop)</option><option value="fz">Freizeit-Tisch (viele Limps, Multiway)</option></select></div>
+  <div class="row" style="margin:0 0 10px"><label for="p-pos">Deine Position</label>
+    <select id="p-pos"><option value="-1">Zufällig</option></select>
+  </div>
+  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="p-reset">Hände und Bilanz zurücksetzen</button></div>
+ </div>
+</div></div>
+<div class="ovl area" id="f-set" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="f-set-h">
+ <div class="top"><h2 id="f-set-h">Freizeit-Tisch einstellen</h2><button class="chip" data-close>Fertig</button></div>
+ <div class="loc" id="f-loc"><div class="locb">
+   <div class="row" style="margin:0 0 10px"><label for="f-mode">Gegner</label>
+    <select id="f-mode" class="pmode"><option value="gto">Solver-Spielweise (heads-up nach dem Flop)</option><option value="fz">Freizeit-Tisch (viele Limps, Multiway)</option></select></div>
+     <div class="row" style="margin:0 0 10px"><label for="f-fish">Anteil Freizeitspieler</label>
+    <select id="f-fish"><option value="0.25">25 %</option><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option></select></div>
+   <div class="row" style="margin:0 0 10px"><label for="f-pos">Deine Position</label><select id="f-pos"></select></div>
+   <p class="lbl">Spielerzahl und Stacks kommen aus den Einstellungen und vom Spielen-Tab.</p>
+   <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="f-reset">Hände und Bilanz zurücksetzen</button></div>
+ </div></div>
+</div></div>
+<div class="ovl area" id="d-set" hidden><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="d-set-h">
+ <div class="top"><h2 id="d-set-h">Drill einstellen</h2><button class="chip" data-close>Fertig</button></div>
+ <div class="spotsel icmsel" id="d-icmsel"></div>
+ <div class="spotsel" id="d-sel"><h3 class="sec">Spot-Auswahl</h3><div class="selb">
+  <p class="lbl">Welche Street möchtest du üben?</p>
+  <div class="chips" id="d-streets">
+    <button class="chip" data-s="pre" aria-pressed="true">Preflop</button>
+    <button class="chip" data-s="0" aria-pressed="false">Flop</button>
+    <button class="chip" data-s="1" aria-pressed="false">Turn</button>
+    <button class="chip" data-s="2" aria-pressed="false">River</button>
+  </div>
+  <p class="lbl" id="d-pot-lbl" hidden>Pot-Art</p>
+  <div class="chips" id="d-pot" hidden>
+    <button class="chip" data-s="srp" aria-pressed="true">Einfach geraist</button>
+    <button class="chip" data-s="3b" aria-pressed="false">3-Bet-Pot</button>
+    <button class="chip" data-s="4b" aria-pressed="false">4-Bet-Pot</button>
+    <button class="chip" data-s="mw" aria-pressed="false" title="Open, Call und Big Blind callt: 3 Spieler sehen den Flop (nur im PC-Programm)">3-Wege-Pot</button>
+  </div>
+  <p class="lbl" id="d-tex-lbl" hidden>Board-Textur am Flop</p>
+  <div id="d-tex" hidden></div>
+  <p class="lbl" id="d-types-lbl">Preflop-Spots</p>
+  <div class="chips" id="d-types">
+    <button class="chip" data-t="rfi" aria-pressed="true">Open-Raise</button>
+    <button class="chip" data-t="open" aria-pressed="true">Gegen Open</button>
+    <button class="chip" data-t="3bet" aria-pressed="true">Gegen 3-Bet</button>
+    <button class="chip" data-t="4bet" aria-pressed="true">Gegen 4-Bet</button>
+  </div>
+  <div class="row" style="margin:12px 0 12px"><label for="d-pos">Deine Position</label>
+    <select id="d-pos"><option value="-1">Alle</option></select>
+  </div>
+  <p class="lbl" id="d-lib" hidden></p>
+ </div></div>
+ <div class="loc" id="d-loc"><h3 class="sec">Einstellungen</h3><div class="locb"></div>
+  <div class="resetrow" style="margin:0 0 10px"><button class="linkbtn" id="d-reset">Drill-Statistik zurücksetzen</button></div>
+ </div>
+</div></div>
+</main>
+</div>
+
+<script id="engine">
+<!-- Vorgerechnete Daten -->
+<!-- @data PRE data/preflop-charts.json -->
+<!-- @data EQ_B64 data/equity-169.json -->
+<!-- @data EQR_T data/realisierung.json -->
+<!-- @js js/engine/ranges.js -->
+<!-- @js js/engine/kurzstack.js -->
+<!-- @js js/engine/preflop-ev.js -->
+<!-- @js js/engine/preflop-kalt.js -->
+<!-- @js js/engine/population.js -->
+<!-- @js js/engine/postflop-solver.js -->
+</script>
+
+<script>
+<!-- @js js/app/basis.js -->
+<!-- @js js/app/verlauf.js -->
+<!-- @js js/app/spielen.js -->
+<!-- @js js/app/solver-anbindung.js -->
+<!-- @js js/app/bewertung.js -->
+<!-- @js js/app/postflop-optionen.js -->
+<!-- @js js/app/postflop.js -->
+<!-- @js js/app/drill-preflop.js -->
+<!-- @js js/app/gegner-range.js -->
+<!-- @js js/app/spot-bibliothek.js -->
+<!-- @js js/app/drill-postflop.js -->
+<!-- @js js/app/drill-dreiweg.js -->
+<!-- @js js/app/drill-auswahl.js -->
+<!-- @js js/app/charts.js -->
+<!-- @js js/app/fehlerstatistik.js -->
+<!-- @js js/app/statistik.js -->
+<!-- @js js/app/hud.js -->
+<!-- @js js/app/review/hand-einlesen.js -->
+<!-- @js js/app/review/durchspielen.js -->
+<!-- @js js/app/review/bewertung-preflop.js -->
+<!-- @js js/app/review/postflop.js -->
+<!-- @js js/app/review/import.js -->
+<!-- @js js/app/review/oberflaeche.js -->
+<!-- @js js/app/icm/engine.js -->
+<!-- @data ICMD data/icm-situationen.json -->
+<!-- @js js/app/icm/drill.js -->
+<!-- @js js/app/icm/protokoll.js -->
+<!-- @js js/app/icm/drill-postflop.js -->
+<!-- @js js/app/icm/spielen.js -->
+<!-- @js js/app/navigation.js -->
+<!-- @js js/app/freizeit/grundlagen.js -->
+<!-- @js js/app/freizeit/handstaerke.js -->
+<!-- @js js/app/freizeit/gegner.js -->
+<!-- @js js/app/freizeit/ablauf.js -->
+<!-- @js js/app/freizeit/simulation.js -->
+<!-- @js js/app/freizeit/oberflaeche.js -->
+<!-- @js js/app/einstellungen.js -->
+</script>
+<!--PWA-SW-->
+</body>
+</html>

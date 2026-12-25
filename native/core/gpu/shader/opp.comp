@@ -1,0 +1,12 @@
+#version 450
+#include "common.glsl"
+// Gegner am Zug, Rueckweg: Werte der Kinder addieren
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  for (uint i = ID; i < nT; i += WG) {
+    float s = 0;
+    for (uint a = 0; a < n.num; a++) if (alive[n.crs + a] != 0u) s += val[(n.cvs + a) * nT + i];
+    val[n.vs * nT + i] = s;
+  }
+}

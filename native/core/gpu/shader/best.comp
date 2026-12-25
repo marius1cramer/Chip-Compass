@@ -1,0 +1,12 @@
+#version 450
+#include "common.glsl"
+// Abstand zu GTO, eigener Zug: beste Aktion
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  for (uint i = ID; i < nT; i += WG) {
+    float m = val[n.cvs * nT + i];
+    for (uint a = 1; a < n.num; a++) m = max(m, val[(n.cvs + a) * nT + i]);
+    val[n.vs * nT + i] = m;
+  }
+}

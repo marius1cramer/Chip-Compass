@@ -21,6 +21,9 @@ Solver: Postflop rechnet das Programm mit vollem Spielbaum (alle Turn- und
 River-Karten, Bets und Raises auf jeder Street) auf allen Prozessorkernen.
 Am Flop dauert eine Lösung je nach Rechner etwa 5 bis 15 Sekunden,
 am Turn wenige Sekunden, am River unter einer Sekunde.
+Mit eigener Grafikkarte (NVIDIA, AMD oder Intel Arc mit aktuellem Treiber)
+rechnen Flop und Turn auf der Karte, das ist deutlich schneller. Ohne Karte
+rechnet der Prozessor. Umstellen: Einstellungen, Für Fortgeschrittene.
 
 Windows-SmartScreen: Beim ersten Start kann Windows warnen, weil das Programm
 nicht signiert ist. "Weitere Informationen" → "Trotzdem ausführen".

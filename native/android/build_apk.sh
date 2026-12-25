@@ -1,14 +1,15 @@
 #!/bin/bash
-# Baut chip-compass.apk (Android, ARM64) ohne Android-Studio.
+# Baut chip-compass.apk (Android, ARM64) ohne Android-Studio.  Aufruf: build_apk.sh <Ziel.apk>  (über ../../build.py apk)
 # Benötigt (Ubuntu 24.04): apt install aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign default-jdk
 #                          pip install ziglang cmake      (Zig = Cross-Compiler für aarch64-linux-musl)
 # libomp.a (LLVM OpenMP für aarch64-musl) wird beim ersten Mal aus llvm-project/openmp gebaut, siehe unten.
 set -e
 A=$(cd "$(dirname "$0")" && pwd)
 PT=$(cd "$A/.." && pwd)
-W=${W:-/home/claude/and}             # Arbeitsordner (Zwischendateien)
+W=${W:-$PT/build/android}           # Arbeitsordner (Zwischendateien; libomp dauert beim ersten Mal ~10 min)
+OUT=$(realpath -m "${1:-$PT/build/chip-compass.apk}")
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-VERSION=$(grep -o 'VERSION = "[0-9]*"' "$PT/app/main.cpp" | grep -o '[0-9]*')
+VERSION=$(grep -o 'VERSION = "[0-9]*"' "$PT/app/version.hpp" | grep -o '[0-9]*')
 mkdir -p "$W/bin"
 ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__))")/zig
 for t in cc c++; do printf '#!/bin/sh\nexec %s %s -target aarch64-linux-musl "$@"\n' "$ZIG" $t > "$W/bin/a64-$t"; done
@@ -30,8 +31,11 @@ fi
 # 2) Solver-Server für ARM64, statisch gegen musl gelinkt (läuft auf jedem 64-Bit-Android ab 7.0)
 cd "$W"
 [ -f sqlite3_a64.o ] || "$W/bin/a64-cc" -O2 -c "$PT/app/sqlite3.c" -o sqlite3_a64.o -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION
-"$W/bin/a64-c++" -O3 -std=c++17 -fopenmp -I"$O" -I"$PT/app" -static -Wl,-z,max-page-size=16384 -s -w \
-  -o "$W/libpokertrainer.so" "$PT/app/main.cpp" "$PT/core/solver.cpp" "$PT/core/solver3.cpp" "$PT/build/ui_html.cpp" sqlite3_a64.o "$O/libomp.a" -lpthread
+mkdir -p obj
+CPP=("$PT"/app/*.cpp "$PT"/core/solver*.cpp "$PT/build/ui_html.cpp")   # ohne Grafikkarte (core/gpu.cpp)
+printf '%s\n' "${CPP[@]}" | xargs -P "$(nproc)" -I{} sh -c '"$0" -O3 -std=c++17 -fopenmp -I"$1" -I"$2" -w -c "$3" -o "obj/$(basename "$3" .cpp).o"' "$W/bin/a64-c++" "$O" "$PT/app" {}
+OBJ=(); for f in "${CPP[@]}"; do OBJ+=("obj/$(basename "$f" .cpp).o"); done
+"$W/bin/a64-c++" -O3 -fopenmp -static -Wl,-z,max-page-size=16384 -s -o libpokertrainer.so "${OBJ[@]}" sqlite3_a64.o "$O/libomp.a" -lpthread
 
 # 3) Java-Teil
 rm -rf "$W/apk" && mkdir -p "$W/apk/src" "$W/apk/classes" "$W/apk/lib/arm64-v8a"
@@ -50,6 +54,6 @@ aapt add -f unsigned.apk classes.dex lib/arm64-v8a/libpokertrainer.so > /dev/nul
 zipalign -f -p 4 unsigned.apk aligned.apk
 KS="$A/poker-trainer.keystore"
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass pokertrainer -keypass pokertrainer -alias pt -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Chip Compass" > /dev/null 2>&1
-apksigner sign --ks "$KS" --ks-pass pass:pokertrainer --key-pass pass:pokertrainer --ks-key-alias pt --min-sdk-version 24 --out "$W/chip-compass.apk" aligned.apk
-apksigner verify "$W/chip-compass.apk"
-ls -la "$W/chip-compass.apk"
+apksigner sign --ks "$KS" --ks-pass pass:pokertrainer --key-pass pass:pokertrainer --ks-key-alias pt --min-sdk-version 24 --out "$OUT" aligned.apk
+apksigner verify "$OUT"
+rm -f "$OUT.idsig"

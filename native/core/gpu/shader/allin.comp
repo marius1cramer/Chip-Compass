@@ -1,0 +1,28 @@
+#version 450
+#include "common.glsl"
+// f0 = Pot / Nenner der Equity-Zaehler, f1 = Einsatz, idx = Matrix
+shared float cs[WGMAX]; shared float rr[MAXH];
+void main() {
+  Item n = item();
+  if (alive[n.rs] == 0u) return;
+  for (uint j = ID; j < nO; j += WG) rr[j] = reach[n.rs * nO + j];
+  barrier();
+  float s = 0;
+  if (ID < 52u) for (uint k = hs[hO + nO + ID]; k < hs[hO + nO + ID + 1u]; k++) s += rr[hs[hO + nO + 53u + k]];
+  cs[ID] = s;
+  barrier();
+  float tot = 0; for (uint c = 0; c < 52u; c++) tot += cs[c];
+  tot *= 0.5;
+  uint i = gl_WorkGroupID.y * WG + ID;   // je Gruppe nur ein Stueck der Haende: wenige, aber teure Knoten
+  if (i < nT) {
+    uint h = hs[hT + i];
+    float o = 0;
+    if (!blocked(n, h)) {
+      uint row = (n.idx * nT + i) * nO; float e = 0;
+      for (uint j = 0; j < nO; j++) e += rr[j] * float(uint(eq[row + j]));
+      int j = sameOf(h);
+      o = n.f0 * e - n.f1 * (tot - cs[c1of(h)] - cs[c2of(h)] + (j >= 0 ? rr[j] : 0.0));
+    }
+    val[n.vs * nT + i] = o;
+  }
+}

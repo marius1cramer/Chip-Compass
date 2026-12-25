@@ -1,69 +1,244 @@
-# Übergabe: Chip Compass, früher Poker-Trainer (Preflop-Charts, Drill, Postflop-Solver)
+# Übergabe: Chip Compass, früher Poker-Trainer (Preflop-Charts, Drill, Turnier/ICM, Postflop-Solver)
 
-> **Ab Version 50: neue Architektur.** Abschnitt 0 beschreibt das native PC-Programm (C++) und den neuen Postflop-Solver. Die Abschnitte danach beschreiben die Oberfläche und die Preflop-Charts, die weiter gelten.
-
-Stand: 23.11.2026, Version 72 (All-in-Spieler blau, Einsatz rot; Verlaufsleisten: neuester Spot links, je 16; All-in gegen Kurzstack-All-in korrekt bewertet; Leiste „Letzte Spots“ nach Preflop/Postflop getrennt; kein Windows-Fehlerfenster, Absturzstelle im Protokoll, Neu-Rechnen statt Faustregel; ein dauerhafter Solver-Thread statt Thread je Rechnung; Wächter startet nach Absturz neu; ohne Konsolenfenster; Bibliothek bis 50.000, gemeisterte Spots werden ersetzt; Spot-Bibliothek mit Tags; hängender Dringend-Zähler behoben; Wartezeiten im Drill beim Weiterspielen behoben; Fehlerprotokoll, Speicherstau bei pausierten Vorausrechnungen behoben; Freizeit-Tisch als Spielart im Spielen-Tab, Spielertypen verdeckt; Freizeit-Tab mit Multiway-Simulation, Lösungen dauerhaft gespeichert; bessere Kernauslastung am gebündelten Flop; Drill-Hände „zu Ende gespielt“ zählen als Hände; Drill sortiert Spots mit nur einem Ausreißer aus; neue Version löst laufende alte ab; Vorausrechnung ab Programmstart mit Prioritäten im Server; Preflop-Charts dominanz- und positionskonsistent; Vorausrechnung von Drill-Spots, Verlaufsleiste auch im Spielen-Modus, gespeicherte Drill-Auswahl; natives C++-Programm mit vollem Postflop-Solver, kalibrierte Preflop-Charts; EV-Zeilen bei allen Spots; Referenz-Charts mit begrenzter EV-Anpassung, EV-Bewertung auch für kleine 3-Bets, Markierung kurzer Stacks).
-Dieses Dokument richtet sich an ein anderes LLM oder einen Entwickler, der das Projekt weiterführt.
+Dieses Dokument richtet sich an ein anderes LLM oder einen Entwickler. Teil A beschreibt den heutigen Stand (seit Version 137 neu geordnet),
+Teil B sind die Änderungen je Version (neueste oben), Teil C sind fachliche Einzelheiten (Charts, Bewertung, Wünsche des Nutzers).
+In den Abschnitten zu Version 136 und älter stehen noch die alten Dateinamen, die Übersetzung steht in A.6.
 
 ---
 
-## 0. Architektur ab Version 50 (natives PC-Programm)
+## A. Aufbau seit Version 137
 
-Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Rust-Windows-Bausteine in der Build-Umgebung gesperrt sind; daher **C++17**, gebaut mit MinGW (`x86_64-w64-mingw32-g++-posix`, statisch, nur Windows-System-DLLs).
+### A.1 Ordner
 
 ```
-/home/claude/pt/
-  core/cards.hpp      Karten (Rang*4+Farbe, Rang 0=2 … 12=A) und 7-Karten-Bewertung
-  core/solver.hpp/.cpp  Postflop-Solver: Discounted CFR (α=1,5, β=0,5 als Faktor, γ=2) auf vollem Baum ab beliebigem Spot
-  app/main.cpp        Programm: HTTP-Server 127.0.0.1:8377, SQLite (state/hands/decisions), Solver-Jobs, Browserfenster
-  app/json.hpp, app/sqlite3.[ch]  Fremdbibliotheken (nlohmann/json, SQLite-Amalgamation)
-  tools/embed.py      bettet ui/index.html (PC-Variante aus build.py) in die Exe ein
-  tools/bench.cpp     Solver-Test (Konvergenz, Zeit, Speicher)
-  tools/calib.cpp, scenarios.js, eqr_table.py   Kalibrierung der Preflop-Realisierung
-  build.sh            baut build/poker-trainer.exe (Windows) und build/poker-trainer (Linux, zum Testen)
+build.py            baut alles nach out/ (Aufruf und Werkzeuge stehen oben in der Datei)
+web/                Oberfläche, Vanilla JS ohne Framework
+  index.html        Gerüst mit den Ansichten; <!-- @css … -->, <!-- @js … -->, <!-- @data … --> sagen, was in welcher Reihenfolge hineinkommt
+  bundle.py         setzt daraus die eine HTML zusammen (Browser-Fassung; build.py macht daraus auch die Fassung für PC und Handy)
+  css/              grundlagen, layout, tabellen, bereiche, handy-lite
+  data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json (alles gerechnet, nicht von Hand ändern)
+  js/engine/        Rechnen ohne Oberfläche: ranges (Charts und Zugriff), preflop-ev, preflop-kalt (Cold-Spots), kurzstack (Push/Fold, 15–39 bb),
+                    postflop-solver (Browser-Ersatz), population
+  js/app/           Oberfläche: basis (Karten, Tisch, Hilfen), navigation, einstellungen, bewertung, spielen, postflop (gemeinsamer Ablauf ab dem Flop),
+                    postflop-optionen, drill-* (Auswahl, Preflop, Postflop, 3-Wege), solver-anbindung, spot-bibliothek, verlauf, charts, statistik,
+                    fehlerstatistik, hud, gegner-range; Unterordner freizeit/, icm/, review/
+  js/pc-start.js    nur PC und Handy: Verbindung zum Programm (Speichern, nativer Solver)
+  pwa/, logo/       installierbare Browser-App, Logo-Generator
+native/             Programm in C++17 (Windows, Linux zum Testen, Android)
+  Makefile          Linux und Windows, je Datei ein Objekt
+  app/              main (Start), http, api (Adressen), jobs (Warteschlange, Prioritäten), solve_hu / solve_3way (Auftrag lesen, rechnen),
+                    gpu_guard (Absturzschutz Grafikkarte), db, library (Spot-Bibliothek), platform (Windows/Linux/Android), version.hpp
+  core/             cards, cfr.hpp (gemeinsame Bausteine), solver.cpp (Rechnen), solver_tree.cpp (Baum), solver_population.cpp, solver3 (3-Wege), gpu
+  android/          build_apk.sh, MainActivity (Oberfläche), SolverProcess (startet das Programm), res/, Keystore (privat!)
+werkzeuge/          Rechnungen, die Daten für web/data liefern
+  app.js            lädt web/js in Node, alle Werkzeuge rechnen damit genau wie die App
+  charts/           modell.js (Chart-Modell, früher refs.js), rechnen.js, pruefen.js, dominanz.js
+  icm/              loesen.js, rechnen.js, uebernehmen.js, protokoll_pruefen.js (rechnet ein Prüfprotokoll der App nach)
+  kalibrierung/     messen.sh/.cpp, szenarien*.js, tabelle.py (schreibt realisierung.json), daten/ (Messwerte)
+  spot_paket.py     Spot-Bibliothek für das Handy vorrechnen
+tests/              run.py (startet alle), cc.py (gemeinsame Hilfen), seite/, programm/, solver/, daten/
 ```
-`python3 build.py` (im Quellordner) erzeugt jetzt die PC-Variante der HTML, kopiert sie nach `pt/ui/index.html`, ruft `pt/build.sh` und packt `poker-trainer-pc.zip` (nur Exe + LIESMICH). Python wird beim Nutzer nicht mehr gebraucht.
 
-**Solver-Kern**
-- Baum ab dem aktuellen Spot: Wurzel-Optionen kommen aus der Oberfläche (`opts`), danach Bet-Größen je Street aus `configFor` (River: 33/75/125 % + Raise 75 %; Turn: 50/100 % + Raise 75 %; Flop: 33/75 %, Raise nur All-in). All-in immer zusätzlich, Bets ≥ 67 % des Reststacks werden All-in.
-- Chance-Knoten: alle Turn- und River-Karten. Flop „Normal“: Turn-Karten gleichen Rangs werden gebündelt, wenn ihre Farbe auf dem Board höchstens einmal liegt (Gewicht = Anzahl, Farbe rotiert je Rang, Normierung je Hand). Ca. 4× schneller; Range-Strategie praktisch gleich, je Einzelhand im Mittel ~0,7 bb Abweichung bei 10 bb Pot. „Genau“: alle 49.
-- Endknoten: Fold (Blocker per Inklusion-Exklusion), Showdown (vorsortiert je River-Board, Sweep mit Kartenblockern), All-in vor dem River über vorberechnete Equity-Matrizen.
-- Speicher: Regrets und Strategiesummen als int16 mit Skalierung je Knoten. Thread-lokaler Arena-Speicher in der Rekursion, OpenMP über die oberste Chance-Ebene.
-- Exploitability (Best Response) als „Abstand zu GTO in % vom Pot“; Ziel und Zeitbudget je Street (River 2,5 s/0,3 %, Turn 8 s/0,5 %, Flop 15 s/1 %; Faktor `SET.solverT`).
-- Messwerte (2 Kerne hier): River ~0,05 s, Turn ~2–5 s, Flop gebündelt ~0,3 s/Iteration, voll ~1,3 s/Iteration (je nach Optionen und Ranges).
+Alle JS-Dateien werden zu einem Skript zusammengesetzt und teilen sich einen Namensraum: kein import/export, die Reihenfolge in `index.html` zählt
+für alles, was beim Laden sofort läuft.
 
-**API** (nur lokal, POST braucht Origin/Content-Type wie bisher)
-- `POST /api/solve` {board, pot, stack:[du,er], bet:[du,er], raises, heroIP, checked, opts:[{a,amt,to}], H0:[[c1,c2,w]], H1, hero:[c1,c2], budgetMs?, target?, quality} → {id, nodes, mb, hands}
-- `GET /api/result?id=&mode=now|final|stop` → {freq[], ev[] (Hand des Spielers am Zug, bb relativ zu jetzt), strat[Aktion][Eingabe-Hand], expl, it, ms, done}
-- `POST /api/stop`, `GET /api/info` {native, threads, version}; `/api/state`, `/api/log` wie bisher (Tabelle decisions jetzt mit `ev_loss_bb`).
-- Ein Solve gleichzeitig (alle Kerne); neuer Solve stoppt laufende; Speicher wird nach Abschluss sofort freigegeben; zu wenig RAM → Fehlermeldung, Oberfläche fällt auf den JS-Solver zurück.
+### A.2 Bauen
+```
+cd web && npm install                 einmalig (Schriften)
+python3 build.py ui                   out/chip-compass.html und die Fassung für PC/Handy
+python3 build.py linux                native/build/chip-compass (für die Tests)
+python3 build.py                      zusätzlich PC-Zip, APK und Quellcode-Zip nach out/
+```
+Welche Programme nötig sind, steht oben in `build.py` und `native/android/build_apk.sh`. Die Spot-Bibliothek fürs Handy
+(`native/android/assets/spot-paket.db`, 124 MB) liegt nicht im Quellcode-Zip: aus der letzten APK holen
+(`unzip chip-compass.apk assets/spot-paket.db -d native/android`). Ohne sie ist die APK nur etwa 1,5 MB statt 40 MB groß und das Handy muss alles selbst rechnen.
+Windows lässt sich hier nur bauen, nicht starten (Wine läuft in der Umgebung nicht).
 
-**Oberfläche**: `startSolve` nutzt bei `window.ptNative` (gesetzt im BOOT-Skript über `/api/info`) `startSolveNative`: alle Kombos mit echtem Gewicht (statt Sampling), Gegner-Solves mit eigenem Budget `NVBUDGET`, Ranges werden nach der Lösung eingegrenzt wie bisher. `STREETM` nativ `[1.2,1.1,1]`, der C-Bet-Ausgleich entfällt. Einstellungen „Solver am Flop“ (Normal/Genau) und „Rechenzeit“ nur im PC-Programm sichtbar.
+### A.3 Tests
+`python3 tests/run.py` startet alles, `python3 tests/run.py seite|programm|solver` einen Teil, `python3 tests/run.py icm_ft hud` einzelne Tests.
+Jeder Test bekommt einen eigenen Netzraum und einen leeren Datenordner, mehrere laufen gleichzeitig (`-j`). Ein älterer Stand lässt sich mit
+`--html` und `--exe` prüfen. Nicht mehr gleichzeitig starten, als der Rechner Kerne hat: Die Tests spielen echte Hände und warten auf den Solver,
+bei Überlast laufen sie in Zeitgrenzen.
 
-**Preflop-Kalibrierung (v50)**: `tools/scenarios.js` erzeugt aus den Charts 5 Szenarien (SRP BB–BTN 100/40 bb, SRP LJ–BTN, 3-Bet-Pot BB–BTN und CO–BTN), `build/calib` löst je 16 Flops (gebündelt, 60–80 Iterationen, 1–5 % Exploitability) und summiert je Handklasse EV und Equity × Pot; `tools/eqr_table.py` macht daraus `calib/eqr.json` (Realisierung je Rolle: srp_ip = Caller in Position, srp_ip_opener, srp_oop, srp40_*, p3_ip, p3_oop), `tools/apply_eqr.py` setzt die Tabelle als `EQR_T`/`eqrMeas` in `sv/refs.js` (`R` = Messwert, bei wenig Daten zur Schätzung `Rheur` gezogen, K=3) und in die App (`realz`/`realzHeur`). Laufzeit gesamt ~80 min auf 2 Kernen. Ergebnis: IP-Caller Ø 1,01, IP-Eröffner Ø 1,21, OOP Ø 0,86 (SRP 100 bb); 3-Bet-Pot IP 1,08 / OOP 0,92. Danach `node sv/runrefs.js` + `insert_pre.py`. Beispiele 9-max 100 bb: BTN gegen UTG 3-Bet 5 %, Call 4 % (KTs, QJs, JTs, T9s, 33–88); BB gegen BTN 16 % / 39 %.
+### A.4 Daten neu rechnen
+- Charts: `node werkzeuge/charts/rechnen.js [Stacks] [Spieler]` (`--pruefen` vergleicht nur mit den vorhandenen Daten), danach `node werkzeuge/charts/dominanz.js` (0 Verstöße) und `node werkzeuge/charts/pruefen.js`.
+- Realisierung: `werkzeuge/kalibrierung/messen.sh`, dann `python3 werkzeuge/kalibrierung/tabelle.py`, danach die Charts.
+- ICM-Situationen: `node werkzeuge/icm/rechnen.js <Teil> <Teile>` (mehrere Teile gleichzeitig), dann `node werkzeuge/icm/uebernehmen.js`. Alte Situationen `pb…` lassen sich nicht bitgleich
+  nachrechnen (Stacks wurden damals anders gemischt), maßgeblich ist `web/data/icm-situationen.json`.
 
-**Tests**: Wine läuft in dieser Umgebung nicht (stürzt schon bei „Hallo Welt“ ab). Getestet wird die Linux-Version aus demselben Code (Playwright gegen `build/poker-trainer`); Windows-spezifisch sind nur Sockets, Programmpfad und Browserstart. Unter Linux ignoriert das Programm SIGPIPE.
+### A.5 Arbeitsablauf für eine Änderung
+1. In `web/js`, `web/css` oder `native` ändern, Test dazu in `tests/` ergänzen.
+2. `VERSION` in `native/app/version.hpp` erhöhen, unter Teil B „### Neu in Version N (…)“ ganz oben eintragen.
+3. `python3 build.py ui linux`, passende Tests, dann `python3 build.py`.
+4. Prüfen: `/api/info` zeigt die neue Version, APK etwa 40 MB, Quellcode-Zip ohne `*.db`.
+5. Nie ins öffentliche Repo: `native/android/poker-trainer.keystore`, `*.db`.
+Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `pokertrainer-*` im localStorage, `poker_trainer.db`, `POKER_*`, `libpokertrainer.so`.
 
+### A.6 Wo ist was hingekommen
+| bis Version 136 | ab Version 137 |
+|---|---|
+| `web/chip-compass.html` (alles in einer Datei) | `web/index.html`, `web/css`, `web/js`, `web/data` |
+| `web/build.py`, `native/build.sh` | `build.py`, `native/Makefile` |
+| BOOT-Skript in build.py | `web/js/pc-start.js` |
+| `native/app/main.cpp` | `native/app/*.cpp` |
+| `web/sv/refs.js`, `runrefs.js`, `rundeep.js`, `insert_pre.py` | `werkzeuge/charts/modell.js`, `rechnen.js` |
+| `web/sv/chk_dom.js`, `tests3/t_stimm.py` | `werkzeuge/charts/dominanz.js`, `tests/seite/chart_stimmigkeit.py` |
+| `web/sv/icm_engine.js`, `icm_solve.js`, `insert_icm.py`, `icm_check.js` | `web/js/app/icm/engine.js`, `werkzeuge/icm/*` |
+| `native/tools/calib.cpp`, `eqr_table.py`, `apply_eqr.py`, `native/calib/` | `werkzeuge/kalibrierung/` |
+| `native/tests3/t_*.py` | `tests/seite`, `tests/programm`, `tests/solver` |
+| `web/sv/pre.js` (alter Chart-Solver), Study-Ansicht im Solver | entfernt (unbenutzt) |
 
+---
 
+## B. Änderungen je Version
 
+### Neu in Version 137 (Code neu geordnet, nichts am Verhalten geändert)
+Wunsch des Nutzers: „kannst du die gesamte software refactorn“. Aufbau siehe Teil A.
+- Oberfläche: eine Datei mit rund 4.500 sehr langen Zeilen in Module zerlegt, die Riesenfunktionen (`playHand`, `postflop`, `newDrill`, Review) aufgeteilt, doppelter und unbenutzter Code entfernt.
+- Programm: `main.cpp` und Solver in Bausteine zerlegt, gemeinsame CFR-Bausteine in `core/cfr.hpp`. Unbenutztes (Study-Ansicht, Chance-Sampling) entfernt.
+- Bau, Tests und Rechen-Werkzeuge je an einem Ort, ohne feste Pfade.
+- Einzige Verhaltensänderung: kaputte Anfragen an das Programm (ungültige Zeichen, zu kurze Listen) geben eine Fehlermeldung statt eines Absturzes.
+- Geprüft gegen Version 136: 29 aufgezeichnete Abläufe der Oberfläche gleich, Solver-Antworten (River, Turn, Flop, 3-Wege; PC und Handy-Fassung) Zahl für Zahl gleich, Rechenzeit gleich, Charts nachgerechnet gleich.
+- Falle: `Discount` im Solver als Wert übergeben, nicht als Referenz (Referenz kostet 9 bis 17 % Tempo).
 
+### Neu in Version 136 (Turnier-Drill: Street wählbar)
+Wunsch des Nutzers: im Drill auch mit „Turnier (ICM)“ die Street wählen (bisher nur Preflop).
+- Neue Auswahl `ICMS().st` (`pre`, `0`, `1`, `2`; Standard Preflop). Ohne Preflop sind „Preflop-Spots“ und „Nur knappe Hände“ ausgeblendet.
+- `icmDeal()` teilt aus, bis nach den ICM-Strategien ein Pot zu zweit den Flop erreicht; `icmDrillPost()` nutzt `postflop()` mit `mode:'i'`, `icm` und `drill:{street}`. Streets davor spielt der Computer, Spots ohne echten Fehler werden übersprungen.
+- `icmPrefill()` rechnet 6 Spots voraus (Karten und Startwert gemerkt, dadurch gleicher Ablauf und fertige Lösung im Programm).
+- Statistik `i` füllt jetzt alle Streets, Serie über alle Streets (`ST.is`); Population-Exploits gelten nie mit ICM.
+- Test: `tests3/t_icm_street.py` (Browser und Programm, danach `sv/icm_check.js`).
 
+### Neu in Version 135 (Drill blieb nach verdrängter Rechnung hängen)
+Gefunden im Prüfprotokoll des Nutzers (`r0.ev is not iterable`, 2-mal im Drill ab dem Flop).
+- Eine neue dringende Rechnung stoppt alle laufenden dringenden. War die gestoppte noch nicht begonnen, kam eine leere Antwort (`{done:true}`), der Drill brach ab und blieb bei „Solver prüft den Spot …“ stehen. War sie begonnen, galt das unfertige Ergebnis als fertig.
+- `/api/result` meldet jetzt `error` (nichts gerechnet) bzw. `pr:true` (vorzeitig gestoppt); `startSolveNative` wirft dann einen Fehler, und Spot-Prüfung, Bewertung und Gegner rechnen einmal neu (nicht für beendete Hände, `dead()`).
+- Test: `tests3/t_abbruch.py` (`ART=leer` / `ART=echt`, mit `ALT_HTML` lässt sich der alte Fehler nachstellen).
 
+### Neu in Version 134 (wechselnde Auszahlungen, Satellites)
+Wunsch des Nutzers: bei jedem Spot eine andere Auszahlungsstruktur, dazu Satellites mit 5 bis 25 gleich viel werten Tickets, und ein Vergleich mit einem Open-Source-ICM-Tool.
+- 72 neue Situationen `zz…` mit je eigener, gewürfelter Auszahlung (`rndPay()` in `sv/icm_solve.js`: 45 bis 900 Spieler, 10 bis 18 % bezahlt, Steilheit und Mindestpreis zufällig) und 42 Satellites `sa…` (5 bis 25 Tickets, jede Zahl zweimal, 1 bis 5 Spieler vor dem Ende). Die Auszahlung steht in der Situation selbst (`pv`), nicht in `icm_pays.json`. Vorgerechnet, nicht im Spiel gewürfelt: Eine Preflop-Lösung dauert bis zu 30 s.
+- `icmPick()` nimmt nie zweimal hintereinander dieselbe Auszahlung (`icmLast`).
+- Neue Phase „Satellite“ (`sat`), neue Preisverteilung „Zufällig“ (`zz`); alte Einstellungen werden einmal ergänzt (`v134`). Der Filter „Preisverteilung“ gilt nicht für Satellites.
+- Auszahlungstabelle ab 13 Zeilen dreispaltig (`ptg3`), damit am Laptop nichts zu scrollen ist.
+- 1 bb im Satellite = Durchschnittswert eines Big Blinds im Turnier (`icmFlat`/`icmBB`), denn für einen großen Stack ist ein weiterer Big Blind fast nichts wert. Verlust zusätzlich in Prozent von einem Ticket.
+- Vergleich mit Open Source: `@poker-apprentice/icm-calculator` 1.0.0 (npm, MIT) und `Roadplaslicer/poker-icm-calculator` (GitHub, Python). Bis 21 Spieler exakt gerechnet, größte Abweichung unter 0,0001 Buy-ins; größere Felder nur per Simulation, Unterschiede im Rahmen des Zufallsfehlers. Aufruf der npm-Fassung: Preise vorher mit 1.000.000 malnehmen, sie rundet auf Cent.
+- Die Stacks der 104 alten Situationen in `icm_out.json` sind teils anders gemischt als `icm_solve.js` sie heute erzeugt; maßgeblich ist `icm_out.json`.
+- Situationen, die pendeln (z. B. `zz28`, `sa30`), laufen mit 20000 statt 2500 Durchgängen (Liste in `icm_solve.js`).
+- Tests: `tests3/t_icm_sat.py`.
 
+### Neu in Version 133 (Tab „ICM“, ICM auch ab dem Flop)
+Wunsch des Nutzers: im Tab „Spielen“ keine Cash-Game-Auswahl mehr, Tab heißt „ICM“; Chip-EV übt er im Drill. Und: prüfen, ob wirklich mit ICM entschieden wird.
+- Am PC heißt der Tab „ICM“ (Adresse weiter `#spielen`), `icmPOn()=icmPC()`; Auswahl Cash/Turnier und Freizeit-Tisch sind dort ausgeblendet. Handy und schmales Fenster unverändert „Spielen“ mit Cash Game. Drill-Auswahl heißt „Chip-EV (Cash)“ / „Turnier (ICM)“.
+- **Bis Version 132 rechnete der Solver ab dem Flop in Chips.** Jetzt mit ICM: `icmUtil()` erzeugt je Spieler eine Tabelle (129 Stützstellen) „Endstack → Preisgeld in bb“, `/api/solve` nimmt sie als `icm` [am Zug, Gegner], `Spot::util`/`Solver::val` werten damit Fold, Showdown und All-in (Prozessor und Grafikkarte; Browser-Solver ebenso). Abstand zu GTO dann Best Response minus eigener Wert (`profileValue`), weil das Spiel kein Nullsummenspiel mehr ist.
+  Einschränkung: Split Pots bei All-in vor dem River zählen als halber Gewinn (Equity-Matrix), am River genau.
+- Anzeige: nötige Equity ab dem Flop mit ICM (`callReq`), Vergleich zu Chips in der Bewertung.
+- Prüfung Preflop: 223.080 Call/Fold-Entscheidungen am Final Table mit eigener ICM- und Equity-Rechnung (Python/C) nachgerechnet, EV im Mittel 0,05 bb auseinander (Zufallsfehler der Equity).
+- Sehr selten erreichte Spots (Gegenspiel auf Züge unter 1 %) sind nicht ausgelernt. Einzeln nachlernen macht das Gleichgewicht schlechter (getestet, verworfen); nur die Anzeige wird bereinigt.
+- Tests: `tests3/t_icmpost.cpp` (River mit bekannter Lösung), `t_gpu.cpp` mit ICM-Fällen, `sv/icm_check.js` prüft die nötige Equity ab dem Flop.
 
+### Neu in Version 132 (Tabelle „Je Street“ nach Spielerzahl)
+Wunsch des Nutzers: die Tabelle mit Trefferquote und EV-Verlust je Street nach den Gruppen aufteilen.
+- Über der Tabelle „Je Street“ (Spielen, Drill, Freizeit-Tisch) Auswahl „Spieler“: Alle, 9, 8–6, 5–3, 2 (`SET.decN`, `SZL`, `hudTable`). Gruppen werden aus `LOG` gerechnet, seit dem letzten Zurücksetzen; kombinierbar mit letzte 100/500.
+- Am PC hat jetzt auch der Drill Turnier (ICM) diese Tabelle (nur Preflop gefüllt).
+- Verdeckte Drill-Hand („Bewertung am Ende“): `__dFreeze` merkt Zeit und Stand vom Handbeginn, die Umschalter wirken dort jetzt auch, ohne die laufende Hand zu verraten.
+- Test: `tests3/t_jestreet.py`.
 
+### Neu in Version 131 (Statistik nach Spielerzahl filtern)
+Wunsch des Nutzers: Statistik nach Full Ring (9), 8–6 und 5–3 Spielern filtern; dazu Heads-up (2).
+- Neue Zeile „Spieler am Tisch“ (`#s-sz`, `SV.sz`, `szOf`, `szOk`), wirkt auf Übersicht, Preflop, Postflop und HUD (auch „Je Street“ und Hand-Historien).
+- Postflop-Züge speichern jetzt ebenfalls die Spielerzahl `n`. Ältere bekommen sie beim Start vom zeitlich nächsten Eintrag derselben Quelle (`logFillN`, höchstens 10 Minuten entfernt, Kennzeichen `nz`), sonst zählen sie nur unter „Alle“.
+- Review speichert die echte Spielerzahl der Hand (vorher mindestens 6, weil die Charts dort beginnen); alte Review-Einträge behalten 6.
+- Test: `tests3/t_spielerzahl.py`.
 
+### Neu in Version 130 (Final Table mit 2 bis 8 Spielern)
+Wunsch des Nutzers: auch Final-Table-Spots, wenn nur noch 2 bis 8 Spieler übrig sind.
+- `TABLES` kennt jetzt 2 bis 5 Spieler (nur für Turniertische; Cash Game weiter 6 bis 9). Heads-up: SB = Dealer, preflop zuerst, ab dem Flop in Position (`postflop`, `icmTree`).
+- Je Verteilung Situationen mit 8, 7, 6, 5, 4, 3 und 2 Spielern, zusammen 104. Auswahl „Spieler am Final Table“ (`SET.icm.fn`); `icmPick()` zieht erst Phase, dann Gruppe.
+- Heads-up hat eigene Schätzwerte (`ICM_HU`, `ICM_HUL`), abgeglichen mit https://poker.academy/blog/post/how-to-play-heads-up-poker-in-tournaments. Mit 2 Spielern
+  ist ICM dasselbe wie Chips, es gibt keinen ICM-Druck.
+- Test: `tests3/t_icm_ft.py`.
 
+### Neu in Version 129 (ICM-Prüfprotokoll, alle Stacks sichtbar)
+Wunsch des Nutzers: ein Protokoll nur für ICM zur Funktionsprüfung; am Turniertisch alle Stackgrößen sehen, auch wenn nur ab dem Flop gespielt wird.
+- Turniertisch (`T.rk` gesetzt): gefoldete Sitze zeigen weiter ihren Stack (weiß auf dunkel) statt „Fold“.
+- `ICMLOG` in `icm_ui.js`: jede Turnierhand aus Spielen und Drill mit Situation, Karten, Lösung, EVs, Bewertung, Postflop-Entscheidungen (`ctx.trace` in
+  `postflop`), Verlauf und Ergebnis, dazu Programmfehler. Nur localStorage (`chip-compass-icmlog`, ohne `pokertrainer`-Vorsatz, damit es nicht in die Datenbank geht),
+  höchstens 300 Einträge. Speichern und Leeren im Zahnrad der Turnier-Auswahl unter „Prüfprotokoll“.
+- Nachrechnen: `node sv/icm_check.js <datei.json>` (ICM am Final Table mit eigener exakter Formel, eigener Showdown-Vergleich, Chips, EVs, Bewertung).
+- Test: `tests3/t_icm_log.py`.
 
+### Neu in Version 128 (Turnier: nur ab dem Flop, Auszahlungsschlüssel)
+Wunsch des Nutzers: Auszahlungsschlüssel aus dem Internet statt der Tabelle aus seinem Bild, und im Turnier nur ab dem Flop spielen können.
+- „Nur ab dem Flop spielen“ in der Turnier-Auswahl von „Spielen“ (`data-iflop`, gleiche Einstellung wie im Cash Game: `SET.L.s.flop`). `icmPlay(keep)`: solange `AUTO`
+  an ist, zieht der Computer deine Aktion nach Häufigkeit, zeichnet und zählt nichts und teilt still neu aus, bis ein Flop erreicht ist.
+- Verteilung `gg` entfernt. Neu `f3` und `f5`: offizieller Auszahlungsschlüssel des Foxwoods Casino (Prozent vom Preistopf nach Teilnehmerzahl), gerechnet mit
+  300 und 500 Spielern, Buy-in ohne Gebühr. Jetzt 8 Verteilungen, 56 Situationen; Kennungen heißen Verteilung + Nummer (`f50` = f5, Nr. 0).
+- `icm_solve.js` rechnet auf Wunsch nur einzelne Verteilungen (4. Argument), `insert_icm.py` ersetzt nur die neu gerechneten.
+- Turnier: alle Knöpfe in einer Reihe, damit die Leiste den eigenen Stack nicht verdeckt.
 
+### Neu in Version 127 (Turnier auch in „Spielen“, echte Preisverteilungen)
+Wunsch des Nutzers: Turnier (ICM) auch im Tab „Spielen“ mit denselben Einstellungen wie im Drill, dazu die Preisverteilung als Tabelle in
+Vielfachen vom Buy-in und 4 bis 8 echte Verteilungen. Das Ganze **nur am PC** (`icmPC()`: Fenster ab 1000 px und nicht Android).
+- Umschalter `#p-game` (`SET.icm.onP`), Drill `#d-game` (`SET.icm.on`). Phase, Preisverteilung und eigener Stack gelten für beide gemeinsam.
+  Die Auswahl (`#d-icmsel`, `#p-icmsel`) baut `icm_ui.js` aus `ICM_CH`.
+- `icmPlay()`: ganze Hand; preflop alle nach den ICM-Strategien, Bewertung über `icmNode()` (gemeinsam mit dem Drill). Ab dem Flop `postflop()`
+  mit `mode:'t'`, **in Chips, ohne ICM**. Am Ende steht der Wert des Stacks in Buy-ins vorher und nachher. Statistik getrennt: Modus `'t'`.
+- Tischgröße hängt jetzt an der Hand (`T.seats.length`) in `renderTable`, `sitHTML`, `runout`, `showdown`, `postflop`, nicht mehr am globalen `N`.
+- `sv/icm_pays.json`: 7 Verteilungen (Tabelle aus dem Bild des Nutzers, 6 Ergebnislisten von cardplayer.com), Preise durch den Buy-in inklusive
+  Gebühr geteilt. Annahmen: Tabelle aus dem Bild mit 1 T$ = 1 Buy-in; WSOP Online 2024 mit 141 statt 144 Plätzen (passt zum Preistopf); 50/50: die Zahl der 1.500-$-Plätze
+  (118 bis 281) ist aus dem Preistopf errechnet. `icm_solve.js` rechnet je Verteilung 7 Situationen (49 zusammen), Feld `pk`.
+- Tests: `tests3/t_icm_play.py` neu, `t_icm.py` angepasst.
 
+### Neu in Version 126 (Drill „Turnier (ICM)“)
+Wunsch des Nutzers: Final Table, Bubble und „im Geld, 50 bis 9 übrig“ mit ICM trainieren, die Turniersituation (Durchschnitts-Stack, Platz
+nach Chips) gut sichtbar.
+- Umschalter „Cash Game / Turnier (ICM)“ im Drill (`#d-game`, `SET.icm`). Eigene Auswahl (`#d-icmsel`): Phase, Spot-Art, eigener Stack. Statistik
+  getrennt vom Cash-Drill: Modus `'i'` in `ST.sb`, `ST.hb` und `LOG`. Nur Preflop; „Hand zu Ende spielen“ gilt im ICM-Drill nicht.
+- Kopf über dem Tisch (`icmHead`, steckt im Tisch-HTML, damit der Rückblick stimmt), Platz im Turnier an jedem Sitz (`T.rk`).
+- `sv/icm_engine.js`: `icmModel` = Malmuth-Harville als Integral über Exponentialzeiten (Trapez in ln t, 70 Stützstellen, gegen die exakte
+  Teilmengen-Formel ≤ 1e-5 Buy-ins), andere Tische einmalig vorverrechnet, ~0,05 ms je Bewertung. `icmTree`/`icmPass`/`icmSolve`: Spielbaum
+  Open (Raise/All-in, SB auch Limp) → genau ein Antwortender (Call/3-Bet/All-in) → Eröffner (Fold/Call/All-in) → Call/Fold. 4-Bet immer All-in,
+  1 bb Ante vom BB. Zuschauer bekommen ihren ICM-Wert, wenn andere aufeinandertreffen. Spieler hinter dem Antwortenden nur als Risiko
+  (`ICM_WAKE`, `ICM_SQ`). Lösung mit CFR+ (Mehrspieler, kein Beweis für ein Gleichgewicht; nachgemessen: je Spot-Art im Mittel ≤ 0,001 bb
+  Abweichung, gegen 3-Bets bis 0,045 bb).
+- Annahmen, die geschätzt sind: Wert gecallter Pots (`ICM_SL/OF/SLO/OFO`, Streuung in `flat`). Eingestellt so, dass 30 bb in Chips (ohne ICM)
+  Opens von UTG 18 %, CO 34 %, BTN 40 % ergeben; die Vergleichswerte kamen aus dem Gedächtnis, nicht aus einer Quelle.
+- 40 Situationen in `sv/icm_solve.js` (Beispielturnier 360 Buy-ins, 50 bezahlt). Neu rechnen: `for p in 0 1 2 3: node sv/icm_solve.js $p 4 2500`
+  (zusammen ~6 min auf 4 Kernen), dann `python3 sv/insert_icm.py <html>`; das setzt auch Änderungen an `icm_engine.js`/`icm_ui.js` ein. Diese beiden
+  Dateien sind die Quelle, nicht der Block in der HTML.
+- EV-Verlust in bb = Preisgeld-Verlust geteilt durch den ICM-Wert von 1 bb im eigenen Stack.
+- Test: `tests3/t_icm.py`. Offen: ICM ab dem Flop, eigene Stacks/Auszahlungen eingeben, ICM-Charts zum Nachschlagen.
 
+### Neu in Version 125 (PC: Platz besser genutzt)
+- Am PC (ab 1000 px, nicht in der Handy-Ansicht) steht die Tabelle „Je Street“ nicht mehr über dem Tisch, sondern als Kasten oben in der
+  Seitenspalte (`#p-stbox`, `#d-stbox`; `stats()` entscheidet über `DESK = matchMedia('(min-width:1000px)')`). Aufgeklappt schiebt sie
+  den Tisch nicht mehr nach unten.
+- Tischgröße richtet sich nach der Fensterhöhe: `max-width:min(900px, (100vh − 500px) · 1,5)`, mindestens 420 px. So liegen die eigenen
+  Karten nie unter der Aktionsleiste.
+- Tests: `tests3/t_platz.py` (2030×1215, 1600×900, 1366×768), `t_bedienung.py` und `t_decr.py` auf den neuen Ort angepasst.
+- Baut auf Version 124 (Grafikkarte) auf.
 
-
-
-
-
+### Neu in Version 124 (Grafikkarte)
+Wunsch des Nutzers: Berechnung auf die Grafikkarte. Vorher als eigenständiger Test gemessen (Projektordner `grafikkarten-test/`), Rechner des
+Nutzers: Core Ultra 7 155H, RTX 4070 Laptop. Flop Normal bis 1 %: 28,3 s Prozessor, 4,1 s Karte (6,9-fach); Turn 1,86 s / 0,30 s;
+Flop Genau 60 Durchgänge 49,2 s / 10,2 s. River bleibt auf dem Prozessor (0,04 s, kürzer als die Vorbereitung). AVX2 brachte nichts.
+- `core/gpu.hpp/.cpp`: Vulkan, herstellerunabhängig, `vulkan-1.dll` wird erst beim Start geladen. Gleiches DCFR, gleiches int16-Format und
+  gleicher Baum wie `solver.cpp` (`friend struct GpuSolver`). Ebenenweise statt rekursiv: Reach nach unten (`fwd`), Endknoten (`fold`, `allin`,
+  `show` mit Präfixsummen gesamt und je Karte), Werte nach oben (`own`, `opp`, `chance`). `avg`/`best` ersetzen `fwd`/`own` für
+  `exploitability()`. Große Bäume werden in Gruppen von Karten-Teilbäumen gerechnet (`Chunk`, `SLOT_BYTES`), Abgaben auf ~40 ms begrenzt.
+- `core/gpu/shader/*.comp` → `core/gpu/shaders.sh` → `core/gpu/shaders.hpp` (eingecheckt, glslc nur bei Änderungen nötig). `core/gpu/vk`: Vulkan-Header.
+- `main.cpp`: nur mit `-DCC_GPU` (build.sh, PC). Die Android-App ist unverändert. `gpuWants`: Flop/Turn über 4 MB Solver-Speicher, nur
+  eigenständige Karten. `runJobInner`: `step`/`check`/`fetch`/`release`; fällt die Karte aus, beginnt die Rechnung auf dem Prozessor von vorn.
+  Angehaltene Vorausrechnungen geben die Karte frei und machen später weiter. Wächter-Datei `chip-compass-grafikkarte.tmp`: nach zwei
+  Abstürzen hintereinander während einer Kartenrechnung bleibt die Karte in dieser Version aus.
+- Einstellungen → Für Fortgeschrittene: „Flop und Turn rechnen auf“ (`SET.gpu`, Anfrage `gpu:false`, nicht Teil des Cache-Schlüssels).
+  `/api/info` liefert `gpu` (Name) und `gpuWhy`, Ergebnisse `gpu:true`.
+- Geprüft und verworfen (Idee des Nutzers): River-Karten gleichen Rangs ohne Flush-Möglichkeit bündeln (`Spot::bundleRiver`, im Programm
+  immer aus). 1,7- bis 2,8-mal schneller, Strategie gleich gut, aber auf 5s3sJh bekamen 13–22 % der Hände bei den normalen Bet-Größen eine
+  andere Bewertungsstufe (Rechenrauschen: 2–6 %). Der Nutzer hat sich für exakt entschieden.
+- Tests: `tests3/t_gpu.cpp` (Karte gegen Prozessor), `tests3/t_gpu.py` (ganzes Programm: Kartenfehler, Pause, Absturzschutz). Ohne echte Karte
+  `CC_GPU_SOFT=1` mit Mesa llvmpipe; `CC_NO_GPU=1` schaltet ab, `CC_GPU_FAIL=n` simuliert einen Fehler.
 
 ### Neu in Version 123 (Zeitraum-Filter in der Tabelle „Je Street“)
 - Klick auf „Entscheidungen“ in der Tabelle „Je Street“ (Spielen, Drill, Freizeit, Statistik → HUD) schaltet um:
@@ -479,7 +654,48 @@ Der Nutzer hat die App als neuer Nutzer durchspielen lassen und alle 10 gefunden
 - Kurzname ohne Kartensymbole (`shortHand`): "AK", "85s".
 - Solver-Text auf "Abstand zu GTO etwa x % vom Pot." gekürzt (EV-Zeilen bleiben).
 
-## 1. Worum es geht
+### Stand Version 50 (Umstieg auf das native PC-Programm, zur Geschichte)
+
+Der Nutzer will nur noch ein PC-Programm (Windows). Rust ging nicht, weil die Rust-Windows-Bausteine in der Build-Umgebung gesperrt sind; daher **C++17**, gebaut mit MinGW (`x86_64-w64-mingw32-g++-posix`, statisch, nur Windows-System-DLLs).
+
+```
+pt/
+  core/cards.hpp      Karten (Rang*4+Farbe, Rang 0=2 … 12=A) und 7-Karten-Bewertung
+  core/solver.hpp/.cpp  Postflop-Solver: Discounted CFR (α=1,5, β=0,5 als Faktor, γ=2) auf vollem Baum ab beliebigem Spot
+  app/main.cpp        Programm: HTTP-Server 127.0.0.1:8377, SQLite (state/hands/decisions), Solver-Jobs, Browserfenster
+  app/json.hpp, app/sqlite3.[ch]  Fremdbibliotheken (nlohmann/json, SQLite-Amalgamation)
+  tools/embed.py      bettet ui/index.html (PC-Variante aus build.py) in die Exe ein
+  tools/bench.cpp     Solver-Test (Konvergenz, Zeit, Speicher)
+  tools/calib.cpp, scenarios.js, eqr_table.py   Kalibrierung der Preflop-Realisierung
+  build.sh            baut build/poker-trainer.exe (Windows) und build/poker-trainer (Linux, zum Testen)
+```
+`python3 build.py` (im Quellordner) erzeugt jetzt die PC-Variante der HTML, kopiert sie nach `pt/ui/index.html`, ruft `pt/build.sh` und packt `poker-trainer-pc.zip` (nur Exe + LIESMICH). Python wird beim Nutzer nicht mehr gebraucht.
+
+**Solver-Kern**
+- Baum ab dem aktuellen Spot: Wurzel-Optionen kommen aus der Oberfläche (`opts`), danach Bet-Größen je Street aus `configFor` (River: 33/75/125 % + Raise 75 %; Turn: 50/100 % + Raise 75 %; Flop: 33/75 %, Raise nur All-in). All-in immer zusätzlich, Bets ≥ 67 % des Reststacks werden All-in.
+- Chance-Knoten: alle Turn- und River-Karten. Flop „Normal“: Turn-Karten gleichen Rangs werden gebündelt, wenn ihre Farbe auf dem Board höchstens einmal liegt (Gewicht = Anzahl, Farbe rotiert je Rang, Normierung je Hand). Ca. 4× schneller; Range-Strategie praktisch gleich, je Einzelhand im Mittel ~0,7 bb Abweichung bei 10 bb Pot. „Genau“: alle 49.
+- Endknoten: Fold (Blocker per Inklusion-Exklusion), Showdown (vorsortiert je River-Board, Sweep mit Kartenblockern), All-in vor dem River über vorberechnete Equity-Matrizen.
+- Speicher: Regrets und Strategiesummen als int16 mit Skalierung je Knoten. Thread-lokaler Arena-Speicher in der Rekursion, OpenMP über die oberste Chance-Ebene.
+- Exploitability (Best Response) als „Abstand zu GTO in % vom Pot“; Ziel und Zeitbudget je Street (River 2,5 s/0,3 %, Turn 8 s/0,5 %, Flop 15 s/1 %; Faktor `SET.solverT`).
+- Messwerte (2 Kerne hier): River ~0,05 s, Turn ~2–5 s, Flop gebündelt ~0,3 s/Iteration, voll ~1,3 s/Iteration (je nach Optionen und Ranges).
+
+**API** (nur lokal, POST braucht Origin/Content-Type wie bisher)
+- `POST /api/solve` {board, pot, stack:[du,er], bet:[du,er], raises, heroIP, checked, opts:[{a,amt,to}], H0:[[c1,c2,w]], H1, hero:[c1,c2], budgetMs?, target?, quality} → {id, nodes, mb, hands}
+- `GET /api/result?id=&mode=now|final|stop` → {freq[], ev[] (Hand des Spielers am Zug, bb relativ zu jetzt), strat[Aktion][Eingabe-Hand], expl, it, ms, done}
+- `POST /api/stop`, `GET /api/info` {native, threads, version}; `/api/state`, `/api/log` wie bisher (Tabelle decisions jetzt mit `ev_loss_bb`).
+- Ein Solve gleichzeitig (alle Kerne); neuer Solve stoppt laufende; Speicher wird nach Abschluss sofort freigegeben; zu wenig RAM → Fehlermeldung, Oberfläche fällt auf den JS-Solver zurück.
+
+**Oberfläche**: `startSolve` nutzt bei `window.ptNative` (gesetzt im BOOT-Skript über `/api/info`) `startSolveNative`: alle Kombos mit echtem Gewicht (statt Sampling), Gegner-Solves mit eigenem Budget `NVBUDGET`, Ranges werden nach der Lösung eingegrenzt wie bisher. `STREETM` nativ `[1.2,1.1,1]`, der C-Bet-Ausgleich entfällt. Einstellungen „Solver am Flop“ (Normal/Genau) und „Rechenzeit“ nur im PC-Programm sichtbar.
+
+**Preflop-Kalibrierung (v50)**: `tools/scenarios.js` erzeugt aus den Charts 5 Szenarien (SRP BB–BTN 100/40 bb, SRP LJ–BTN, 3-Bet-Pot BB–BTN und CO–BTN), `build/calib` löst je 16 Flops (gebündelt, 60–80 Iterationen, 1–5 % Exploitability) und summiert je Handklasse EV und Equity × Pot; `tools/eqr_table.py` macht daraus `calib/eqr.json` (Realisierung je Rolle: srp_ip = Caller in Position, srp_ip_opener, srp_oop, srp40_*, p3_ip, p3_oop), `tools/apply_eqr.py` setzt die Tabelle als `EQR_T`/`eqrMeas` in `sv/refs.js` (`R` = Messwert, bei wenig Daten zur Schätzung `Rheur` gezogen, K=3) und in die App (`realz`/`realzHeur`). Laufzeit gesamt ~80 min auf 2 Kernen. Ergebnis: IP-Caller Ø 1,01, IP-Eröffner Ø 1,21, OOP Ø 0,86 (SRP 100 bb); 3-Bet-Pot IP 1,08 / OOP 0,92. Danach `node sv/runrefs.js` + `insert_pre.py`. Beispiele 9-max 100 bb: BTN gegen UTG 3-Bet 5 %, Call 4 % (KTs, QJs, JTs, T9s, 33–88); BB gegen BTN 16 % / 39 %.
+
+**Tests**: Wine läuft in dieser Umgebung nicht (stürzt schon bei „Hallo Welt“ ab). Getestet wird die Linux-Version aus demselben Code (Playwright gegen `build/poker-trainer`); Windows-spezifisch sind nur Sockets, Programmpfad und Browserstart. Unter Linux ignoriert das Programm SIGPIPE.
+
+---
+
+## C. Fachliches
+
+## C.1 Worum es geht
 
 Der Nutzer ist deutschsprachig und lernt No-Limit Hold'em (Cash Game). Er wollte eine Lern-App nach dem Vorbild von **GTO Wizard**. Schwerpunkte:
 
@@ -498,70 +714,7 @@ Der Nutzer testet gründlich und schickt Screenshots, oft zusammen mit Analysen 
 - UI-Detail stört
 - Aktion fehlt
 
----
-
-## 2. Auslieferung (drei Varianten aus einer Quelle)
-
-| Variante | Datei | Inhalt |
-|---|---|---|
-| Web-Artifact | `chip-compass.html` (Single File, ca. 380 KB) | Veröffentlicht als claude.ai-Artifact. Fonts über Google Fonts. |
-| Offline-App (PWA) | `poker-trainer-app.zip` | `index.html` mit eingebetteten Barlow-Fonts, `manifest.webmanifest`, `sw.js` (Cache-first) und Icons. Selbst hostbar und installierbar. |
-| PC-Programm | `poker-trainer-pc.zip` | `poker_trainer.py`: Python-stdlib-HTTP-Server auf `127.0.0.1:8377` mit **SQLite** (`poker_trainer.db`). Dazu `index.html`, `.bat`-Starter und `LIESMICH.txt`. |
-
-**Einzige Quelle ist `chip-compass.html`.** `build.py` erzeugt daraus beide Zips:
-
-- Ersetzt die Marker `<!--FONTS-->…<!--/FONTS-->`, `<!--PWA-HEAD-->` und `<!--PWA-SW-->`.
-- Injiziert für die PC-Variante ein BOOT-Script.
-
-Nach **jeder** Änderung an der HTML `python3 build.py` laufen lassen. Abhängigkeiten:
-
-- `node_modules/@fontsource/barlow*`
-- Pillow (für die Icons)
-
-Zum PC-Server:
-
-- **Endpunkte:**
-  - `GET /api/state`: lädt den Zustand (Einstellungen, Statistik, Bilanz).
-  - `POST /api/state`: speichert den Zustand.
-  - `POST /api/log`: hängt Hände und Entscheidungen an die Tabellen `hands` und `decisions` an.
-- **Sicherheit:** Prüft Host, Origin, Sec-Fetch-Site und Content-Type, nur lokal.
-- **BOOT-Script:** Synchronisiert `localStorage` mit `/api/state` und setzt `window.ptLog` für die DB-Logs.
-
----
-
-## 3. Architektur der HTML (ca. 2230 Zeilen, Vanilla JS, kein Framework)
-
-### Ansichten (`<section>`)
-- `#v-spielen`: Spielen am Tisch mit 6–9 Spielern.
-- `#v-drill`: Drill (Preflop-Spots oder Flop/Turn/River mit Board-Texturen).
-- `#v-charts`: Charts und „Meine Charts“.
-- `#v-statistik`: Fehlerstatistik, Preflop und Postflop getrennt, viele einklappbare Auswertungen.
-
-Das Routing läuft über `location.hash` (`route()`).
-
-### Persistenz (`localStorage`, try/catch-geschützt)
-- `pokertrainer-set`: Einstellungen (Spielerzahl `n`, `pct` für Meine Charts, `stack`, Zufallsstacks, Solver, Optionsanzahl usw.).
-- `pokertrainer-v1`: Bilanz und gespielte Hände.
-- `pokertrainer-err`, `pokertrainer-log`: Entscheidungs-Log für die Statistik.
-
-### Wichtige Funktionen (Zeilennummern ca.)
-
-| Bereich | Funktionen |
-|---|---|
-| Ranges und Charts | `parseRange` (474), `spot` (493), **`preDec/preDepth/preGet/prePair` (500–506)**, `rfi`, `vsOpenSpot`, `vs3betSpot`, `vs4Spot`, `vs5Spot`, `jamCall`, `jamCall4` (508–525) |
-| Stacktiefe | `STACK`, `PF=15`, `at(x,f)` (setzt STACK temporär), `openSize`, `threeBetSize`, `fourBetSize` (527–531) |
-| Kurze Stacks | `tables()` (Equity-Tabelle `EQ` 169×169 aus `EQ_B64`, Combo-Gewichte `WM`), `solvePush` (<15 bb, Nash Push/Fold), `solveReshove` (15–39 bb: All-in/Call/Fold per EV) |
-| Chart-Auswahl | `baseRfi`, `baseOpen`, `base3`, `spRfi/spOpen/sp3` (mit `widen` für Meine Charts) |
-| Meine Charts | `widen(sp, allowed)` erweitert die Range um `MYP` (0–100 %) mit den nächstbesten Händen; gilt **nur preflop** |
-| Bewertung preflop | `gradePre(sp, idx, act, ext)` und `gradeMine` (siehe Abschnitt 5) |
-| Postflop-Solver | `makeSolver` (762, CFR+), `sampleRange` (geschichtetes Sampling), `startSolve`, `solverQ/solverGrade` (EV-Verlust in % vom Pot) |
-| Tisch und Spielablauf | `renderTable`, `sitOf/sitHTML` (Situations-Chips), `ask`, `playHand` (1223, async, Hauptablauf Spielen), `postflop`, `runout`, `showdown` |
-| Drill | `newDrill(tries)` (1733), `drillPost`, `drillNext`, `drillSteps`, `stripUI` (16 farbige Kästchen der letzten Spots), Board-Texturen `texSel/texOK/genFlop` |
-| Verlauf und Replay | `HIST`, `histPush/histGo/histShow/syncDec`; Pfeiltasten-Navigation; im Rückblick ist das Entscheidungsfeld gesperrt und die gewählte Aktion mit „Deine Wahl“ markiert |
-| Statistik | `logPre/logPost/pushLog/renderStats` |
-| Einstellungen | `applySet/syncSetUI/setOpen`; Settings sind ein eigenes Widget, dazu lokale Einstellungen je Bereich (Spielen und Drill) |
-
-### Konventionen
+## C.2 Konventionen im Code
 - **Handindex:** `i = a*13+b`, Rang-Index 0 = A … 12 = 2. `a===b` ist ein Paar, `a<b` suited, `a>b` offsuit. Kombos: Paar 6, suited 4, offsuit 12.
 - **Chart-Objekt:** `{r: Float32Array(169), c: Float32Array(169)}`. `r` ist die Raise-/All-in-Häufigkeit, `c` die Call-Häufigkeit, Fold = 1−r−c.
 - **Flags am Chart-Objekt:**
@@ -571,13 +724,13 @@ Das Routing läuft über `location.hash` (`route()`).
 - **Positionen:** `0..N-1`, `N-3` = BTN, `N-2` = SB, `N-1` = BB. Namen in `POS`.
 - **Tests:** `window.__fast = true` überspringt Animationen und Wartezeiten.
 
----
+## C.3 Preflop-Charts (`werkzeuge/charts/modell.js`, Referenz-Charts mit GTO-Struktur)
 
-## 4. Preflop-Charts (ab Version 41: `sv/refs.js`, Referenz-Charts mit GTO-Struktur)
+Zahlen und Regeln stammen aus Version 41 bis 45, spätere Änderungen stehen in Teil B. Im Zweifel gilt der Code.
 
-Der alte CFR-Solver (`sv/pre.js`) lieferte rein lineare 3-/4-Bet-Ranges (keine Bluffs, kleine Paare und Offsuit-Asse 3-bet pur), BTN zu eng, Blinds verteidigten zu weit. Parameter-Tuning half nicht (Strukturproblem des Equity-×-Realisierung-Modells). `pre.js` liegt noch bei, wird aber nicht mehr verwendet.
+Der alte CFR-Solver  lieferte rein lineare 3-/4-Bet-Ranges (keine Bluffs, kleine Paare und Offsuit-Asse 3-bet pur), BTN zu eng, Blinds verteidigten zu weit. Parameter-Tuning half nicht (Strukturproblem des Equity-×-Realisierung-Modells). Er ist seit Version 137 entfernt.
 
-### Aufbau von `refs.js`
+### Aufbau von `modell.js`
 - **RFI:** Range-Strings `RFI100` je Anzahl Spieler dahinter (8 = UTG 9-max … 1 = SB), automatisch auf Zielbreiten `RFI_T` getrimmt (schwächste Hände nach Equity × Realisierung zuerst): 11 / 12,5 / 14,5 / 17,8 / 21,5 / 27,5 / 44 / 45 %. Dadurch sind 6- bis 9-max konsistent. Unter 100 bb verlieren kleine Paare und Suited Connectors aus früher Position an Gewicht, Offsuit-Broadways gewinnen.
 - **Gegen Open:** Value-3-Bets = obere Hände nach Equity gegen die obere Hälfte der Open-Range, Menge `a3·W` (gegen enge Opens relativ mehr). Bluffs aus Liste `BL3` (A5s–A2s, Suited-Könige, Suited Connectors …), Anteil 0,4–0,8 der Value-Kombos je nach Open-Breite; gute Calls nur gemischt. Calls: Equity gegen Open-Range × `R()` ≥ Preis + Squeeze-Marge (SB extra Marge).
 - **Gegen 3-Bet:** Value-4-Bets = obere Hände nach Equity gegen den Value-Teil der 3-Bet (`v4f`=42 % von dessen Kombos), Bluffs aus `BL4`. Calls über `R(...,p3=1)` mit Dominanz-Malus für schwache Kicker und OOP-Marge. **Minimum Defense:** Eröffner spielt mindestens `pot/(pot+raise)+5 %` weiter.
@@ -585,8 +738,7 @@ Der alte CFR-Solver (`sv/pre.js`) lieferte rein lineare 3-/4-Bet-Ranges (keine B
 - **Begrenzte EV-Anpassung der 3-Bets (v45):** gedämpfte Iteration (`evIt`=8): Value- und *starke* Call-Hände (`evMerge`=2,2 × Value-Region) wandern Richtung 3-Bet, wenn EV(3-Bet) > max(Call, Fold) (weich, `evW`=0,25 bb); Bluffs werden nur weniger; Gesamt-3-Bet höchstens +30 % (`evCap`). Freie Anpassung aller Knoten (`work/correct.js`) schaukelt sich auf (Modell will linear 3-/4-betten) und wurde verworfen. Stimmigkeit (Chart-Aktionen > 0,35 bb unter EV-Bester): 100 bb 16 % → 6 %, 60 bb 11 % → 6 %, 40 bb 9 % → 2 %; Rest v. a. Value-Untergrenzen bei 4-Bet/5-Bet-Jam.
 - **All-in-Knoten exakt:** 4-Bet-Jam (bei `jam4`), 5-Bet-Jam, Call gegen Jam über Fold Equity + Equity mit Card Removal (`WM`, `EQ`), Fictitious Play (200 Iterationen, quadratisch gewichtet). Value-4-Bets callen den 5-Bet-Jam immer, Value-3-Bets callen knappe Jams (bis 3,5 % unter Pot Odds).
 - `R(i, role, spr, p3)`: Realisierung je Handtyp (Position, suited, Verbundenheit, Kicker, Set-Implied-Odds), nähert sich bei kleinem SPR 1.
-- Laufzeit `node sv/runrefs.js`: ca. 3–4 min für alle 20 Kombinationen, schreibt `sv/pre_out.json`; danach `python3 sv/insert_pre.py <html>`.
-- Einzelspots ansehen: `node sv/refs.js N S o-k …` (z. B. `node sv/refs.js 9 40 0-3`).
+- Neu rechnen: siehe A.4.
 
 ### Plausibilität (9 Spieler, 100 bb)
 - BTN gegen UTG: 3-Bet 3,9 %, Call 6,9 %. BB gegen BTN: 3-Bet 14 %, Call 47 % (Verteidigung ~61 %). SB gegen BTN: 3-Bet 15 %, Call 5 %.
@@ -594,7 +746,7 @@ Der alte CFR-Solver (`sv/pre.js`) lieferte rein lineare 3-/4-Bet-Ranges (keine B
 - 40 bb: 4-Bet = All-in, Jam-Ranges enthalten kleine Paare, AQo/AJo und Ass-Bluffs; AKo callt als Value-3-Bet den Jam (früherer Kritikpunkt LJ gegen UTG).
 
 ### Datenformat (unverändert)
-- `PRE["N|S"] = { f: [RFI je Position 0..N-2], p: { "o-k": "openR,openC,v3R,v3C,v4R,v4C,v5C" } }`, RLE in 5-%-Schritten (`A`–`U`), Snap ≤ 5 % → 0, ≥ 95 % → 1.
+- `web/data/preflop-charts.json`: `PRE["N|S"] = { f: [RFI je Position 0..N-2], p: { "o-k": "openR,openC,v3R,v3C,v4R,v4C,v5C" } }`, RLE in 5-%-Schritten (`A`–`U`), Snap ≤ 5 % → 0, ≥ 95 % → 1.
 
 ### Abbildung in der App (`prePair`)
 - Für `STACK ≥ 40` wird die nächstliegende Tiefe aus `PRE_D` genommen.
@@ -612,14 +764,12 @@ Der alte CFR-Solver (`sv/pre.js`) lieferte rein lineare 3-/4-Bet-Ranges (keine B
 - BB gegen BTN: 3-Bet 14 %, Call 42 %.
 - UTG gegen BTN-3-Bet bei 75 bb: 4-Bet mit AA und KK (AKs meist). Call mit AKo, QQ–66, AQs, AJs, ATs, KQs, KJs, QJs, JTs und AQo.
 
----
-
-## 5. Bewertung (Lichess-artige Kategorien)
+## C.4 Bewertung (Lichess-artige Kategorien)
 
 Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit, 3 Fehler, 4 Patzer.
 
 ### Preflop (`gradePre`, ab Version 42 nach EV-Verlust)
-- EV je Aktion relativ zum Fold in bb: ab 40 bb `evNode(sp.node)` (Spielbaum Open → 3-Bet → 4-Bet → All-in mit denselben Formeln wie `sv/refs.js`: `eqVs`, `shareIn`, `realz`, Margen `MG`; Gegner spielen nach den Charts), darunter `sp.ev` aus `solvePush`/`solveReshove`. Jedes Chart-Objekt aus `prePair`/`rfiSpot` trägt `node={t,o,k,d}`.
+- EV je Aktion relativ zum Fold in bb: ab 40 bb `evNode(sp.node)` (Spielbaum Open → 3-Bet → 4-Bet → All-in mit denselben Formeln wie `werkzeuge/charts/modell.js`: `eqVs`, `shareIn`, `realz`, Margen `MG`; Gegner spielen nach den Charts), darunter `sp.ev` aus `solvePush`/`solveReshove`. Jedes Chart-Objekt aus `prePair`/`rfiSpot` trägt `node={t,o,k,d}`.
 - Aktion der Lösung (Häufigkeit ≥ 5 %): Verlust 0 → häufigste Aktion „Bester Zug“, sonst „Guter Zug“.
 - Abweichung: Verlust = EV der besten Chart-Aktion − EV der gewählten Aktion (≥ 0). Grenzen `LOSSQ=[0.1,0.35,1]`: Guter Zug / Ungenauigkeit / Fehler / Patzer.
 - Kleiner 3-Bet bei 15–39 bb (`raise3`): EV über `evSmall3` (Eröffner spielt mit `s3Cont` weiter = Call-Range gegen All-in, aufgefüllt bis Minimum Defense + 5 % nach Equity gegen deine All-in-Range; im Spiel nutzt der Gegner dieselbe Range). `ext.r3={h,v,os,t3,S}`.
@@ -641,9 +791,7 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
 - Entscheidungen, bei denen alle Optionen fast den gleichen EV haben, werden übersprungen.
 - Drill-Spots, in denen jede Option richtig ist, werden verworfen: preflop in `newDrill(tries)`, postflop in `round()` über `allGood`/`spread`. Nativ wird dafür die fertige Lösung abgewartet (`job.settle()`), nicht das vorläufige Ergebnis nach 0,5 s (v51).
 
----
-
-## 6. UI-Wünsche des Nutzers (bitte beibehalten)
+## C.5 UI-Wünsche des Nutzers (bitte beibehalten)
 
 - **Layout:** Auf dem PC zwei Spalten: rechts Einstellungen, Feedback und Chart, Aktionen unter dem Tisch. Auf dem Handy eine feste Aktionsleiste unten.
 - **Preflop-Optionen:** bis zu 4 (Fold, Limp/Call, Raise/3-Bet/4-Bet, All-in). Postflop 2–7 Optionen inklusive 2,5×-Pot-Overbet.
@@ -666,55 +814,9 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
 - **Feedback:** Bei einem Fehler wird der Chart des Spots angezeigt, die eigene Hand ist im Chart markiert.
 - **Stacks:** 3–100 bb, optional zufällige Stacks für alle Spieler. Eigener Stack wählbar: kurz 3–20, mittel 20–50, tief 50–100 bb.
 
----
+## C.6 Bekannte Grenzen
 
-## 7. Tests (Node + jsdom, Playwright)
-
-| Datei | Prüft |
-|---|---|
-| `t11.js` | Dauerlauf Spielen und Drill über mehrere Einstellungen: Fehler, negative Stacks, Verzögerung |
-| `t19.js` | Drill bis zum Ende spielen, Spot-Arten |
-| `t23.js` | Pot- und Einsatz-Konsistenz in 3-Bet- und 4-Bet-Pots |
-| `t26.js` | Angebotene Optionen und Bewertungen je Stack |
-| `t31.js`, `t32.js` | Verlauf, Rückblick, Sperre, Tastatur |
-| `t33.js` | Feedback-Texte und Charts |
-| `t34.js` | Zufallsstacks, Raise-Labels „ist dann All-in“ |
-| `sv/chk*.js` | Stichproben der Solver-Charts in der App, Equity von AKo gegen die Jam-Range |
-
-Weitere Werkzeuge:
-
-- `shot*.py`: Playwright-Screenshots. Chromium ist vorinstalliert.
-- `sv/look.js N S o k [iter]`: zeigt alle Ranges eines Positionspaars direkt aus dem Solver.
-
-Hinweis zu den Pfaden: Tests, `build.py` und die Solver-Scripts lesen und schreiben die HTML unter `/mnt/user-data/outputs/chip-compass.html`. In einer anderen Umgebung den Pfad anpassen.
-
-Hinweis: Die Prüfung auf negative Stacks (`neg`) zählt `-` in den Platzschildern und muss „All-in“ ausnehmen. Das ist in den Tests schon so angepasst.
-
----
-
-## 8. Bekannte Grenzen und offene Punkte
-
-1. **Grenzen der Preflop-Charts:**
-   - Postflop wird nur über Realisierung geschätzt; Value-/Bluff-Mengen und Bluff-Auswahl sind Regeln nach GTO-Vorbild, kein echtes Gleichgewicht.
-   - Kein Multiway, keine Limps (SB nur Raise oder Fold), Squeeze nur als Marge.
-   - Bei sehr engen Ranges (z. B. UTG gegen 3-Bet/4-Bet) kann der Jam-Call einzelner Hände knapp an den Pot Odds liegen und deshalb gemischt sein.
-2. **Nicht EV-basiert:** Die Preflop-Bewertung geht nur nach Häufigkeit. Eine EV-basierte Bewertung wie postflop wäre konsistenter. Beispiel: BB 3-bettet 44 gegen BTN → „Patzer“, obwohl der EV-Verlust klein ist.
-3. **Gegner vereinfacht:**
-   - Spieler hinter einem Raise folden immer, es gibt keine Squeezes.
-   - Im Drill nutzt der Gegner auf den frühen Streets eine Heuristik (`policy`).
-4. **15–39 bb:** `solveReshove` schätzt Call-EVs mit pauschalen Realisierungsfaktoren (IP ca. 82 %, BB 68 %, SB 60 %, plus Spielbarkeit). Noch nicht auf den neuen CFR-Solver umgestellt.
-5. **Postflop-Solver:**
-   - Flop-Baum mit 8 Turnkarten, kein River-Betting (`riverBet` existiert, ist aber aus).
-   - Läuft im Browser, also begrenzte Genauigkeit.
-6. **Format der Nutzer-Rückmeldungen:** Der Nutzer schickt Screenshots aus der Spiel- oder Drill-Ansicht. Erst den Spot reproduzieren (Position, Stacks, Aktionen), dann mit `look.js` oder `chk*.js` die tatsächlich geladene Range prüfen, bevor man etwas ändert.
-
----
-
-## 9. Arbeitsablauf für Änderungen
-
-1. Die HTML bearbeiten (gezielte Ersetzungen, die Datei ist groß).
-2. `python3 build.py` ausführen, das erzeugt beide Zips.
-3. Die relevanten Tests ausführen: `node t11.js`, `t19`, `t23`, `t26`, `t31`, `t33`, `t34`. Sie müssen ohne Fehler (`errs []`) laufen.
-4. Bei UI-Änderungen einen Playwright-Screenshot machen und ansehen.
-5. Die HTML als Artifact veröffentlichen und beide Zips mitschicken.
-6. Charts neu erzeugen: Parameter/Ranges in `sv/refs.js` ändern, `node sv/runrefs.js`, dann `python3 sv/insert_pre.py /pfad/chip-compass.html`. Vor `build.py` muss der Ordner `pwa/` existieren (`mkdir -p pwa`).
+- **Preflop:** Realisierung ist gemessen bzw. geschätzt, Value- und Bluff-Mengen folgen Regeln nach GTO-Vorbild. Keine Limps im Chart (SB Raise oder Fold). Bei sehr engen Ranges können einzelne Jam-Calls knapp an den Pot Odds liegen.
+- **15–39 bb:** `solveReshove` schätzt Call-EVs mit pauschalen Realisierungsfaktoren.
+- **Browser-Fassung ohne Programm:** grober JS-Solver (8 Turn-Karten am Flop, keine River-Bets). PC und Handy rechnen mit dem nativen Solver.
+- **Rückmeldungen des Nutzers:** Er schickt Screenshots. Erst den Spot nachstellen (Position, Stacks, Aktionen) und die geladene Range prüfen, dann ändern.
