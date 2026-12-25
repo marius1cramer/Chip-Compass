@@ -2,7 +2,7 @@
 
 # Chip Compass
 
-Trainer für No-Limit Hold'em Cash Game, möglichst nah an GTO und an GTO Wizard angelehnt (früher „Poker-Trainer“).
+Trainer für No-Limit Hold'em (Cash Game und Turnier), möglichst nah an GTO und an GTO Wizard angelehnt (früher „Poker-Trainer“).
 Läuft als Windows-Programm (Oberfläche im Browser) und als Android-App. Alles läuft lokal, ohne Server im Internet.
 
 ## Download
@@ -11,6 +11,7 @@ Fertige Programme im Ordner [`downloads/`](downloads/): [Windows (chip-compass-p
 
 ## Funktionen
 
+- **Turnier (ICM):** Preflop und ab dem Flop mit ICM-Bewertung, von der Bubble über Satellites bis zum Heads-up (nur PC).
 - **Spielen:** Hände am 6- bis 9-Spieler-Tisch, jede Entscheidung wird gegen die Lösung bewertet (EV-Verlust in bb).
 - **Drill:** gezielte Preflop- und Postflop-Spots, auch „Preflop realistisch“ (Hände so oft wie am echten Tisch) und
   „GTO + Population-Exploits“ (Gegner spielen wie die typische Spielerpopulation, bewertet wird die beste Antwort darauf).
@@ -43,21 +44,14 @@ Preflop rechnet das Chart-Modell die beste Antwort, postflop der Solver (Best Re
 
 | Ordner | Inhalt |
 |---|---|
-| `web/` | Oberfläche (`chip-compass.html`), Study- und Review-Modul, `build.py` (baut PC-Zip und APK), Preflop-Chart-Erzeugung in `web/sv/` |
-| `web/logo/` | Logo und App-Icons als SVG, erzeugt mit `make_logo.py` |
-| `native/core/` | Postflop-Solver (`solver.cpp` für zwei, `solver3.cpp` für drei Spieler) |
-| `native/app/` | Programm: HTTP-Server, Datenbank, Solver-Jobs (`main.cpp`); Fremdbibliotheken SQLite und nlohmann/json |
-| `native/android/` | Android-App (WebView, startet den Solver-Server als eigenen Prozess), `build_apk.sh` |
-| `native/tools/`, `native/calib/` | Hilfsprogramme, Benchmark, Kalibrierung der Preflop-Realisierung |
-| `native/tests3/` | Tests (Playwright und Server-Tests) |
-| `UEBERGABE.md` | ausführliche technische Beschreibung und Änderungsverlauf aller Versionen |
+| `web/` | Oberfläche: `index.html` (Gerüst), `css/`, `js/` (Rechnen und Ansichten), `data/` (Charts, ICM-Situationen), `logo/` |
+| `native/` | Programm in C++: `app/` (Server, Datenbank), `core/` (Solver für zwei und drei Spieler, Grafikkarte), `android/` (Handy-App) |
+| `werkzeuge/` | rechnet Preflop-Charts, ICM-Situationen, Kalibrierung und die Spot-Bibliothek |
+| `tests/` | Tests, alle über `python3 tests/run.py` |
+| `UEBERGABE.md` | technische Beschreibung (Teil A) und Änderungsverlauf aller Versionen (Teil B) |
 
 ## Bauen
 
-Gebaut wurde unter Linux:
-
-- **Windows-Programm:** MinGW (`x86_64-w64-mingw32-g++-posix`, Programmsymbol per `windres`), siehe `native/build.sh`.
-- **Android-App:** Zig als Cross-Compiler (`aarch64-linux-musl`, statisch) mit LLVM-libomp, dazu aapt, dalvik-exchange, zipalign und apksigner, siehe `native/android/build_apk.sh`. Der Signaturschlüssel liegt nicht im Repository; fehlt er, legt das Skript einen neuen an.
-- **Alles zusammen:** `python3 web/build.py`.
-
-Hinweis: Die Build- und Testskripte enthalten noch die festen Pfade der ursprünglichen Entwicklungsumgebung (`/home/claude/...`, `/mnt/user-data/...`) und müssen für eine andere Umgebung angepasst werden. Details stehen in `UEBERGABE.md`.
+Unter Linux baut `python3 build.py` alles nach `out/`: Windows-Programm (MinGW), Android-App (Zig als Cross-Compiler) und die HTML.
+Einzelne Teile: `python3 build.py ui | linux | pc | apk`. Welche Programme nötig sind, steht in `UEBERGABE_LLM.md`, Abschnitt 4.
+Der Signaturschlüssel der Android-App liegt nicht im Repository; fehlt er, legt das Skript einen neuen an.

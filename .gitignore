@@ -17,4 +17,4 @@ native/android/assets/
 
 # Python/Node
 __pycache__/
-node_modules/
+node_modules
