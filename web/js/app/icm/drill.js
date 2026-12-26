@@ -199,6 +199,12 @@ function icmSpots(X, h, types) {
   return out;
 }
 /* Kopf über dem Tisch: Phase, Platz nach Chips, eigener Stack gegen Durchschnitt, Preise */
+/* gestartete Spieler: aus der Situation, sonst aus dem Namen der Preisverteilung */
+const icmStart = X =>
+  X.d.ent || X.pv.ent || +((X.pv.nm.match(/([\d.]+) Spieler/) || [])[1] || '0').replace(/\./g, '') || X.d.left;
+/* Farbe nach Abstand zur Bubble, gemessen am ganzen Feld: 0 % rot, 5 % gelb, ab 10 % grün; im Geld ist die Bubble vorbei, also grün */
+const icmHeat = (left, paid, start) => (left <= paid ? 1 : Math.min(1, (left - paid) / start / 0.1));
+const icmHeatCss = q => `hsl(${Math.round(2 + 133 * q)} ${Math.round(82 - 34 * q)}% ${Math.round(66 - 8 * q)}%)`;
 function icmHead(X, h) {
   const d = X.d,
     L = d.left,
@@ -212,21 +218,18 @@ function icmHead(X, h) {
     mx = X.all[0],
     cl = q >= 1.25 ? 'up' : q <= 0.75 ? 'dn' : '',
     sat = d.ph === 'sat',
-    vor = d.ph === 'bub' || d.ph === 'pbub',
-    sub = sat
-      ? `${pay.length} Tickets, alle gleich viel wert`
-      : vor
-        ? `${pay.length} Plätze bezahlt${d.ent ? `, ${d.ent} gestartet` : ''}`
-        : 'alle im Geld';
-  const nxt = sat
-    ? `Ticket: ${icmX(pay[0])} Buy-in, noch ${L - pay.length} ${L - pay.length === 1 ? 'muss' : 'müssen'} raus`
-    : vor
-      ? `noch ${L - pay.length} bis zum Geld`
-      : nx > 0
-        ? `ab Platz ${nx}: ${icmX(pay[nx - 1])}`
-        : '';
+    N0 = icmStart(X),
+    weg = L - pay.length,
+    q0 = icmHeat(L, pay.length, N0),
+    ziel = sat ? 'bis zu den Tickets' : 'bis zum Geld',
+    rel = `${fmt(Math.max(0.1, Math.round((weg / N0) * 1000) / 10))} %`,
+    sub =
+      weg > 0
+        ? `noch ${weg} ${ziel} (${rel} der ${fmtN(N0)} Starter) · ${pay.length} ${sat ? 'Tickets' : 'bezahlt'}`
+        : `alle im Geld · ${pay.length} von ${fmtN(N0)} bezahlt`;
+  const nxt = sat ? `Ticket: ${icmX(pay[0])} Buy-in` : nx > 0 ? `ab Platz ${nx}: ${icmX(pay[nx - 1])}` : '';
   return (
-    `<div class="icmh"><div class="icmt"><b>${ICMP[d.ph]}</b><span>noch ${L} Spieler · ${sub}</span></div><div class="icmk">` +
+    `<div class="icmh"><div class="icmt"><b>${ICMP[d.ph]}</b><strong class="icmn" style="background:${icmHeatCss(q0)}" title="Farbe: Abstand zur Bubble im Verhältnis zum Feld, rot = direkt davor, grün = ab 10 % des Felds entfernt oder schon im Geld">${L}<small>Spieler übrig</small></strong><span title="${sub}">${sub}</span></div><div class="icmk">` +
     `<div class="big"><span>Dein Platz</span><b>${rk}. <small>von ${L}</small></b></div>` +
     `<div class="${cl}"><span>Dein Stack</span><b>${fmt(s)} bb</b></div>` +
     `<div><span>Durchschnitt</span><b>${fmt(X.avg)} bb</b></div>` +

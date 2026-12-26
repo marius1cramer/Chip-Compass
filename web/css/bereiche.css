@@ -628,6 +628,23 @@
   font-size: 22px;
   line-height: 1.1;
 }
+.icmt .icmn {
+  align-self: center;
+  padding: 1px 10px 2px;
+  border-radius: 8px;
+  color: #14211d;
+  font-family: var(--cond);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.icmn small {
+  margin-left: 5px;
+  font-size: 15px;
+  font-weight: 600;
+}
 .icmt span {
   color: var(--muted);
   font-size: 14px;
@@ -720,6 +737,27 @@
   .icmh {
     padding: 7px 12px;
     margin-top: 6px;
+  }
+  /* niedriges Fenster: alles in einer Zeile, damit der Tisch nicht nach unten rutscht */
+  .icmt {
+    flex-wrap: nowrap;
+  }
+  .icmt > b {
+    white-space: nowrap;
+  }
+  .icmt .icmn {
+    padding: 0 8px;
+    font-size: 22px;
+  }
+  .icmn small {
+    font-size: 13px;
+  }
+  .icmt > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
   }
   .icmk {
     margin: 4px 0 7px;

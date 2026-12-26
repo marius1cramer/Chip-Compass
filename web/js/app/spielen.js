@@ -1,5 +1,13 @@
 /* ---------- Spielen ---------- */
-const P = {table: $('#p-table'), info: $('#p-info'), acts: $('#p-acts'), fb: $('#p-fb'), log: $('#p-log'), chart: $('#p-chart')};
+const P = {
+  table: $('#p-table'),
+  info: $('#p-info'),
+  acts: $('#p-acts'),
+  fb: $('#p-fb'),
+  log: $('#p-log'),
+  chart: $('#p-chart'),
+  pay: $('#p-pay')
+};
 function plog(t, g, hero) {
   histNote('p', String(t).replace(/^Du mit \S+: /, 'Du: '));
   P.log.insertAdjacentHTML(

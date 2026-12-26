@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 138)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 142)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. **Seit Version 137 ist der Code neu geordnet.** Aufbau, Bau, Tests und eine Tabelle
@@ -51,7 +51,7 @@ Drei Auslieferungen aus einer Quelle:
 
 ## 3. Wo was liegt
 
-GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 138.
+GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 142.
 Neuester Stand: `chip-compass-quellcode.zip` im neuesten Ordner `version-N/` der Projektdateien. Aufbau (genauer in `UEBERGABE.md` A.1):
 
 ```
@@ -77,7 +77,7 @@ Keine festen Pfade mehr, der Ordner kann überall liegen.
 
 ```bash
 # 1) Werkzeuge
-apt-get update && apt-get install -y mingw-w64 aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign ninja-build
+apt-get update && apt-get install -y mingw-w64 aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign ninja-build librsvg2-bin mesa-vulkan-drivers
 pip install --break-system-packages ziglang cmake      # zig = Android-Übersetzer, cmake für libomp
 # außerdem nötig: g++, make, java, node, python3, rsvg-convert, Playwright (python) für die Tests
 
@@ -100,7 +100,7 @@ die Windows-Fassung lässt sich nur bauen, nicht starten.
 
 ## 5. GitHub aktualisieren
 
-Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt). Ablauf:
+Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt), am 26.12.2026 Version 139 bis 142. Ablauf:
 ```bash
 cd <Klon von marius1cramer/chip-compass>
 git rm -rq web native && cp -a <quellcode>/{build.py,web,native,werkzeuge,tests,UEBERGABE.md} .
@@ -186,6 +186,10 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 | 133 | Am PC heißt der Tab „Spielen“ jetzt „ICM“ (kein Cash Game, kein Freizeit-Tisch mehr dort; Handy unverändert). Solver rechnet ab dem Flop mit ICM statt Chips (Prozessor, Grafikkarte, Browser). |
 | 134 | ICM: bei jedem Spot eine andere Auszahlung (72 neue Strukturen), neue Phase „Satellite“ mit 5 bis 25 gleich viel werten Tickets, ICM-Werte mit zwei Open-Source-Tools verglichen (stimmen überein). |
 | 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. |
+| 142 | ICM-Kopf: verbleibende Spieler groß, Farbe nach Abstand zur Bubble im Verhältnis zum Feld (rot bis grün); Rückblick zeigt die richtige Auszahlungstabelle. |
+| 141 | Tab „ICM“: Chart „Was du machen sollst“ und Range des Gegners, auf Wunsch schon vor der Entscheidung; Zahnrad-Knöpfe am PC oben neben „Einstellungen“; Drill ICM nach Positionen (z. B. BTN gegen BB). |
+| 140 | ICM: neue Phase „Pre-Bubble“ (bis zum Geld müssen noch 10 % der gestarteten Spieler raus), 40 neue Situationen, jetzt 258. |
+| 139 | „Warum?“ nach jeder Turnier-Entscheidung (Tab „ICM“ und Drill): Vergleich mit Chips, nötige Equity, Folds, Wert des Stacks. Ersetzt „So wird bewertet“ im Tab „ICM“. Quelle `web/js/app/icm/erklaerung.js`. |
 | 138 | Platz auf allen Bildschirmgrößen besser genutzt (`web/css/bildschirme.css`: Laptop drei Spalten, große Monitore vergrößert, Tablet und Handy quer volle Breite); Knöpfe benannt und per Tastatur bedienbar, Zurücksetzen fragt nach |
 | 137 | Code komplett neu geordnet, am Verhalten und an den Ergebnissen nichts geändert (Einzelheiten in UEBERGABE.md, Teil A). |
 | 136 | Drill mit „Turnier (ICM)“: Street wählbar (Preflop, Flop, Turn, River), bisher nur Preflop. |

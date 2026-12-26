@@ -27,7 +27,8 @@ function histLeaveArch(a) {
   if (L) {
     V.fb.className = L.cls;
     V.fb.innerHTML = L.html;
-    if (V.chart) V.chart.innerHTML = L.chart;
+    V.chart.innerHTML = L.chart;
+    V.pay.innerHTML = L.pay;
     liveFbA[a] = null;
   }
 }
@@ -195,10 +196,12 @@ function histShow(a) {
       V = VW(a);
     el.innerHTML = A.snaps[H.aidx].html;
     el.classList.add('past');
-    if (!liveFbA[a]) liveFbA[a] = {cls: V.fb.className, html: V.fb.innerHTML, chart: V.chart ? V.chart.innerHTML : ''};
+    if (!liveFbA[a])
+      liveFbA[a] = {cls: V.fb.className, html: V.fb.innerHTML, chart: V.chart.innerHTML, pay: V.pay.innerHTML};
     V.fb.className = A.cls;
     V.fb.innerHTML = A.fb;
-    if (V.chart) V.chart.innerHTML = A.chart;
+    V.chart.innerHTML = A.chart;
+    V.pay.innerHTML = A.pay;
   } else {
     histLeaveArch(a);
     el.innerHTML = H.snaps[H.idx].html;

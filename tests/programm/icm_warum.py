@@ -63,7 +63,7 @@ async def main():
             await pg.wait_for_selector('#d-acts button.next', timeout=45000)
             t = await pg.inner_text('#d-fb')
             print(t.split('Warum?')[-1].replace('\n', ' ')[:700])
-            if 'Warum?' not in t or 'in Chips' not in t.replace('In', 'in') or re.search('NaN|undefined|Infinity', t):
+            if 'Warum?' not in t or ('in Chips' not in t.replace('In', 'in') and 'dasselbe wie Chips' not in t) or re.search('NaN|undefined|Infinity', t):
                 bad.append(t[:400])
             if i < 2:
                 await pg.screenshot(path=cc.out(f'warum_programm_{i}.png'))

@@ -27,7 +27,7 @@ async def main():
                 await pg.wait_for_selector('#p-acts button',timeout=20000)
                 r=await pg.evaluate("()=>({nx:!!document.querySelector('#p-acts button.next'),n:document.querySelectorAll('#p-acts button').length,hd:document.querySelector('#p-table .icmh').innerText,t:['#p-info','#p-fb','#p-pay'].map(x=>document.querySelector(x).innerText).join(' '),w:document.documentElement.scrollWidth})")
                 if any(x in r['hd']+r['t'] for x in ('NaN','undefined','Infinity')): bad.append(r)
-                if 'PRE-BUBBLE' not in r['hd'].upper() or 'gestartet' not in r['hd'] or 'bis zum Geld' not in r['hd'] or r['w']>1600: bad.append(r)
+                if 'PRE-BUBBLE' not in r['hd'].upper() or 'Starter' not in r['hd'] or 'bis zum Geld' not in r['hd'] or r['w']>1600: bad.append(r)
                 if step==0 and i==0: print(r['hd'].replace('\n',' ')); await pg.screenshot(path=cc.out('prebubble.png'))
                 bs=await pg.query_selector_all('#p-acts button')
                 if r['nx']: await bs[0].click(); break

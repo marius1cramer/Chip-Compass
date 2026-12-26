@@ -1,5 +1,12 @@
 /* ---------- Preflop-Drill ---------- */
-const Dv = {table: $('#d-table'), info: $('#d-info'), acts: $('#d-acts'), fb: $('#d-fb'), chart: $('#d-chart')};
+const Dv = {
+  table: $('#d-table'),
+  info: $('#d-info'),
+  acts: $('#d-acts'),
+  fb: $('#d-fb'),
+  chart: $('#d-chart'),
+  pay: $('#d-pay')
+};
 let drillId = 0;
 /* Frühere Aktionen eines Drill-Spots als Schritte in den Verlauf legen (für ← und →) */
 function drillSteps(h, v, stk, hand, seq, allFold) {
@@ -44,6 +51,7 @@ function drillArchive(label) {
     fb: Dv.fb.innerHTML,
     cls: Dv.fb.className,
     chart: Dv.chart.innerHTML,
+    pay: Dv.pay.innerHTML,
     g: drillG,
     hand: m.hand,
     pos: m.pos,
@@ -64,6 +72,7 @@ function handArchive(hand, pos, net) {
     fb: P.fb.innerHTML,
     cls: P.fb.className,
     chart: P.chart.innerHTML,
+    pay: P.pay.innerHTML,
     g: handG || 'none',
     hand,
     pos

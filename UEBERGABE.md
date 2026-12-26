@@ -92,6 +92,13 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 
 ## B. Änderungen je Version
 
+### Neu in Version 142 (verbleibende Spieler deutlich, Auszahlung im Rückblick)
+Wunsch des Nutzers: „spieler left“ besser kenntlich machen, als ganze Zahl und nach Abstand zur Bubble relativ zum Feld gefärbt (Bubble rot, weit weg grün).
+- `icmHead()`: Feld `.icmn` mit der Spielerzahl. Farbe `icmHeat()`/`icmHeatCss()`: (übrig − bezahlt) / Starter, 0 % rot, 5 % gelb, ab 10 % grün; im Geld immer grün. Satellites zählen bis zu den Tickets. `icmStart()` = gestartete Spieler (Situation, sonst Name der Preisverteilung).
+- Text „alle im Geld“ hängt jetzt an der Spielerzahl statt an der Phase: Zwei Final Tables mit 9 Spielern zahlen nur 7 Plätze, dort stand es falsch.
+- Rückblick auf frühere Spots und Hände: Die Auszahlungstabelle wird mitgespeichert (`pay` in `ARCHS`), vorher blieb die des aktuellen Spots stehen.
+- Test: `tests/seite/icm_uebrig.py`.
+
 ### Neu in Version 141 (Chart und Range im Tab „ICM“, Einstellungen im Kopf, Drill nach Positionen)
 Wünsche des Nutzers: Chart „was ich machen soll“ und Range auch im Tab „ICM“; die Einstellungen des Bereichs neben „Einstellungen“; im Drill ICM bestimmte Spots üben, z. B. Button gegen Big Blind.
 - Tab „ICM“: `#p-chart` (dritte Spalte) zeigt nach jeder Preflop-Entscheidung die Lösung für alle Hände (`icmSolHTML`) und die Range des Gegners (`icmOppHTML`), ab dem Flop die Range des Gegners (`icmOppPost`). Schalter `ICMS().vor`: schon vor der Entscheidung. Der Chart in der Fehler-Bewertung entfällt dafür, der Rückblick speichert ihn mit. `icmNode().sol()` liefert die Lösung ohne Wahl. Einen Chart ab dem Flop gibt es nicht, der Solver liefert dort nur die eigene Hand.
