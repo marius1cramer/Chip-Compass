@@ -63,7 +63,7 @@ function handArchive(hand, pos, net) {
     label: `${hand} am ${pos}, ${signed(net)} bb`,
     fb: P.fb.innerHTML,
     cls: P.fb.className,
-    chart: '',
+    chart: P.chart.innerHTML,
     g: handG || 'none',
     hand,
     pos
@@ -91,7 +91,7 @@ for (const el of [Dv.chart, Dv.fb])
    Handliste (Review). Platzhalter merken die alte Stelle, damit beim Verkleinern alles zurückgeht. Aufgerufen in einstellungen.js. */
 const SPALTEN3 = matchMedia('(min-width:1700px), (min-width:1280px) and (min-aspect-ratio:31/20)');
 const COL3 = {
-    'v-spielen': ['#p-strip', '#v-spielen .pside>details'],
+    'v-spielen': ['#p-strip', '#p-chart', '#v-spielen .pside>details'],
     'v-drill': ['#d-strip', '#d-chart'],
     'v-freizeit': ['#v-freizeit .pside>details'],
     'v-review': ['#r-tours', '#r-tsum', '#r-hands', '#v-review .pside>details']

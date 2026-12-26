@@ -49,13 +49,21 @@ function icmTrace(lg, x) {
 function icmDeal() {
   const I = ICMS(),
     mul = icmMul;
-  let X = null;
+  let X = null,
+    pairs = [];
   for (let t = 0; t < 6000; t++) {
-    if (t % 300 === 0) X = icmLoad(icmPick());
+    if (t % 300 === 0) {
+      const id = icmPick(n => icmPairs(I, n, 'post').length);
+      if (!id) return null;
+      X = icmLoad(id);
+      pairs = icmPairs(I, X.n, 'post').filter(z => I.hs.includes(icmRole(X, z[0])));
+    }
     const {n, tr, str} = X,
       st = X.d.st,
-      seats = [...Array(n).keys()].filter(p => I.hs.includes(icmRole(X, p)));
-    if (!seats.length) continue;
+      two = I.vp.length ? pairs[rnd(pairs.length)] : null /* bestimmter Gegner: alle anderen folden */,
+      seats = two ? [two[0]] : [...new Set(pairs.map(z => z[0]))],
+      out = p => two && !two.includes(p);
+    if (!pairs.length) continue;
     const d = deck(),
       hands = st.map((_, p) => [d[p * 2], d[p * 2 + 1]]),
       h = seats[rnd(seats.length)],
@@ -65,7 +73,7 @@ function icmDeal() {
       a = null;
     for (let p = 0; p < n - 1; p++) {
       const O = tr.opens[p];
-      if (!O) continue;
+      if (!O || out(p)) continue;
       const q = samp('A' + p, ['F', ...O.acts.map(y => y.a)], p);
       if (q !== 'F') {
         o = p;
@@ -77,7 +85,7 @@ function icmDeal() {
     let k = -1,
       r = 'F';
     for (let p = o + 1; p < n; p++) {
-      if (!a.k[p]) continue;
+      if (!a.k[p] || out(p)) continue;
       r = samp('B' + o + a.a + p, a.k[p].acts, p);
       if (r === 'F' && a.a === 'L' && p === n - 1) r = 'C';
       if (r !== 'F') {
@@ -228,13 +236,7 @@ async function icmDrillPost(my, street, D, seed, dry) {
       draw,
       onPresent: () => setTimeout(icmPrefill, 100),
       onRange: (cs, bd, s) => {
-        if (my === drillId)
-          Dv.chart.innerHTML = oppRangeHTML(
-            PS[v],
-            cs,
-            bd,
-            `So spielt ${PS[v]} (${fmt(st[v])} bb, Platz ${rk[v]}) an deiner Entscheidung am ${STREETS[s]}: Range nach dem Preflop mit ICM und den bisherigen Aktionen laut Solver.`
-          );
+        if (my === drillId) Dv.chart.innerHTML = icmOppPost(X, v, cs, bd, s);
       },
       trace: z => {
         icmTrace(lg, z);
@@ -265,6 +267,8 @@ const ICMP_Q = {q: [], key: '', busy: false},
       ICMS().pv,
       ICMS().hs,
       ICMS().fn,
+      ICMS().hp,
+      ICMS().vp,
       SET.solverQ || 'normal',
       SET.solverT || 1,
       SET.skipEq
@@ -305,7 +309,7 @@ async function icmDrill(my) {
   return sPick === 'pre' ? icmDrillPre(my) : icmDrillNextPost(my, sPick);
 }
 function icmDrillNone(what) {
-  Dv.info.textContent = `Für diese Auswahl habe ich keinen passenden Spot gefunden. Wähle mehr Situationen, ${what} oder Stacks.`;
+  Dv.info.textContent = `Für diese Auswahl habe ich keinen passenden Spot gefunden. Wähle mehr Situationen, ${what}, Positionen oder Stacks.`;
   Dv.acts.innerHTML = '';
   Dv.table.innerHTML = '';
   $('#d-pay').innerHTML = '';
@@ -381,12 +385,23 @@ function icmPickSpot() {
     h = 0,
     idx = 0,
     hand = null;
-  for (let tr = 0; tr < 10 && !hand; tr++) {
-    X = icmLoad(icmPick());
+  const sel = I.hp.length || I.vp.length;
+  for (let tr = 0; tr < (sel ? 24 : 10) && !hand; tr++) {
+    const id = icmPick(n => icmPairs(I, n, I.t).length);
+    if (!id) return null;
+    X = icmLoad(id);
+    const pairs = icmPairs(I, X.n, I.t),
+      fits = y =>
+        pairs.some(
+          ([a, b]) => a === y.h && (y.t === 'rfi' ? !I.vp.length || y.h === X.n - 2 : b === (y.h === y.o ? y.k : y.o))
+        );
     const by = {};
     for (let p = 0; p < X.n; p++)
       if (I.hs.includes(icmRole(X, p)))
-        for (const y of icmSpots(X, p, I.t)) (by[y.t] = by[y.t] || []).push(Object.assign(y, {h: p}));
+        for (const z of icmSpots(X, p, I.t)) {
+          const y = Object.assign(z, {h: p});
+          if (fits(y)) (by[y.t] = by[y.t] || []).push(y);
+        }
     for (let m = 0; m < 12 && !hand; m++) {
       const ts = Object.keys(by);
       if (!ts.length) break;
@@ -491,7 +506,7 @@ async function icmDrillPre(my) {
   draw(desc);
   const c = await ask(Dv.acts, nd.opts);
   if (my !== drillId) return;
-  const {g, q, loss, sp, fr, close, html, dbg} = nd.judge(idx, c);
+  const {g, q, loss, fr, close, html, dbg} = nd.judge(idx, c);
   {
     const lg = icmLogRec(
       'drill',
@@ -513,16 +528,6 @@ async function icmDrillPre(my) {
   stats();
   Dv.fb.className = 'fb ' + g;
   Dv.fb.innerHTML = html;
-  Dv.chart.innerHTML = `<div class="grid">${chartHTML(sp, idx, 'Raise')}</div>`;
-  if (vil >= 0 && S.t !== 'rfi')
-    Dv.chart.insertAdjacentHTML(
-      'beforeend',
-      oppRangeHTML(
-        PS[vil],
-        Array.from(icmVillRange(X, S)),
-        [],
-        `${PS[vil]} (${fmt(st[vil])} bb, Platz ${X.rank(vil)}) spielt so mit diesen Händen.`
-      )
-    );
+  Dv.chart.innerHTML = icmSolHTML(nd, idx, PS[h]) + icmOppHTML(X, S, vil);
   return drillNext(my, `${clsName(idx)} am ${PS[h]}, ${c.label}`);
 }

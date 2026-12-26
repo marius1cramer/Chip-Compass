@@ -413,17 +413,11 @@ try {
   for (const sec of ['#v-spielen', '#v-drill'])
     $(sec)
       .querySelectorAll('.gearbar')
-      .forEach(el =>
-        homes.push({el, parent: el.parentNode, next: el.nextSibling, side: $(sec).querySelector('.pside')})
-      );
+      .forEach(el => homes.push({el, parent: el.parentNode, next: el.nextSibling}));
   const place = () => {
     col3Off();
     if (wide.matches) {
-      const bySide = new Map();
-      for (const h of homes) {
-        (bySide.get(h.side) || bySide.set(h.side, []).get(h.side)).push(h.el);
-      }
-      for (const [side, els] of bySide) side.prepend(...els);
+      $('.topset').append(...homes.map(h => h.el)); /* am PC oben neben „Einstellungen“ */
     } else for (const h of homes) h.parent.insertBefore(h.el, h.next && h.next.parentNode === h.parent ? h.next : null);
     if (wide.matches)
       for (const [v, m] of [

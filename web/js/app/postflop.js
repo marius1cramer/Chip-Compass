@@ -393,7 +393,7 @@ async function postflop(ctx) {
     let o = spot.auto;
     if (o) await playAuto(sq, spot);
     else {
-      if (ctx.onPresent) ctx.onPresent();
+      if (ctx.onPresent) ctx.onPresent(vC, board.slice(), st);
       o = await ask(AC, opts);
       await gradeDecision(spot.job, sq, o, toCall, heroEquity(hero, vC, board));
       if (ctx.drill) {

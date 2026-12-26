@@ -61,6 +61,7 @@ async function icmPlay(keep) {
     P.info.textContent = 'Für diese Auswahl habe ich keine passende Hand gefunden. Wähle mehr Situationen oder Stacks.';
     P.acts.innerHTML = '';
     P.table.innerHTML = '';
+    P.chart.innerHTML = '';
     $('#p-pay').innerHTML = '';
     return;
   }
@@ -80,6 +81,7 @@ async function icmPlay(keep) {
   P.log.innerHTML = '';
   P.fb.className = 'fb';
   P.fb.innerHTML = '';
+  P.chart.innerHTML = '';
   if (!AUTO) $('#p-pay').innerHTML = icmPay(X);
   const draw = () => {
       if (!AUTO) renderTable(P.table, T);
@@ -172,6 +174,10 @@ async function icmPlay(keep) {
     draw();
     return runout(T, d, h, vil, hands, finish, draw, say, e);
   };
+  const myPlay = playId,
+    showOpp = (cs, bd, s) => {
+      if (myPlay === playId) P.chart.innerHTML = icmOppPost(X, vil, cs, bd, s);
+    };
   const post = (e, hR, vR, agg, pt) => {
     HH.sf = 1;
     T.icmSit = null;
@@ -203,6 +209,15 @@ async function icmPlay(keep) {
       n,
       mode: 't',
       record: rec,
+      onPresent: (cs, bd, s) => {
+        if (I.vor)
+          showOpp(
+            cs.map(z => [z.a, z.b, z.w]),
+            bd,
+            s
+          );
+      },
+      onRange: showOpp,
       trace: x => {
         icmTrace(lg, x);
         setTimeout(lgS, 0);
@@ -227,10 +242,15 @@ async function icmPlay(keep) {
       }
       return q;
     }
-    const nd = icmNode(X, S, h, T);
+    const nd = icmNode(X, S, h, T),
+      show = () => {
+        P.chart.innerHTML = icmSolHTML(nd, idx, PS[h]) + icmOppHTML(X, S, h === S.o ? S.k : S.o);
+      };
     T.icmSit = nd.sit;
     say(txt);
     draw();
+    P.chart.innerHTML = '';
+    if (I.vor) show();
     const c = await ask(P.acts, nd.opts),
       r = nd.judge(idx, c);
     lg.dec.push(icmLogPre(S, nd, c, r, T, idx));
@@ -241,13 +261,11 @@ async function icmPlay(keep) {
     stAdd('t', 0, r.g, r.loss, null);
     save();
     stats();
+    show();
     rec(
       r.g,
       r.html.slice(8, r.html.indexOf('</strong>')),
-      r.html.slice(r.html.indexOf('</strong>') + 9) +
-        (r.g === 'bad'
-          ? `<p style="margin-top:12px">Lösung für alle Hände:</p><div class="grid">${chartHTML(r.sp, idx, 'Raise')}</div>`
-          : ''),
+      r.html.slice(r.html.indexOf('</strong>') + 9),
       `Du mit ${clsName(idx)}: ${c.label}${c.sub ? ' ' + c.sub : ''}`
     );
     return c.q;
@@ -405,6 +423,8 @@ const ICM_CH = {
       ['4bet', 'Gegen 4-Bet']
     ]
   ],
+  hp: ['Deine Position', [['', 'Alle'], ...TABLES[9].map(p => [p, p])]],
+  vp: ['Dein Gegner', [['', 'Alle'], ...TABLES[9].map(p => [p, p])]],
   hs: [
     'Dein Stack am Tisch',
     [
@@ -417,14 +437,14 @@ const ICM_CH = {
 for (const m of ['d', 'p'])
   $('#' + m + '-icmsel').innerHTML =
     '<h3 class="sec">Turnier-Situation</h3>' +
-    (m === 'd' ? ['st', 't', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
+    (m === 'd' ? ['st', 't', 'hp', 'vp', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
       .map(
         k =>
           `<div data-ib="${k}"><p class="lbl">${ICM_CH[k][0]}</p><div class="chips" data-ik="${k}" role="group" aria-label="${ICM_CH[k][0]}">${ICM_CH[k][1].map(y => `<button class="chip" data-v="${y[0]}">${y[1]}</button>`).join('')}</div></div>`
       )
       .join('') +
     (m === 'p'
-      ? '<label class="chk"><input type="checkbox" data-iflop> Nur ab dem Flop spielen: Preflop spielt der Computer für dich, du beginnst immer am Flop</label>'
+      ? '<label class="chk"><input type="checkbox" data-ivor> Chart und Range schon vor deiner Entscheidung zeigen (sonst erst danach)</label><label class="chk"><input type="checkbox" data-iflop> Nur ab dem Flop spielen: Preflop spielt der Computer für dich, du beginnst immer am Flop</label>'
       : '') +
     `<label class="chk"><input type="checkbox" data-iclose> Nur knappe Hände ${m === 'd' ? 'abfragen (Preflop)' : 'austeilen'}</label>` +
     `<details class="note"><summary>So wird mit ICM gerechnet</summary><p>Jeder Stack wird in Preisgeld umgerechnet (ICM nach Malmuth-Harville), nicht in Chips. Die Preisverteilungen sind echte Auszahlungsschlüssel und Ergebnislisten von Turnieren, umgerechnet in Buy-ins: ${ICMD.pays.map(p => p.src).join(' · ')}. Bei „Zufällig“ hat jede Situation eine eigene, gewürfelte Struktur nach demselben Muster. Im Satellite sind alle Tickets gleich viel wert: Es zählt nur, ob du eins bekommst, und 1 bb steht dort für den Durchschnittswert eines Big Blinds im Turnier. Pre-Bubble heißt: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (bei 300 Spielern also 30). Die Stacks sind typische Beispiele und fertig vorgerechnet. Der Big Blind zahlt 1 bb Ante.</p>` +
@@ -444,11 +464,20 @@ document.querySelectorAll('[data-icmlog]').forEach(b => {
   };
 });
 icmLogSave();
+/* nur Eröffnen gewählt: es gibt noch keinen Gegner */
+const icmNoOpp = I => !I.st.some(x => x !== 'pre') && I.t.length === 1 && I.t[0] === 'rfi';
+/* Nach einer Änderung an k: Positionen, die nicht mehr vorkommen können, fallen weg */
+function icmPosFix(I, k) {
+  if (icmNoOpp(I)) I.vp = [];
+  for (const z of k === 'vp' ? ['hp', 'vp'] : ['vp', 'hp'])
+    if (z !== k) I[z] = I[z].filter(p => icmFits({...I, [z]: [p]}));
+}
 function icmUI() {
   const I = ICMS(),
     pc = icmPC();
   $('nav a[href="#spielen"]').textContent = pc ? 'ICM' : 'Spielen';
   $('#p-set-h').textContent = pc ? 'ICM einstellen' : 'Spielen einstellen';
+  $('.gearbar[data-ovl=p-set] .nurvor').textContent = pc ? 'ICM einstellen ' : 'Spielen einstellen ';
   $('#p-game').style.display = 'none';
   document.querySelectorAll('select.pmode').forEach(b => {
     b.hidden = pc;
@@ -468,21 +497,37 @@ function icmUI() {
     document
       .querySelectorAll(`#${m}-icmsel [data-ik]`)
       .forEach(z =>
-        z.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', I[z.dataset.ik].includes(b.dataset.v)))
+        z
+          .querySelectorAll('.chip')
+          .forEach(b =>
+            b.setAttribute(
+              'aria-pressed',
+              b.dataset.v ? I[z.dataset.ik].includes(b.dataset.v) : !I[z.dataset.ik].length
+            )
+          )
       );
     const cb = $(`#${m}-icmsel [data-iclose]`),
       flop = m === 'p' && !!SET.L.s.flop;
     cb.checked = !!close;
     cb.parentNode.style.display = flop ? 'none' : '';
-    if (m === 'p') $('#p-icmsel [data-iflop]').checked = flop;
+    if (m === 'p') {
+      $('#p-icmsel [data-iflop]').checked = flop;
+      $('#p-icmsel [data-ivor]').checked = !!I.vor;
+    }
     $(`#${m}-icmsel [data-ib=fn]`).style.display = I.ph.includes('ft') ? '' : 'none';
     $(`#${m}-icmsel [data-ib=pv]`).style.display = I.ph.some(x => x !== 'sat') ? '' : 'none';
     if (m === 'd') {
       const pr = I.st.includes('pre');
       $('#d-icmsel [data-ib=t]').style.display = cb.parentNode.style.display = pr ? '' : 'none';
+      $('#d-icmsel [data-ib=vp]').style.display = icmNoOpp(I) ? 'none' : '';
+      for (const k of ['hp', 'vp'])
+        for (const b of document.querySelectorAll(`#d-icmsel [data-ik=${k}] .chip`))
+          b.disabled = !!b.dataset.v && !icmFits({...I, [k]: [b.dataset.v]});
     }
     if (!on) continue;
     const tx = k => {
+        if (k === 'hp') return I.hp.length ? 'du ' + I.hp.join('/') : '';
+        if (k === 'vp') return I.vp.length ? 'gegen ' + I.vp.join('/') : '';
         const a = ICM_CH[k][1],
           p = a.filter(y => I[k].includes(y[0]));
         return p.length === a.length
@@ -491,7 +536,7 @@ function icmUI() {
             ? p.length + ' Preisverteilungen'
             : (k === 'fn' ? 'FT mit ' : '') + p.map(y => y[2] || y[1]).join(', ');
       },
-      sum = (m === 'd' ? ['st', 't', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
+      sum = (m === 'd' ? ['st', 't', 'hp', 'vp', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
         .filter(k =>
           k === 'fn'
             ? I.ph.includes('ft')
@@ -530,24 +575,33 @@ for (const m of ['d', 'p']) {
   $('#' + m + '-icmsel').addEventListener('click', e => {
     const b = e.target.closest('.chip');
     if (!b) return;
+    if (b.disabled) return;
     const k = b.parentNode.dataset.ik,
       I = ICMS(),
       v = b.dataset.v,
       has = I[k].includes(v);
-    if (has && I[k].length === 1) return;
-    I[k] = has ? I[k].filter(y => y !== v) : I[k].concat(v);
+    const pos = k === 'hp' || k === 'vp'; /* Positionen: keine gewählt = alle */
+    if (!pos && has && I[k].length === 1) return;
+    I[k] = !v ? [] : has ? I[k].filter(y => y !== v) : I[k].concat(v);
+    icmPosFix(I, k);
     saveSet();
     icmUI();
     if (icmOn()) newDrill();
-    if (icmPOn() && k !== 't' && k !== 'st') playHand();
+    if (icmPOn() && !pos && k !== 't' && k !== 'st') playHand();
   });
-  if (m === 'p')
+  if (m === 'p') {
+    $('#p-icmsel [data-ivor]').onchange = e => {
+      ICMS().vor = e.target.checked;
+      saveSet();
+      go();
+    };
     $('#p-icmsel [data-iflop]').onchange = e => {
       SET.L.s.flop = e.target.checked;
       saveSet();
       syncSetUI();
       go();
     };
+  }
   $(`#${m}-icmsel [data-iclose]`).onchange = e => {
     SET.L[m === 'd' ? 'd' : 's'].close = e.target.checked;
     saveSet();
@@ -558,6 +612,7 @@ for (const m of ['d', 'p']) {
 ICM_W.addEventListener('change', () => {
   const I = ICMS();
   for (const m of ['d', 'p']) $('#' + m + '-pay').innerHTML = '';
+  P.chart.innerHTML = '';
   syncSetUI();
   drillUI();
   stats();

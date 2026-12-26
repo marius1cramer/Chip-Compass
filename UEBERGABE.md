@@ -92,6 +92,13 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 
 ## B. Änderungen je Version
 
+### Neu in Version 141 (Chart und Range im Tab „ICM“, Einstellungen im Kopf, Drill nach Positionen)
+Wünsche des Nutzers: Chart „was ich machen soll“ und Range auch im Tab „ICM“; die Einstellungen des Bereichs neben „Einstellungen“; im Drill ICM bestimmte Spots üben, z. B. Button gegen Big Blind.
+- Tab „ICM“: `#p-chart` (dritte Spalte) zeigt nach jeder Preflop-Entscheidung die Lösung für alle Hände (`icmSolHTML`) und die Range des Gegners (`icmOppHTML`), ab dem Flop die Range des Gegners (`icmOppPost`). Schalter `ICMS().vor`: schon vor der Entscheidung. Der Chart in der Fehler-Bewertung entfällt dafür, der Rückblick speichert ihn mit. `icmNode().sol()` liefert die Lösung ohne Wahl. Einen Chart ab dem Flop gibt es nicht, der Solver liefert dort nur die eigene Hand.
+- Zahnrad-Knöpfe von „ICM“ und Drill stehen ab 1000 px in `.topset` im Kopf (`place()` in `einstellungen.js`), sichtbar ist nur der des offenen Bereichs. Auf dem Handy unverändert.
+- Drill ICM: „Deine Position“ (`hp`) und „Dein Gegner“ (`vp`), leer = alle. `icmPairs()` liefert mögliche Paare je Tischgröße, `icmFits()` sperrt unmögliche Knöpfe, `icmPick(need)` nimmt nur passende Situationen. Beim Eröffnen gibt es keinen Gegner (außer SB gegen BB). Ab dem Flop folden bei festem Gegner alle anderen.
+- Test: `tests/seite/icm_auswahl.py`.
+
 ### Neu in Version 140 (Pre-Bubble im ICM-Training)
 Wunsch des Nutzers: bei ICM auch die Phase vor der Bubble üben, „10 % Menschen vor der Bubble“.
 - Neue Phase „Pre-Bubble“ (`pbub`) im Tab „ICM“ und im Drill: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (300 gestartet, 36 bezahlt: noch 66 Spieler). Alte Einstellungen werden einmal ergänzt (`v140`).

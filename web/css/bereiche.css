@@ -2,11 +2,21 @@
 .opprng {
   margin-top: 16px;
 }
-.opprng h3 small {
+.opprng h3 small,
+.icmsol h3 small {
   font-family: var(--body);
   font-weight: 500;
   font-size: 13px;
   color: var(--muted);
+}
+.icmsol h3 {
+  margin: 0;
+}
+.icmsol .key {
+  margin: 6px 0;
+}
+.icmsol .grid {
+  margin-top: 0;
 }
 .oppgrid .cell {
   cursor: default;
@@ -110,9 +120,47 @@
     width: min(100%, 720px);
     position: static;
   }
+  header {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
   header > .top .setbtn {
+    grid-column: 4;
+    grid-row: 1;
+    margin-left: -12px;
+  }
+  /* Einstellungen des offenen Bereichs, neben „Einstellungen“ */
+  .topset {
     grid-column: 3;
     grid-row: 1;
+  }
+  .topset .gearbar {
+    display: none;
+    width: auto;
+    margin: 0;
+    padding: 6px 14px 6px 40px;
+    position: relative;
+    line-height: 1.25;
+  }
+  :root:has(#v-spielen:not([hidden])) .topset [data-ovl='p-set'],
+  :root:has(#v-drill:not([hidden])) .topset [data-ovl='d-set'] {
+    display: block;
+  }
+  .topset .gear {
+    position: absolute;
+    left: 11px;
+    top: calc(50% - 10px);
+    width: 20px;
+    height: 20px;
+  }
+  .topset .nurvor {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-weight: 600;
+  }
+  .topset .gsum {
+    display: none;
   }
   .play {
     display: grid;
@@ -146,9 +194,6 @@
     max-height: calc(var(--vh) - 32px);
     overflow: auto;
     padding-bottom: 8px;
-  }
-  .play .pside > .gearbar {
-    margin: 0 0 12px;
   }
   .play .pside > .fb {
     margin: 0 0 12px;
@@ -707,18 +752,6 @@
     flex: none;
     margin: 0 8px 10px 0;
     flex-wrap: nowrap;
-  }
-  .play .pside > .dgame + .gearbar {
-    flex: 1 1 0;
-    width: auto;
-    margin: 0 0 10px;
-    padding: 7px 10px;
-  }
-  .dgame + .gearbar .gsum span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 @media (min-width: 1000px) and (min-height: 851px) {

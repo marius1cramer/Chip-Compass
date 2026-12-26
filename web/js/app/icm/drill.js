@@ -18,6 +18,8 @@ const ICMS = () => {
     x.v140 = 1;
     if (!x.ph.includes('pbub')) x.ph.push('pbub');
   }
+  for (const k of ['hp', 'vp'])
+    x[k] = Array.isArray(x[k]) ? x[k].filter(p => TABLES[9].includes(p)) : []; /* leer = alle */
   const pv = ['zz', ...ICMD.pays.map(p => p.k)];
   x.pv = Array.isArray(x.pv) ? x.pv.filter(k => pv.includes(k)) : [];
   if (!x.pv.length) x.pv = pv;
@@ -35,14 +37,25 @@ const icmPk = id => {
   const d = ICMD.sc[id];
   return JSON.stringify((d.pv || ICMD.pays.find(p => p.k === d.pk)).p);
 };
-const icmPick = () => {
-  const I = ICMS(),
-    rn = a => a[rnd(a.length)],
-    sc = ICMD.sc,
-    ids = Object.keys(sc).filter(id => I.pv.includes(sc[id].pk) || sc[id].ph === 'sat'),
-    ph = rn(I.ph),
-    gr = ph === 'ft' ? rn(I.fn) : '';
-  const c = ids.filter(id => sc[id].ph === ph && (!gr || icmFn(sc[id]) === gr)),
+/* Situationen nach Phase und (am Final Table) Spielerzahl, passend zur Auswahl; need(n) prüft zusätzlich die Tischgröße */
+const icmIds = (I, need) => {
+  const by = {};
+  for (const [id, d] of Object.entries(ICMD.sc)) {
+    const gr = d.ph === 'ft' ? icmFn(d) : '';
+    if (!I.ph.includes(d.ph) || (gr && !I.fn.includes(gr)) || (d.ph !== 'sat' && !I.pv.includes(d.pk))) continue;
+    if (need && !need(d.st.length)) continue;
+    const g = (by[d.ph] = by[d.ph] || {});
+    (g[gr] = g[gr] || []).push(id);
+  }
+  return by;
+};
+/* Situation ziehen; '' = keine passt */
+const icmPick = need => {
+  const rn = a => a[rnd(a.length)],
+    by = icmIds(ICMS(), need),
+    ph = rn(Object.keys(by));
+  if (!ph) return '';
+  const c = by[ph][rn(Object.keys(by[ph]))],
     o = c.filter(id => icmPk(id) !== icmLast),
     id = rn(o.length ? o : c);
   icmLast = icmPk(id);
@@ -255,6 +268,68 @@ function icmMix(sp, i, lab) {
     .filter(x => x[0] > 0.001);
   return `<div class="mix">${p.map(x => `<span style="width:${x[0] * 100}%;background:${x[2]}"></span>`).join('')}</div><div class="key">${p.map(x => `<span style="--c:${x[2]}">${x[1]} ${pct(x[0])}</span>`).join('')}</div>`;
 }
+/* Spot-Auswahl im Drill nach Positionen: Paare [du, Gegner] am Tisch mit n Spielern. what: 'post' oder die gewählten Preflop-Spots.
+   Beim Eröffnen gibt es noch keinen Gegner, außer im Small Blind (nur noch der Big Blind). */
+function icmPairs(I, n, what) {
+  const PS = TABLES[n],
+    out = [];
+  for (let h = 0; h < n; h++) {
+    if (I.hp.length && !I.hp.includes(PS[h])) continue;
+    for (let v = 0; v < n; v++) {
+      if (v === h || (I.vp.length && !I.vp.includes(PS[v]))) continue;
+      const ok =
+        what === 'post' ||
+        what.some(t =>
+          t === 'rfi' ? h < n - 1 && (!I.vp.length || h === n - 2) && v > h : t === '3bet' ? v > h : v < h
+        );
+      if (ok) out.push([h, v]);
+    }
+  }
+  return out;
+}
+/* Gibt es mit dieser Auswahl überhaupt passende Spots? */
+const icmFits = I => {
+  const pre = I.st.includes('pre'),
+    post = I.st.some(x => x !== 'pre');
+  return (
+    Object.keys(icmIds(I, n => (pre && icmPairs(I, n, I.t).length) || (post && icmPairs(I, n, 'post').length))).length >
+    0
+  );
+};
+/* Chart „Was du machen sollst“: Lösung für alle Hände, deine ist markiert */
+function icmSolHTML(nd, idx, ps) {
+  const {sp, lab} = nd.sol(),
+    has = k => sp[k].some(x => x > 0.001),
+    key = [
+      ['r', 'raise'],
+      ['a', 'allin'],
+      ['c', 'call'],
+      ['f', 'fold']
+    ].filter(([k]) => has(k));
+  return (
+    `<div class="icmsol"><h3 class="sub">Was du machen sollst <small>${ps} · ${nd.kind}</small></h3>` +
+    `<div class="key">${key.map(([, l]) => `<span style="--c:var(--${l})">${lab[l]}</span>`).join('')}</div>` +
+    `<div class="grid">${chartHTML(sp, idx, 'Raise')}</div></div>`
+  );
+}
+/* Range des Gegners zu einer Preflop-Entscheidung; beim Eröffnen gibt es keine */
+const icmOppHTML = (X, S, vil) =>
+  S.t === 'rfi'
+    ? ''
+    : oppRangeHTML(
+        TABLES[X.n][vil],
+        Array.from(icmVillRange(X, S)),
+        [],
+        `${TABLES[X.n][vil]} (${fmt(X.d.st[vil])} bb, Platz ${X.rank(vil)}) spielt so mit diesen Händen.`
+      );
+/* … und ab dem Flop */
+const icmOppPost = (X, v, cs, bd, s) =>
+  oppRangeHTML(
+    TABLES[X.n][v],
+    cs,
+    bd,
+    `So spielt ${TABLES[X.n][v]} (${fmt(X.d.st[v])} bb, Platz ${X.rank(v)}) an deiner Entscheidung am ${STREETS[s]}: Range nach dem Preflop mit ICM und den bisherigen Aktionen laut Solver.`
+  );
 /* Eine Entscheidung mit ICM: Lagezeile, Knöpfe und Bewertung, gemeinsam für Drill und den Tab „ICM“. S = {t,key,o,k,a,x,acts}, T = Tisch vor der Entscheidung */
 function icmNode(X, S, h, T) {
   const {n, d, tr, str, val} = X,
@@ -318,25 +393,8 @@ function icmNode(X, S, h, T) {
         sub: q === 'F' || q === 'L' || (q === 'C' && vsL) ? undefined : fmt(sz[q]) + ' bb'
       }))
       .filter(z => !(z.q === 'F' && vsL));
-  const judge = (idx, c) => {
-    /* Bewertung: Verlust in Preisgeld, umgerechnet in Big Blinds deines Stacks */
-    const e = acts.map((_, j) => (V.u[j][idx] - V.u[0][idx]) / bb),
-      f = s.map(v => v[idx]),
-      best = Math.max(...opts.map(z => e[z.qi])),
-      fx = Math.max(...f),
-      raw = Math.max(0, best - e[c.qi]);
-    const loss = f[c.qi] >= 0.05 && raw <= 0.1 ? 0 : raw,
-      q =
-        f[c.qi] >= fx - 1e-6 && raw <= 0.35
-          ? 0
-          : loss <= LOSSQ[0]
-            ? 1
-            : loss <= LOSSQ[1]
-              ? 2
-              : loss <= LOSSQ[2]
-                ? 3
-                : 4,
-      g = q <= 1 ? 'best' : q === 2 ? 'ok' : 'bad';
+  /* Lösung für alle Hände, unabhängig von deiner Wahl */
+  const sol = () => {
     /* Anzeige: in sehr selten erreichten Spots ist die Mischung nicht ausgelernt; was dort über 0,35 bb kostet, geht zur besten Aktion */
     const sv = s.map(v => Float32Array.from(v));
     for (let i = 0; i < 169; i++) {
@@ -360,6 +418,28 @@ function icmNode(X, S, h, T) {
       call: S.t === 'rfi' ? 'Limp' : vsL ? 'Check' : 'Call',
       fold: 'Fold'
     };
+    return {sp, sv, lab: nmL};
+  };
+  const judge = (idx, c) => {
+    /* Bewertung: Verlust in Preisgeld, umgerechnet in Big Blinds deines Stacks */
+    const e = acts.map((_, j) => (V.u[j][idx] - V.u[0][idx]) / bb),
+      f = s.map(v => v[idx]),
+      best = Math.max(...opts.map(z => e[z.qi])),
+      fx = Math.max(...f),
+      raw = Math.max(0, best - e[c.qi]);
+    const loss = f[c.qi] >= 0.05 && raw <= 0.1 ? 0 : raw,
+      q =
+        f[c.qi] >= fx - 1e-6 && raw <= 0.35
+          ? 0
+          : loss <= LOSSQ[0]
+            ? 1
+            : loss <= LOSSQ[1]
+              ? 2
+              : loss <= LOSSQ[2]
+                ? 3
+                : 4,
+      g = q <= 1 ? 'best' : q === 2 ? 'ok' : 'bad';
+    const {sp, sv, lab: nmL} = sol();
     const f2 = sign2;
     const against =
         S.t === 'rfi' ? [...Array(n - 1 - h).keys()].map(y => h + 1 + y).sort((y, z) => st[z] - st[y])[0] : vil,
@@ -396,5 +476,5 @@ function icmNode(X, S, h, T) {
       fr: {raise: sp.r[idx] + sp.a[idx], call: sp.c[idx], fold: sp.f[idx]}
     };
   };
-  return {kind, eff, sit, opts, judge};
+  return {kind, eff, sit, opts, judge, sol};
 }

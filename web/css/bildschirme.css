@@ -176,19 +176,25 @@
     margin-bottom: 0;
     flex: none;
   }
-  .play .pside2 #d-chart .grid,
+  .play .pside2 :is(#d-chart, #p-chart) .grid,
   .play .pside2 .opprng {
     margin-top: 0;
   }
-  .play .pside2 #d-chart > * + .opprng {
+  .play .pside2 :is(#d-chart, #p-chart) > * + .opprng {
     margin-top: 12px;
   }
-  /* genug Platz für die ganze Auswahl, nichts abschneiden */
-  .play .pside > .gearbar.gearbar {
-    flex: 0 0 100%;
+  /* Auswahl als zweite Zeile im Knopf oben */
+  .topset .gsum {
+    display: block;
+    max-width: clamp(170px, 100vw - 1080px, 420px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: var(--muted);
   }
-  .play .pside > .gearbar .gsum span {
-    white-space: normal;
+  .topset .gsum span + span:not(:empty)::before {
+    content: ' · ';
   }
   .chs {
     grid-template-columns:
@@ -279,19 +285,19 @@
 
 /* Ultrabreit: im Turnier-Drill Lösung und Range des Gegners nebeneinander statt untereinander */
 @media (min-width: 3000px) and (min-aspect-ratio: 2/1) {
-  .play.icm:has(#d-chart) {
+  .play.icm:has(#d-chart, #p-chart) {
     grid-template-columns: minmax(0, 1fr) minmax(400px, 19%) minmax(780px, 37%);
   }
-  .icm .pside2 #d-chart:has(.opprng) {
+  .icm .pside2 :is(#d-chart, #p-chart):has(.icmsol):has(.opprng) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: end;
     gap: 0 20px;
   }
-  .icm .pside2 #d-chart > * {
+  .icm .pside2 :is(#d-chart, #p-chart) > .icmsol {
     grid-column: 1;
   }
-  .icm .pside2 #d-chart > .opprng {
+  .icm .pside2 :is(#d-chart, #p-chart) > .icmsol + .opprng {
     grid-column: 2;
     grid-row: 1/9;
   }
