@@ -218,7 +218,28 @@ sd = 13420261;
     });
   }
 }
-for (const k of ['f51', 'zz28', 'sa30', 'zz52', 'sa1', 'sa7', 'sa11', 'sa17', 'sa19', 'sa24', 'sa31', 'sa35'])
+/* Pre-Bubble (Version 140): bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden. Zwei Tische je Preisverteilung,
+   dazu 24 gewürfelte Auszahlungen ab 100 Spielern (darunter wäre es fast schon die Bubble) */
+sd = 20261225;
+{
+  const T9 = [...F9, ...G9],
+    pre = (k, ent, paid, t) => {
+      add(k, 'pbub', paid + Math.round(ent * 0.1), 26 + rnd() * 10, t);
+      SC[SC.length - 1].ent = ent;
+    };
+  PAYS.forEach((P, i) => {
+    const ent = +P.nm.match(/([\d.]+) Spieler/)[1].replace('.', ''),
+      paid = P.p.reduce((a, x) => a + x[0], 0);
+    for (const j of [0, 5]) pre(P.k, ent, paid, jit(T9[(i + j) % T9.length]));
+  });
+  for (let i = 0; i < 24; i++) {
+    let P = rndPay();
+    while (P.ent < 100) P = rndPay();
+    pre('zz', P.ent, P.paid, jit(pick(T9)));
+    mark('zz' + (72 + i), {pv: P});
+  }
+}
+for (const k of ['f51', 'zz28', 'sa30', 'zz52', 'sa1', 'sa7', 'sa11', 'sa17', 'sa19', 'sa24', 'sa31', 'sa35', 'f514', 'zz90', 'wc13'])
   SC.find(c => c.id === k).it = 20000; /* pendeln lange, brauchen mehr Durchgänge */
 const enc = a => encode(a);
 if (require.main === module) {
@@ -235,7 +256,7 @@ if (require.main === module) {
       s = E.icmSolve(tr, c.it || it),
       nc = E.ICM_NCf(),
       bb = E.icmBB(tr, 0),
-      o = {pk: c.pk, ph: c.ph, left: c.left, st: c.st, field: c.field, ...(c.pv ? {pv: c.pv} : {}), s: {}};
+      o = {pk: c.pk, ph: c.ph, left: c.left, st: c.st, field: c.field, ...(c.ent ? {ent: c.ent} : {}), ...(c.pv ? {pv: c.pv} : {}), s: {}};
     let g = {},
       w = {};
     E.icmPass(

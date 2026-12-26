@@ -92,6 +92,13 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 
 ## B. Änderungen je Version
 
+### Neu in Version 140 (Pre-Bubble im ICM-Training)
+Wunsch des Nutzers: bei ICM auch die Phase vor der Bubble üben, „10 % Menschen vor der Bubble“.
+- Neue Phase „Pre-Bubble“ (`pbub`) im Tab „ICM“ und im Drill: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (300 gestartet, 36 bezahlt: noch 66 Spieler). Alte Einstellungen werden einmal ergänzt (`v140`).
+- 40 neue Situationen, jetzt 258: zwei je echter Preisverteilung und 24 gewürfelte (`zz72` bis `zz95`) mit mindestens 100 Spielern. Feld `ent` = gestartete Spieler, steht im Kopf über dem Tisch. Durchschnitts-Stack 26 bis 36 bb.
+- Die bisherigen Situationen und ihre Lösungen sind unverändert. Achtung: `rechnen.js` erzeugt 42 der alten Situationen heute mit anderen Stacks als in `icm-situationen.json` gespeichert (schon in Version 139 so); alte deshalb nicht einzeln neu rechnen, ohne das zu beachten.
+- Test: `tests/seite/icm_prebubble.py`.
+
 ### Neu in Version 139 („Warum?“ nach Turnier-Entscheidungen)
 Wunsch des Nutzers: erklären, warum der ICM-Solver so spielt, im Tab „ICM“ anstelle von „So wird bewertet“ und auch im Drill.
 - `web/js/app/icm/erklaerung.js`: Block „Warum?“ in der Bewertung (dadurch auch im Rückblick). `icmWhyPre()` preflop, `icmWhyPost()` ab dem Flop; ersetzt die Zeile „ICM-Druck“.

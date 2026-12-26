@@ -366,6 +366,7 @@ const ICM_CH = {
       ['ft', 'Final Table'],
       ['itm', 'Im Geld (höchstens 50 übrig)', 'Im Geld'],
       ['bub', 'Bubble'],
+      ['pbub', 'Pre-Bubble (noch 10 % bis zum Geld)', 'Pre-Bubble'],
       ['sat', 'Satellite (5 bis 25 Tickets)', 'Satellite']
     ]
   ],
@@ -426,7 +427,7 @@ for (const m of ['d', 'p'])
       ? '<label class="chk"><input type="checkbox" data-iflop> Nur ab dem Flop spielen: Preflop spielt der Computer für dich, du beginnst immer am Flop</label>'
       : '') +
     `<label class="chk"><input type="checkbox" data-iclose> Nur knappe Hände ${m === 'd' ? 'abfragen (Preflop)' : 'austeilen'}</label>` +
-    `<details class="note"><summary>So wird mit ICM gerechnet</summary><p>Jeder Stack wird in Preisgeld umgerechnet (ICM nach Malmuth-Harville), nicht in Chips. Die Preisverteilungen sind echte Auszahlungsschlüssel und Ergebnislisten von Turnieren, umgerechnet in Buy-ins: ${ICMD.pays.map(p => p.src).join(' · ')}. Bei „Zufällig“ hat jede Situation eine eigene, gewürfelte Struktur nach demselben Muster. Im Satellite sind alle Tickets gleich viel wert: Es zählt nur, ob du eins bekommst, und 1 bb steht dort für den Durchschnittswert eines Big Blinds im Turnier. Die Stacks sind typische Beispiele und fertig vorgerechnet. Der Big Blind zahlt 1 bb Ante.</p>` +
+    `<details class="note"><summary>So wird mit ICM gerechnet</summary><p>Jeder Stack wird in Preisgeld umgerechnet (ICM nach Malmuth-Harville), nicht in Chips. Die Preisverteilungen sind echte Auszahlungsschlüssel und Ergebnislisten von Turnieren, umgerechnet in Buy-ins: ${ICMD.pays.map(p => p.src).join(' · ')}. Bei „Zufällig“ hat jede Situation eine eigene, gewürfelte Struktur nach demselben Muster. Im Satellite sind alle Tickets gleich viel wert: Es zählt nur, ob du eins bekommst, und 1 bb steht dort für den Durchschnittswert eines Big Blinds im Turnier. Pre-Bubble heißt: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (bei 300 Spielern also 30). Die Stacks sind typische Beispiele und fertig vorgerechnet. Der Big Blind zahlt 1 bb Ante.</p>` +
     `<p>Alle All-ins sind genau gerechnet. Was ein Call vor dem Flop wert ist, wird geschätzt (Equity, Position, Spielbarkeit). Vereinfacht: Auf eine Eröffnung antwortet höchstens ein Spieler; Spieler dahinter zählen als Risiko. Eine 4-Bet ist immer All-in. Verluste stehen in bb: 1 bb ist so viel wert wie ein Big Blind mehr in deinem Stack. Preflop gilt: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer.</p>` +
     (m === 'd'
       ? '<p>Nach der Entscheidung kommt der nächste Spot. Ganze Turnierhände spielst du im Tab „ICM“.</p>'

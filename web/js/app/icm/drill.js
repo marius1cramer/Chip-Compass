@@ -1,10 +1,10 @@
 /*ICM-UI*/
 /* ---------- „Turnier (ICM)“ im Drill (Version 126) und in „Spielen“ (Version 127): vorgerechnete Situationen ICMD, Werte je Hand rechnet icmPass beim Austeilen ---------- */
-const ICMP = {ft: 'Final Table', itm: 'Im Geld', bub: 'Bubble', sat: 'Satellite'},
+const ICMP = {ft: 'Final Table', itm: 'Im Geld', bub: 'Bubble', pbub: 'Pre-Bubble', sat: 'Satellite'},
   ICM_KEEP = [];
 const ICMS = () => {
   const x = SET.icm || (SET.icm = {on: false});
-  if (!Array.isArray(x.ph) || !x.ph.length) x.ph = ['ft', 'itm', 'bub', 'sat'];
+  if (!Array.isArray(x.ph) || !x.ph.length) x.ph = ['ft', 'itm', 'bub', 'pbub', 'sat'];
   if (!Array.isArray(x.st) || !x.st.length) x.st = ['pre'];
   if (!Array.isArray(x.t) || !x.t.length) x.t = ['rfi', 'open', '3bet', '4bet'];
   if (!Array.isArray(x.hs) || !x.hs.length) x.hs = ['b', 'm', 's'];
@@ -13,6 +13,10 @@ const ICMS = () => {
     x.v134 = 1;
     if (!x.ph.includes('sat')) x.ph.push('sat');
     if (Array.isArray(x.pv) && x.pv.length) x.pv.push('zz');
+  }
+  if (!x.v140) {
+    x.v140 = 1;
+    if (!x.ph.includes('pbub')) x.ph.push('pbub');
   }
   const pv = ['zz', ...ICMD.pays.map(p => p.k)];
   x.pv = Array.isArray(x.pv) ? x.pv.filter(k => pv.includes(k)) : [];
@@ -195,14 +199,15 @@ function icmHead(X, h) {
     mx = X.all[0],
     cl = q >= 1.25 ? 'up' : q <= 0.75 ? 'dn' : '',
     sat = d.ph === 'sat',
+    vor = d.ph === 'bub' || d.ph === 'pbub',
     sub = sat
       ? `${pay.length} Tickets, alle gleich viel wert`
-      : d.ph === 'bub'
-        ? `${pay.length} Plätze bezahlt`
+      : vor
+        ? `${pay.length} Plätze bezahlt${d.ent ? `, ${d.ent} gestartet` : ''}`
         : 'alle im Geld';
   const nxt = sat
     ? `Ticket: ${icmX(pay[0])} Buy-in, noch ${L - pay.length} ${L - pay.length === 1 ? 'muss' : 'müssen'} raus`
-    : d.ph === 'bub'
+    : vor
       ? `noch ${L - pay.length} bis zum Geld`
       : nx > 0
         ? `ab Platz ${nx}: ${icmX(pay[nx - 1])}`

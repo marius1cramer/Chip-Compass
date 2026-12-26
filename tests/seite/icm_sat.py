@@ -12,11 +12,11 @@ async def main():
             await pg.goto(URL+'#spielen'); await pg.wait_for_selector('#p-table .icmh')
             await pg.evaluate("SET.icm={on:true,ph:['bub'],pv:['pb'],t:['rfi','open','3bet','4bet']}; saveSet();"); await pg.reload(); await pg.wait_for_selector('#p-table .icmh')
             r=await pg.evaluate("[ICMS().ph,ICMS().pv]"); print(r)
-            if r!=[['bub','sat'],['pb','zz']]: bad.append(('Umstellung',r))
-            await pg.evaluate("ICMS().ph=['ft','itm','bub','sat']; ICMS().pv=[]; window.__fast=true; SET.solver=false; saveSet()")
+            if r!=[['bub','sat','pbub'],['pb','zz']]: bad.append(('Umstellung',r))
+            await pg.evaluate("ICMS().ph=['ft','itm','bub','pbub','sat']; ICMS().pv=[]; window.__fast=true; SET.solver=false; saveSet()")
             # nie zweimal hintereinander dieselbe Auszahlung, alle Phasen, Tickets 5 bis 25
             r=await pg.evaluate("""()=>{let l='',g=0; const ph={},t=new Set(),s=new Set(); for(let i=0;i<4000;i++){const id=icmPick(),k=icmPk(id),d=ICMD.sc[id]; if(k===l) g++; l=k; s.add(k); ph[d.ph]=(ph[d.ph]||0)+1; if(d.ph==='sat'){const X=icmLoad(id); t.add(X.pay.length); if(X.pay.some(x=>x!==X.pay[0])||d.left<=X.pay.length) t.add('falsch '+id);}} return {gleich:g,ph,versch:s.size,tickets:[...t].sort((a,b)=>a-b)}}"""); print(nm,r)
-            if r['gleich'] or len(r['ph'])!=4 or any(isinstance(x,str) or x<5 or x>25 for x in r['tickets']): bad.append(r)
+            if r['gleich'] or len(r['ph'])!=5 or any(isinstance(x,str) or x<5 or x>25 for x in r['tickets']): bad.append(r)
             if os.environ.get('VOLL') and r['tickets']!=list(range(5,26)): bad.append(('Tickets',r['tickets']))
             await pg.evaluate("ICMS().ph=['sat']; saveSet(); syncSetUI(); void newDrill(); void playHand()"); seen=set(); vor=None; gl=0
             for i in range(40 if nm=='pc' else 8):
