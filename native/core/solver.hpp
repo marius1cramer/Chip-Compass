@@ -48,6 +48,7 @@ struct Spot {
   std::vector<Combo> range[2];
   SizeCfg cfg;
   bool bundleRiver = false;   // River-Karten gleichen Rangs bündeln, wenn ihre Farbe keinen Flush mehr ergeben kann. Im Programm aus: schneller, verschiebt aber Bewertungen (UEBERGABE.md, Version 124)
+  bool thinRiver = false;     // nur Kalibrierung (werkzeuge/kalibrierung/messen_icm.cpp): zusätzlich je zwei Ränge zusammenfassen
   // ICM (Turnier, seit Version 133): Wert des Endstacks je Spieler [OOP, IP] in Preisgeld, an gleichmäßig verteilten Stützstellen von 0 bis
   // stack[0] + stack[1] + pot. Leer = es zählen Chips. Die beiden Tabellen sind unabhängig skaliert, das Spiel ist dann kein Nullsummenspiel.
   std::vector<float> util[2];

@@ -20,9 +20,9 @@ function engineSource() {
   return parts.join('\n');
 }
 
-/* names: Namen aus der App, die gebraucht werden; extra: weitere Dateien (vollständige Pfade) */
+/* names: Namen aus der App, die gebraucht werden; extra: weitere Dateien (vollständige Pfade), Daten als {name, file} */
 function load(names, extra = []) {
-  const src = [engineSource(), ...extra.map(f => fs.readFileSync(f, 'utf8')), `return {${names.join(',')}};`].join(
+  const src = [engineSource(), ...extra.map(f => (f.name ? `const ${f.name}=${fs.readFileSync(f.file, 'utf8')};` : fs.readFileSync(f, 'utf8'))), `return {${names.join(',')}};`].join(
     '\n'
   );
   return vm.runInThisContext(`(function(){${src}\n})`, {filename: 'app-engine'})();
@@ -52,4 +52,10 @@ function encode(freq, snap) {
   return s;
 }
 
-module.exports = {WEB, DATA, readData, load, encode};
+function decode(s) {
+  const o = [];
+  for (const m of s.matchAll(/([A-U])(\d*)/g)) for (let i = 0; i < (m[2] ? +m[2] : 1); i++) o.push((m[1].charCodeAt(0) - 65) / 20);
+  return o;
+}
+
+module.exports = {WEB, DATA, readData, load, encode, decode};

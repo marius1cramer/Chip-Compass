@@ -77,8 +77,11 @@ inline Discount discount(double t) {
 }
 // Karten der nächsten Street mit Gewicht. bundle: Farben mit mindestens zwei Karten auf dem Board bleiben einzeln, die übrigen
 // Farben eines Rangs werden zu einer Karte mit Gewicht zusammengefasst (Farbe rotiert je Rang)
-inline std::vector<std::pair<int, float>> dealCards(uint64_t board, bool bundle) {
-  std::vector<std::pair<int, float>> deal;
+// thin (nur Kalibrierung): von je zwei solchen Rängen steht einer für beide, je Board zufällig, im Mittel richtig gewichtet
+inline std::vector<std::pair<int, float>> dealCards(uint64_t board, bool bundle, bool thin = false) {
+  std::vector<std::pair<int, float>> deal, all;
+  uint64_t h = board * 0x9E3779B97F4A7C15ull;
+  auto rnd = [&](uint32_t n) { h ^= h >> 29; h *= 0xBF58476D1CE4E5B9ull; h ^= h >> 32; return uint32_t(h >> 20) % n; };
   int suits[4] = {0, 0, 0, 0};
   for (int c = 0; c < 52; c++) if (board & bit(c)) suits[c & 3]++;
   for (int r = 0; r < 13; r++) {
@@ -88,7 +91,13 @@ inline std::vector<std::pair<int, float>> dealCards(uint64_t board, bool bundle)
       if (board & bit(c)) continue;
       if (!bundle || suits[u] >= 2) deal.push_back({c, 1.f}); else grp.push_back(c);
     }
-    if (!grp.empty()) deal.push_back({grp[r % grp.size()], float(grp.size())});
+    if (!grp.empty()) (thin ? all : deal).push_back({grp[thin ? rnd(uint32_t(grp.size())) : r % grp.size()], float(grp.size())});
+  }
+  for (size_t k = all.size(); k > 1; k--) std::swap(all[k - 1], all[rnd(uint32_t(k))]);
+  for (size_t k = 0; k < all.size(); k += 2) {
+    if (k + 1 == all.size()) { deal.push_back(all[k]); break; }
+    const float a = all[k].second, b = all[k + 1].second;
+    deal.push_back({(rnd(1000) < 1000 * a / (a + b) ? all[k] : all[k + 1]).first, a + b});
   }
   return deal;
 }

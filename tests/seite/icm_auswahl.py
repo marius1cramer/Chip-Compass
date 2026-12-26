@@ -57,7 +57,7 @@ async def main():
                         if s['nx'] or s['sol']:
                             sah['sol'] += s['sol']
                             sah['opp'] += s['opp']
-                            if s['sol'] and (s['hl'] != 1 or 'Was du machen sollst' not in s['txt']):
+                            if s['sol'] and (s['hl'] != 1 or 'Was du machen sollst' in s['txt']):
                                 bad.append(('Chart', s))
                     elif r['board']:
                         sah['flop'] += 1

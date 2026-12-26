@@ -16,7 +16,7 @@ web/                Oberfläche, Vanilla JS ohne Framework
   index.html        Gerüst mit den Ansichten; <!-- @css … -->, <!-- @js … -->, <!-- @data … --> sagen, was in welcher Reihenfolge hineinkommt
   bundle.py         setzt daraus die eine HTML zusammen (Browser-Fassung; build.py macht daraus auch die Fassung für PC und Handy)
   css/              grundlagen, layout, tabellen, bereiche, handy-lite, bildschirme (Platz je Bildschirmgröße, lädt als letztes)
-  data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json (alles gerechnet, nicht von Hand ändern)
+  data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json, icm-potanteil.json (alles gerechnet, nicht von Hand ändern)
   js/engine/        Rechnen ohne Oberfläche: ranges (Charts und Zugriff), preflop-ev, preflop-kalt (Cold-Spots), kurzstack (Push/Fold, 15–39 bb),
                     postflop-solver (Browser-Ersatz), population
   js/app/           Oberfläche: basis (Karten, Tisch, Hilfen), navigation, einstellungen, bewertung, spielen, postflop (gemeinsamer Ablauf ab dem Flop),
@@ -33,8 +33,9 @@ native/             Programm in C++17 (Windows, Linux zum Testen, Android)
 werkzeuge/          Rechnungen, die Daten für web/data liefern
   app.js            lädt web/js in Node, alle Werkzeuge rechnen damit genau wie die App
   charts/           modell.js (Chart-Modell, früher refs.js), rechnen.js, pruefen.js, dominanz.js
-  icm/              loesen.js, rechnen.js, uebernehmen.js, protokoll_pruefen.js (rechnet ein Prüfprotokoll der App nach)
-  kalibrierung/     messen.sh/.cpp, szenarien*.js, tabelle.py (schreibt realisierung.json), daten/ (Messwerte)
+  icm/              loesen.js, rechnen.js, uebernehmen.js, reihenfolge.js (stimmt die Reihenfolge der Hände?), protokoll_pruefen.js (rechnet ein Prüfprotokoll der App nach)
+  kalibrierung/     messen.sh/.cpp, szenarien*.js, tabelle.py (schreibt realisierung.json), daten/ (Messwerte); für ICM messen_icm.sh/.cpp, szenarien_icm.js,
+                    tabelle_icm.py (schreibt icm-potanteil.json), daten_icm/
   spot_paket.py     Spot-Bibliothek für das Handy vorrechnen
 tests/              run.py (startet alle), cc.py (gemeinsame Hilfen), seite/, programm/, solver/, daten/
 ```
@@ -63,8 +64,9 @@ bei Überlast laufen sie in Zeitgrenzen.
 ### A.4 Daten neu rechnen
 - Charts: `node werkzeuge/charts/rechnen.js [Stacks] [Spieler]` (`--pruefen` vergleicht nur mit den vorhandenen Daten), danach `node werkzeuge/charts/dominanz.js` (0 Verstöße) und `node werkzeuge/charts/pruefen.js`.
 - Realisierung: `werkzeuge/kalibrierung/messen.sh`, dann `python3 werkzeuge/kalibrierung/tabelle.py`, danach die Charts.
-- ICM-Situationen: `node werkzeuge/icm/rechnen.js <Teil> <Teile>` (mehrere Teile gleichzeitig), dann `node werkzeuge/icm/uebernehmen.js`. Alte Situationen `pb…` lassen sich nicht bitgleich
-  nachrechnen (Stacks wurden damals anders gemischt), maßgeblich ist `web/data/icm-situationen.json`.
+- ICM-Situationen: `node werkzeuge/icm/rechnen.js <Teil> <Teile>` (mehrere Teile gleichzeitig), dann `node werkzeuge/icm/uebernehmen.js`. Vorhandene Situationen behalten
+  Stacks und Auszahlung aus `web/data/icm-situationen.json` (maßgeblich), nur die Lösung wird neu gerechnet. Danach `node werkzeuge/icm/reihenfolge.js`.
+- Wert eines Calls bei ICM: `werkzeuge/kalibrierung/messen_icm.sh` (~2 h), `python3 werkzeuge/kalibrierung/tabelle_icm.py --pruefen`, danach alle ICM-Situationen.
 
 ### A.5 Arbeitsablauf für eine Änderung
 1. In `web/js`, `web/css` oder `native` ändern, Test dazu in `tests/` ergänzen.
@@ -91,6 +93,31 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 ---
 
 ## B. Änderungen je Version
+
+### Neu in Version 143 (ICM preflop so genau wie Chip-EV, Chart über der Auszahlung)
+Wünsche des Nutzers: „kannst du es genauso genau wie chip ev machen?“ (55 foldete, wo 44 raiste) und im Tab „ICM“ sowie im Drill ICM: „Titel weglassen“, Chart über die Auszahlung.
+- Ursache: Der Wert eines gecallten Pots kam aus Equity × geschätzter Realisierung (`ICM_SL/OF/SLO/OFO`, `ICM_HU/HUL`). Diese Konstanten sind entfernt.
+- Neu: Der Anteil am Pot kommt aus 689 Flop-Lösungen des nativen Solvers in 51 Turnier-Spots (mit Ante, SPR 0,8 bis 10). `icmShare()` rechnet ihn aus Equity,
+  Streuung und Eigenschaften der Hand, Position und SPR (`web/data/icm-potanteil.json`, Block `ICM_ANT`). Weggelassene Spots (leave-one-out): Fehler 0,045 des Pots statt 0,112.
+- ICM ab dem Flop: 664 weitere Lösungen, dieselben Flops in Chips und in Preisgeld (37 Spots). `icmPress()` verschiebt den Anteil je nach Druck auf beide Spieler;
+  Druck = nötige Equity für ein All-in − ½, Steigung mindestens 0,15 (Satellites liegen meist außerhalb der Messung). Weggelassene Spots: Fehler 0,50 bb statt 0,87 bb, im Median 0,16 statt 0,40 bb.
+- Heads-up in Chips gegen poker.academy (Limp/Raise in %): 20 bb 71/23 (dort 73/25), 40 bb 49/50 (44/53), 60 bb 19/74 (35/62).
+- Alle 258 Situationen neu gelöst, Auszahlungen unverändert, Stacks bis auf die 86 Tische (unten) auch. Beim Eröffnen spielt die schlechtere von zwei klar vergleichbaren Händen (z. B. 44 gegen 55) nur noch in 0,14 % der Fälle öfter, mit höherem EV in 0,17 % (bis 142: 0,11 % und 0,57 %);
+  bei Antworten 1,40 % und 2,82 % (bis 142: 1,03 % und 2,91 %), dort oft echte Blocker-Effekte. Gerechnet auf dem PC des Nutzers mit 5000 bis 20000 Durchgängen:
+  `werkzeuge/pc-rechnen/packen.sh <node.exe>` baut dafür `chip-compass-icm-rechnen.zip` (Doppelklick, Ergebnis `icm-ergebnis.json` als `werkzeuge/icm/teil0.json` ablegen, dann `uebernehmen.js`).
+  Prüfprotokolle aus älteren Versionen passen deshalb nicht mehr zu `protokoll_pruefen.js`.
+- Sehr kleine Ranges: Unter etwa 24 Kombos (`icmTeil`) zählen Schnitt und Streuung aus den Messungen (`ICM_TYP`), und der Rest bis zum ganzen Pot geht an den anderen (`icmRest`).
+  Ohne das hing der Wert eines Calls an der eigenen Call-Range: Call war +0,27 bb wert, solange niemand callte, die Lösung pendelte und zeigte 99 als Fold.
+- `rechnen.js` prüft nach dem Lösen, bei wie vielen Händen noch über 0,05 bb verschenkt werden (`offen`), und rechnet bis 20000 Durchgänge weiter, solange es über 1 % sind. Ersetzt die feste Liste.
+- Der Solver hat für die Messung `thinRiver` (fasst je zwei River-Ränge zusammen), Standard aus; die App rechnet unverändert.
+- „kannst du die gesamte icm rechnung genauer machen … bitte die Graphikkarten berechnung nutzen“: Ab dem Flop rechnet `/api/solve` mit `icm` jetzt schärfer (`sharp` in `parseSolve`,
+  `sizesIcm`): Ziel 0,4/0,2/0,1 % vom Pot (Flop/Turn/River, sonst 1/0,5/0,3), 2,5-faches Zeitbudget, am Flop alle Turn-Karten einzeln, ab dem Turn mehr Bet-Größen.
+  Flop und Turn nur mit Grafikkarte (`gpuReady()`), der River immer. Die Karte rechnete ICM schon seit Version 133. `icmV` im Cache-Schlüssel trennt alte, gröbere Lösungen.
+- „weniger als 9 spieler am tisch wäre ja in der Realität auch so“: Tische sind gleichmäßig besetzt (`tische()` in `rechnen.js`): 10 übrig = 5 und 5. Betrifft 86 Situationen,
+  die überzähligen Plätze sind samt Stack ins Feld gewandert. Test in `icm_reihenfolge.py`. `icmDeal()` überspringt bei festem Gegner Tische, an denen das Paar fast nie zum Flop kommt (`icmFlopRate`), sonst fand es seltene Paare manchmal nicht.
+- „Warum?“ leitet den eigenen Pot-Anteil jetzt aus dem EV ab. Chart ohne die Überschrift „Was du machen sollst“; `#p-chart`/`#d-chart` stehen vor `#p-pay`/`#d-pay`.
+- `werkzeuge/pc-test/packen.sh` baut `out/chip-compass-test.zip`: Test per Doppelklick auf dem Windows-PC (Rechenkern, Karte gegen Prozessor, Programm mit eigenem Datenordner). Die Tests mit Browser laufen nur unter Linux.
+- Tests: `tests/seite/icm_reihenfolge.py` (neu), `tests/seite/icm_auswahl.py`.
 
 ### Neu in Version 142 (verbleibende Spieler deutlich, Auszahlung im Rückblick)
 Wunsch des Nutzers: „spieler left“ besser kenntlich machen, als ganze Zahl und nach Abstand zur Bubble relativ zum Feld gefärbt (Bubble rot, weit weg grün).
@@ -195,7 +222,7 @@ Wunsch des Nutzers: Statistik nach Full Ring (9), 8–6 und 5–3 Spielern filte
 Wunsch des Nutzers: auch Final-Table-Spots, wenn nur noch 2 bis 8 Spieler übrig sind.
 - `TABLES` kennt jetzt 2 bis 5 Spieler (nur für Turniertische; Cash Game weiter 6 bis 9). Heads-up: SB = Dealer, preflop zuerst, ab dem Flop in Position (`postflop`, `icmTree`).
 - Je Verteilung Situationen mit 8, 7, 6, 5, 4, 3 und 2 Spielern, zusammen 104. Auswahl „Spieler am Final Table“ (`SET.icm.fn`); `icmPick()` zieht erst Phase, dann Gruppe.
-- Heads-up hat eigene Schätzwerte (`ICM_HU`, `ICM_HUL`), abgeglichen mit https://poker.academy/blog/post/how-to-play-heads-up-poker-in-tournaments. Mit 2 Spielern
+- (Seit Version 143 ersetzt.) Heads-up hat eigene Schätzwerte (`ICM_HU`, `ICM_HUL`), abgeglichen mit https://poker.academy/blog/post/how-to-play-heads-up-poker-in-tournaments. Mit 2 Spielern
   ist ICM dasselbe wie Chips, es gibt keinen ICM-Druck.
 - Test: `tests3/t_icm_ft.py`.
 
@@ -242,7 +269,7 @@ nach Chips) gut sichtbar.
   1 bb Ante vom BB. Zuschauer bekommen ihren ICM-Wert, wenn andere aufeinandertreffen. Spieler hinter dem Antwortenden nur als Risiko
   (`ICM_WAKE`, `ICM_SQ`). Lösung mit CFR+ (Mehrspieler, kein Beweis für ein Gleichgewicht; nachgemessen: je Spot-Art im Mittel ≤ 0,001 bb
   Abweichung, gegen 3-Bets bis 0,045 bb).
-- Annahmen, die geschätzt sind: Wert gecallter Pots (`ICM_SL/OF/SLO/OFO`, Streuung in `flat`). Eingestellt so, dass 30 bb in Chips (ohne ICM)
+- (Seit Version 143 gemessen.) Annahmen, die geschätzt sind: Wert gecallter Pots (`ICM_SL/OF/SLO/OFO`, Streuung in `flat`). Eingestellt so, dass 30 bb in Chips (ohne ICM)
   Opens von UTG 18 %, CO 34 %, BTN 40 % ergeben; die Vergleichswerte kamen aus dem Gedächtnis, nicht aus einer Quelle.
 - 40 Situationen in `sv/icm_solve.js` (Beispielturnier 360 Buy-ins, 50 bezahlt). Neu rechnen: `for p in 0 1 2 3: node sv/icm_solve.js $p 4 2500`
   (zusammen ~6 min auf 4 Kernen), dann `python3 sv/insert_icm.py <html>`; das setzt auch Änderungen an `icm_engine.js`/`icm_ui.js` ein. Diese beiden
@@ -858,5 +885,6 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
 
 - **Preflop:** Realisierung ist gemessen bzw. geschätzt, Value- und Bluff-Mengen folgen Regeln nach GTO-Vorbild. Keine Limps im Chart (SB Raise oder Fold). Bei sehr engen Ranges können einzelne Jam-Calls knapp an den Pot Odds liegen.
 - **15–39 bb:** `solveReshove` schätzt Call-EVs mit pauschalen Realisierungsfaktoren.
+- **ICM preflop:** Wert eines Calls ist aus Flop-Lösungen abgeleitet, je Spot eine Näherung. Auf eine Eröffnung antwortet höchstens ein Spieler, 4-Bet ist immer All-in, Squeezes dahinter zählen nur als geschätztes Risiko (`ICM_WAKE`, `ICM_SQ`). Am unsichersten: 3-Bet-Pots mit wenig Geld dahinter und Satellites.
 - **Browser-Fassung ohne Programm:** grober JS-Solver (8 Turn-Karten am Flop, keine River-Bets). PC und Handy rechnen mit dem nativen Solver.
 - **Rückmeldungen des Nutzers:** Er schickt Screenshots. Erst den Spot nachstellen (Position, Stacks, Aktionen) und die geladene Range prüfen, dann ändern.

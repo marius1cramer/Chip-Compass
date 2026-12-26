@@ -10,11 +10,13 @@ bool gpuWants(const Job& j, const pt::Solver& s);     // lohnt sich die Karte f√
 void gpuBegin(Job& j, pt::Solver& s);                 // Rechnung auf die Karte legen; Fehler als Ausnahme
 void gpuDrop(Job& j);                                 // Karte frei machen
 void gpuFailed(Job& j, const std::exception& e);      // Fehler: diese Rechnung auf dem Prozessor weiter, bei mehreren Fehlern Karte aus
+bool gpuReady();                                      // Karte gefunden und an (aus jedem Thread)
 void gpuInfo(json& o);                                // Name und Grund f√ºr /api/info
 void gpuQuit();                                       // gewolltes Ende, kein Absturz
 #else
 inline void gpuFind() {}
 inline void gpuDrop(Job&) {}
+inline bool gpuReady() { return false; }
 inline void gpuInfo(json&) {}
 inline void gpuQuit() {}
 #endif

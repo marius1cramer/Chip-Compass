@@ -821,6 +821,11 @@
 .ptab:empty {
   display: none;
 }
+.solwo {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
 .ptt {
   display: flex;
   align-items: baseline;

@@ -40,6 +40,9 @@ ok([bool(r.get('gpu')) for r in G]==[True,True,False,True],'Turn und Flop auf de
 for n,a,b in zip(('Turn','Flop','River','Population'),C,G): ok(a['it']==b['it'] and near(a,b,.05) and abs(a['expl']-b['expl'])<.05*a['expl']+.01,f"{n}: gleiche Lösung ({a['expl']:.2f} / {b['expl']:.2f} %, {a['it']}/{b['it']} Durchgänge)")
 r=solve(dict(spot('Ks7d2cQh',300,2,maxIt=12,target=0),gpu=False)); ok(not r.get('gpu'),'Einstellung Prozessor wird beachtet')
 ok(solve(dict(turn,gpu=False))['expl']==G[0]['expl'],'Einstellung ändert den Cache-Schlüssel nicht')
+u=[[round(40*(i/128)**k,4) for i in range(129)] for k in (.75,.6)]   # Turnier: feiner gerechnet als in Chips
+a,b=solve(river),solve(dict(river,icm=u)); ok(b['expl']<=.1,f"River mit ICM bis 0,1 % ({b['expl']:.2f} %, in Chips {a['expl']:.2f} %)")
+b=solve(dict(turn,icm=u)); ok(b.get('gpu'),'Turn mit ICM auf der Karte'); c=solve(dict(turn,icm=u,gpu=False)); ok(not c.get('gpu') and c['expl']!=b['expl'],'ICM ohne Karte ist eine eigene Rechnung')
 print('Zwischenstand, Pause, Abbruch')
 i=api('/api/solve',dict(spot('Ks7d2cQh',400,3,maxIt=60,target=0),prefetch=True))['id']; time.sleep(1)
 n=api(f'/api/result?id={i}&mode=now'); ok(not n['done'] and n['it']>0 and n.get('gpu'),f"Zwischenstand nach {n['it']} Durchgängen")

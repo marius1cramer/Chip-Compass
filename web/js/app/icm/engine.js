@@ -71,14 +71,83 @@ function icmModel(field, pays, n) {
     return out;
   };
 }
-/* Realisierung für die ICM-Charts: Schätzung mit begrenzter Beimischung der Messwerte (wie werkzeuge/charts/modell.js, ruhigere Reihenfolge der Hände) */
-function icmR(i, role, spr, p3) {
-  const h = realzHeur(i, role, spr, p3),
-    m = eqrMeas(i, role, spr, p3),
-    dp = deepR(i, spr, p3);
-  if (!m) return h + dp;
-  const w = m[1] / (m[1] + 60);
-  return h + 0.7 * w * Math.max(-0.12, Math.min(0.12, m[0] - h)) + dp;
+/* Potanteil nach dem Flop (Version 143), statt „Equity × geschätzte Realisierung“: aus vollständigen Flop-Lösungen in Turnier-Pots gemessen
+   (werkzeuge/kalibrierung, Daten ICM_ANT aus tabelle_icm.py). Für eine Hand mit Equity e gegen die Range des Gegners ist der Anteil
+   e + c + (e−½)·(g0 + g2·a + g4·v) + g1·(e−½)² + g3·a + g5·v;
+   c hängt an der Hand, an ihrer Rolle (C/T = Pot ohne/mit 3-Bet, K/O = Antwortender/Eröffner, ip/oop) und am Verhältnis Stack zu Pot.
+   Ranges: a = Schnitt-Equity der eigenen Range − ½, v = ln(Streuung der Equity in der eigenen Range / in der des Gegners). Eine Range mit
+   sehr starken und schwachen Händen holt mehr aus dem Pot als eine, die nur aus mittelstarken besteht. */
+/* Übliche Werte [a, v] in den Messungen. Bei sehr kleinen Ranges (unter etwa 24 Kombos, gab es in den Messungen nicht) zählen sie statt der eigenen:
+   Sonst hinge der Wert eines Calls davon ab, ob gerade eine einzelne Hand callt, und die Lösung käme nicht zur Ruhe. */
+const ICM_TYP = {CKip: [0, -0.7], CKoop: [-0.035, -0.4], COip: [0.035, 0.4], COoop: [0, 0.7], TKip: [0, 1.25], TKoop: [0.02, 1.35], TOip: [-0.015, -1.35], TOoop: [0, -1.25]},
+  icmTeil = n => (n * n) / (n * n + 576),
+  /* Welchen Teil des Rests bis zum ganzen Pot die erste Seite bekommt: normal die Hälfte, bei sehr kleiner Range fast nichts */
+  icmRest = (me, op) => {
+    const a = icmTeil(me[3]),
+      b = icmTeil(op[3]);
+    return a + b > 1e-12 ? a / (a + b) : 0.5;
+  };
+function icmAnt(kind, ip, spr) {
+  const M = ICM_ANT[kind + (ip ? 'ip' : 'oop')],
+    x = Math.log(Math.max(M.spr[0], Math.min(M.spr[1], spr)) / 3.3),
+    f = Math.min(1, spr / M.spr[0]) /* sehr kurz: der Rest geht fast immer rein, der Anteil wird zur Equity */,
+    g = M.g;
+  return {
+    typ: ICM_TYP[kind + (ip ? 'ip' : 'oop')],
+    c: Float64Array.from(M.c, (v, i) => f * (v + x * M.s[i])),
+    g: [g[0] + x * g[1], g[2], g[3], g[4], g[5], g[6] + x * g[7]].map(v => f * v)
+  };
+}
+/* Range r (Gewicht je Hand) gegen eine andere, M/E = Gewicht/Gewicht × Equity je Hand: [Gewicht, Schnitt der Equity, Streuung, Kombos] */
+function icmMoments(r, M, E) {
+  let w = 0,
+    s = 0,
+    q = 0,
+    n = 0;
+  for (let i = 0; i < 169; i++) {
+    const p = ICM_NC[i] * r[i];
+    n += p;
+    if (!(M[i] > 0)) continue;
+    w += p * M[i];
+    s += p * E[i];
+    q += (p * E[i] * E[i]) / M[i];
+  }
+  return w > 1e-12 ? [w, s / w, Math.sqrt(Math.max(0, q / w - (s / w) ** 2)), n] : [0, 0.5, 0.1, 0];
+}
+/* Anteil je Hand × Gewicht M; me, op = icmMoments der eigenen Range und der des Gegners */
+function icmShare(T, M, E, me, op) {
+  const o = new Float64Array(169),
+    tm = icmTeil(me[3]),
+    tv = tm * icmTeil(op[3]),
+    a = tm * (me[1] - 0.5) + (1 - tm) * T.typ[0],
+    v = tv * Math.max(-2, Math.min(2, Math.log((me[2] + 0.005) / (op[2] + 0.005)))) + (1 - tv) * T.typ[1],
+    g = T.g,
+    c = 0.5 + g[3] * a + g[5] * v,
+    k = 1 + g[0] + g[2] * a + g[4] * v;
+  for (let i = 0; i < 169; i++) {
+    if (!(M[i] > 0)) continue;
+    const e = E[i] / M[i] - 0.5;
+    o[i] = M[i] * Math.max(0.01, Math.min(2, c + T.c[i] + e * (k + g[1] * e)));
+  }
+  return o;
+}
+/* ICM-Druck ab dem Flop: Der gemessene Anteil gilt für Chips. Wer viel zu verlieren hat, foldet ab dem Flop öfter und holt weniger heraus, der
+   Gegner blufft mehr. Gemessen mit dem Solver in Chips und in Preisgeld auf denselben Flops (tabelle_icm.py, ICM_ANT.druck).
+   Druck eines Spielers = nötige Equity für ein All-in − ½ (0 = Chips). Ergebnis: Anteil = f[0] + f[1] × Anteil in Chips, ip = in Position. */
+const icmNeed = (F, p, win, lose) => (F.a[p] + F.b[p] / 2 - lose[p]) / (win[p] - lose[p]) - 0.5;
+function icmPress(ip, me, op, spr) {
+  const D = ICM_ANT.druck,
+    y = Math.max(D.spr[0], Math.min(D.spr[1], spr)),
+    x = Math.log(y / 3.3),
+    h = Math.min(1, spr / 3),
+    q = h * Math.max(0, Math.min(0.35, me)),
+    r = h * Math.max(0, Math.min(0.35, op)),
+    m = D.ich,
+    v = D.gegner,
+    z = ip ? 1 : -1,
+    /* Steigung nie unter 0,15 (gemessen bei höchstem Druck im Satellite: 0,13), sonst wären schlechtere Hände mehr wert als bessere */
+    k = Math.max(-0.85, q * (m[1] + x * m[3] + z * m[5]) + r * (v[1] + x * v[3] + z * v[5]));
+  return [q * (m[0] + x * m[2] + z * m[4]) + r * (v[0] + x * v[2] + z * v[4]) - k / 2, 1 + k];
 }
 let ICM_WE = null,
   ICM_WF = null,
@@ -106,15 +175,6 @@ function icmTables() {
 const ICM_WAKE = 0.03,
   ICM_SQ = 0.09,
   ICM_TREM = 0.0005;
-/* Potanteil nach dem Flop = SL × Realisierung × Equity − OF: schwache Hände realisieren überproportional wenig (gegen bekannte Chip-Ranges abgeglichen) */
-const ICM_SL = 1.15,
-  ICM_OF = 0.08,
-  ICM_SLO = 1.5,
-  ICM_OFO = 0.25;
-/* Heads-up eigene Werte [SL,OF,SLO,OFO] und ICM_HUL = Zuschlag für den Big Blind nach einem Limp. Abgeglichen mit den veröffentlichten Solver-Werten von
-   poker.academy (Heads-up, Chips, 0,25 bb Ante; Ziel/hier): 20 bb Limp 73/73 %, Raise 25/24 %; 40 bb 44/50, 53/48; 60 bb 35/22, 62/65. Bei 10 bb zu viele All-ins (29/45). */
-const ICM_HU = [1.12, 0.05, 1.2, 0.1],
-  ICM_HUL = 1.25;
 /* Spielbaum einer Situation. sc={n, st:[Stacks in bb vor den Blinds, Reihenfolge UTG…BB], field:[…], pays:[…], ante}
    Alle folden bis zum Eröffner o; er raist (R), geht All-in (J) oder limpt als SB (L). Genau ein Spieler k antwortet: Call (C), 3-Bet (T),
    All-in (J). o antwortet auf T mit Fold/Call/All-in und auf J mit Fold/Call, k auf das 4-Bet-All-in mit Fold/Call. */
@@ -224,14 +284,15 @@ function icmTree(sc) {
         if (eff <= 40) x.acts.push('J');
         x.KW = res(o, k, A.os, live(k), k);
         x.C = flat(o, k, A.os);
-        x.Rk = new Float64Array(169);
-        x.Ro = new Float64Array(169);
-        const rk = kIP ? 'ip' : k === n - 2 ? 'sb' : 'oop',
-          ro = kIP ? 'oop' : 'ip';
-        for (let i = 0; i < 169; i++) {
-          x.Rk[i] = icmR(i, rk, x.C.spr) * (hu && A.a === 'L' ? ICM_HUL : 1);
-          x.Ro[i] = icmR(i, ro, x.C.spr);
-        }
+        x.Sk = icmAnt('CK', kIP, x.C.spr);
+        x.So = icmAnt('CO', !kIP, x.C.spr);
+        const press = F => {
+          const po = icmNeed(F, o, x.AO, x.AK),
+            pk = icmNeed(F, k, x.AK, x.AO);
+          F.fo = icmPress(!kIP, po, pk, F.spr);
+          F.fk = icmPress(kIP, pk, po, F.spr);
+        };
+        press(x.C);
         if (nb) {
           const lo = c => {
             const s = base.slice();
@@ -246,12 +307,9 @@ function icmTree(sc) {
         if (x.acts.includes('T')) {
           x.OT = res(o, k, A.os, tb, o);
           x.T = flat(o, k, tb);
-          x.Rk3 = new Float64Array(169);
-          x.Ro3 = new Float64Array(169);
-          for (let i = 0; i < 169; i++) {
-            x.Rk3[i] = icmR(i, kIP ? 'ip' : 'oop', x.T.spr, 1);
-            x.Ro3[i] = icmR(i, ro, x.T.spr, 1);
-          }
+          press(x.T);
+          x.Sk3 = icmAnt('TK', kIP, x.T.spr);
+          x.So3 = icmAnt('TO', !kIP, x.T.spr);
         }
       }
     }
@@ -269,11 +327,13 @@ const icmMV = (M, r, out) => {
   }
   return out;
 };
+/* Anteil des Eröffners (so von insgesamt w), wie er für Spieler p zählt: für die beiden im Pot mit ICM-Druck, für Zuschauer in Chips */
+const icmPart = (p, o, k, w, so, fo, fk) =>
+  p === o ? w * fo[0] + fo[1] * so : p === k ? w - (w * fk[0] + fk[1] * (w - so)) : so;
 /* einmal durch den Baum: visit(key, Aktionen, Werte je Aktion und Hand (mit Gegner-Reichweite gewichtet), Gewicht, eigene Reichweite)
    only: {o,a?,k?} rechnet nur, was für diese Entscheidung nötig ist */
 function icmPass(tr, get, visit, only) {
   const n = tr.n,
-    [SL, OF, SLO, OFO] = n === 2 ? ICM_HU : [ICM_SL, ICM_OF, ICM_SLO, ICM_OFO],
     NCc = ICM_NC,
     Vz = () => new Float64Array(169),
     mv = r => [icmMV(ICM_WF, r, Vz()), icmMV(ICM_WE, r, Vz())];
@@ -344,19 +404,22 @@ function icmPass(tr, get, visit, only) {
           const w = avg(r, Ec) / rs;
           for (let p = 0; p < n; p++) by[p] += (pc - w) * x.AK[p] + w * x.AO[p];
         } else {
-          /* Call: Anteil von k = Equity × Realisierung, der Eröffner bekommt den Rest */
-          let mk = 0,
-            mo = 0;
-          for (let j = 0; j < 169; j++) mk += NCc[j] * rc[j] * (E0[j] * x.Rk[j] * SL - OF * M0[j]);
-          for (let i = 0; i < 169; i++) mo += NCc[i] * r[i] * (Ec[i] * x.Ro[i] * SLO - OFO * Mc[i]);
-          mk /= rs;
-          mo /= rs;
-          const lam = mo > 1e-9 ? Math.max(0.7, Math.min(1.4, (pc - mk) / mo)) : 1;
+          /* Call: gemessene Anteile beider Seiten; der kleine Rest bis zum ganzen Pot wird geteilt (dk, dO) */
+          const {fo, fk} = x.C,
+            qk = icmMoments(rc, M0, E0),
+            qo = icmMoments(r, Mc, Ec),
+            sk = icmShare(x.Sk, M0, E0, qk, qo),
+            so = icmShare(x.So, Mc, Ec, qo, qk);
+          let mk = avg(rc, sk) / rs;
+          const rest = pc > 1e-12 ? (pc - mk - avg(r, so) / rs) / pc : 0,
+            dk = rest * icmRest(qk, qo),
+            dO = rest - dk;
+          mk += dk * pc;
           {
             const a = x.C.a[k] + x.C.b[k],
               b = -x.C.b[k];
             for (let j = 0; j < 169; j++) {
-              let v = M0[j] * a + (E0[j] * x.Rk[j] * SL - OF * M0[j]) * b;
+              let v = M0[j] * (a + (fk[0] + fk[1] * dk) * b) + fk[1] * sk[j] * b;
               if (wk) v = (1 - x.sq) * v + x.sq * M0[j] * x.wC;
               uB[1][j] = v;
             }
@@ -364,11 +427,11 @@ function icmPass(tr, get, visit, only) {
           {
             const a = x.C.a[o],
               b = x.C.b[o];
-            for (let i = 0; i < 169; i++) io[i] += Mc[i] * a + (Ec[i] * x.Ro[i] * SLO - OFO * Mc[i]) * lam * b;
+            for (let i = 0; i < 169; i++) io[i] += Mc[i] * (a + (fo[0] + fo[1] * dO) * b) + fo[1] * so[i] * b;
           }
           for (let i = 0; i < 169; i++) pi[i] += Mc[i];
           pin += pc;
-          for (let p = 0; p < n; p++) by[p] += pc * x.C.a[p] + (pc - mk) * x.C.b[p];
+          for (let p = 0; p < n; p++) by[p] += pc * x.C.a[p] + icmPart(p, o, k, pc, pc - mk, fo, fk) * x.C.b[p];
           x.acts.forEach((q, qi) => {
             if (q === 'T') {
               const rt = Float64Array.from(sB[qi], y => y + ICM_TREM),
@@ -383,24 +446,26 @@ function icmPass(tr, get, visit, only) {
                 [M3, E3] = mv(r3);
               const uT = [Vz(), Vz(), Vz()],
                 pt = avg(r, Mt) / rs;
+              const {fo: go, fk: gk} = x.T,
+                qo = icmMoments(r2, Mt, Et),
+                qk = icmMoments(rt, M2, E2),
+                w2 = qo[0],
+                s3 = icmShare(x.So3, Mt, Et, qo, qk),
+                sk = icmShare(x.Sk3, M2, E2, qk, qo);
+              let so = avg(r2, s3);
+              const rest = w2 > 1e-12 ? (w2 - so - avg(rt, sk)) / w2 : 0,
+                dO = rest * icmRest(qo, qk),
+                dk = rest - dO;
+              so += dO * w2;
               for (let i = 0; i < 169; i++) {
                 uT[0][i] = Mt[i] * x.KW[o];
-                uT[1][i] = Mt[i] * x.T.a[o] + Et[i] * x.Ro3[i] * x.T.b[o];
+                uT[1][i] = Mt[i] * (x.T.a[o] + (go[0] + go[1] * dO) * x.T.b[o]) + go[1] * s3[i] * x.T.b[o];
                 uT[2][i] = (Mt[i] - Md[i]) * x.OT[o] + Md[i] * x.AK[o] + Ed[i] * (x.AO[o] - x.AK[o]);
                 io[i] += sT[0][i] * uT[0][i] + sT[1][i] * uT[1][i] + sT[2][i] * uT[2][i];
                 pi[i] += Mt[i];
               }
               visit('T' + key, ['F', 'C', 'J'], uT, Mt, r);
-              let so = 0,
-                sk = 0,
-                w2 = 0;
-              for (let i = 0; i < 169; i++) {
-                so += NCc[i] * r2[i] * Et[i] * x.Ro3[i];
-                w2 += NCc[i] * r2[i] * Mt[i];
-              }
-              for (let j = 0; j < 169; j++) sk += NCc[j] * rt[j] * E2[j] * x.Rk3[j];
-              const l3 = sk > 1e-12 ? Math.max(0.7, Math.min(1.4, (w2 - so) / sk)) : 1,
-                uD = [Vz(), Vz()],
+              const uD = [Vz(), Vz()],
                 a = x.T.a[k] + x.T.b[k],
                 b = -x.T.b[k];
               for (let j = 0; j < 169; j++) {
@@ -408,8 +473,8 @@ function icmPass(tr, get, visit, only) {
                 uD[1][j] = M3[j] * x.AO[k] + E3[j] * (x.AK[k] - x.AO[k]);
                 let v =
                   (M0[j] - M2[j] - M3[j]) * x.KW[k] +
-                  M2[j] * a +
-                  E2[j] * x.Rk3[j] * l3 * b +
+                  M2[j] * (a + (gk[0] + gk[1] * dk) * b) +
+                  gk[1] * sk[j] * b +
                   sD[0][j] * uD[0][j] +
                   sD[1][j] * uD[1][j];
                 if (wk) v = (1 - wk) * v + wk * M0[j] * x.wT;
@@ -426,7 +491,7 @@ function icmPass(tr, get, visit, only) {
                 by[p] +=
                   (pt - p2 - p3) * x.KW[p] +
                   p2 * x.T.a[p] +
-                  so * x.T.b[p] +
+                  icmPart(p, o, k, p2, so, go, gk) * x.T.b[p] +
                   (p3 - pd) * x.OT[p] +
                   (pd - wd) * x.AK[p] +
                   wd * x.AO[p];

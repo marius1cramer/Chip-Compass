@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 25.12.2026, Version 142)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 26.12.2026, Version 143)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. **Seit Version 137 ist der Code neu geordnet.** Aufbau, Bau, Tests und eine Tabelle
@@ -51,7 +51,7 @@ Drei Auslieferungen aus einer Quelle:
 
 ## 3. Wo was liegt
 
-GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 142.
+GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 143.
 Neuester Stand: `chip-compass-quellcode.zip` im neuesten Ordner `version-N/` der Projektdateien. Aufbau (genauer in `UEBERGABE.md` A.1):
 
 ```
@@ -100,7 +100,7 @@ die Windows-Fassung lässt sich nur bauen, nicht starten.
 
 ## 5. GitHub aktualisieren
 
-Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt), am 26.12.2026 Version 139 bis 142. Ablauf:
+Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt), am 26.12.2026 Version 139 bis 143. Ablauf:
 ```bash
 cd <Klon von marius1cramer/chip-compass>
 git rm -rq web native && cp -a <quellcode>/{build.py,web,native,werkzeuge,tests,UEBERGABE.md} .
@@ -187,6 +187,7 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 | 134 | ICM: bei jedem Spot eine andere Auszahlung (72 neue Strukturen), neue Phase „Satellite“ mit 5 bis 25 gleich viel werten Tickets, ICM-Werte mit zwei Open-Source-Tools verglichen (stimmen überein). |
 | 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. |
 | 142 | ICM-Kopf: verbleibende Spieler groß, Farbe nach Abstand zur Bubble im Verhältnis zum Feld (rot bis grün); Rückblick zeigt die richtige Auszahlungstabelle. |
+| 143 | ICM preflop mit gemessenen Pot-Anteilen statt Schätzwerten, alle 258 Situationen neu gelöst (auf dem PC des Nutzers); ab dem Flop mit Grafikkarte 2- bis 3-mal genauer; Tische gleichmäßig besetzt (10 übrig = 5 und 5); Chart ohne Überschrift über der Auszahlung; Tests per Doppelklick (`chip-compass-test.zip`). |
 | 141 | Tab „ICM“: Chart „Was du machen sollst“ und Range des Gegners, auf Wunsch schon vor der Entscheidung; Zahnrad-Knöpfe am PC oben neben „Einstellungen“; Drill ICM nach Positionen (z. B. BTN gegen BB). |
 | 140 | ICM: neue Phase „Pre-Bubble“ (bis zum Geld müssen noch 10 % der gestarteten Spieler raus), 40 neue Situationen, jetzt 258. |
 | 139 | „Warum?“ nach jeder Turnier-Entscheidung (Tab „ICM“ und Drill): Vergleich mit Chips, nötige Equity, Folds, Wert des Stacks. Ersetzt „So wird bewertet“ im Tab „ICM“. Quelle `web/js/app/icm/erklaerung.js`. |

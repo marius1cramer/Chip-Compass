@@ -46,17 +46,39 @@ function icmTrace(lg, x) {
   for (const k of ['pot', 'stk', 'bet', 'f', 'ev', 'eq', 'req', 'loss', 'spread']) x[k] = icmR4(x[k]);
   lg.dec.push(x);
 }
+/* Wie oft das Paar zum Flop kommt, wenn alle anderen folden (ungefähr: ohne die Antwort auf eine 3-Bet) */
+function icmFlopRate(X, z) {
+  const o = Math.min(...z),
+    k = Math.max(...z),
+    O = X.tr.opens[o],
+    avg = s => s.reduce((a, y, i) => a + y * _pc169[i], 0) / 1326;
+  let r = 0;
+  if (O)
+    O.acts.forEach((a, j) => {
+      const x = !a.jam && a.k[k];
+      if (x) x.acts.forEach((q, i) => (r += q === 'C' || q === 'T' ? avg(X.str['A' + o][j + 1]) * avg(X.str['B' + o + a.a + k][i]) : 0));
+    });
+  return r;
+}
 function icmDeal() {
   const I = ICMS(),
     mul = icmMul;
   let X = null,
     pairs = [];
-  for (let t = 0; t < 6000; t++) {
+  for (let t = 0; t < 12000; t++) {
     if (t % 300 === 0) {
       const id = icmPick(n => icmPairs(I, n, 'post').length);
       if (!id) return null;
       X = icmLoad(id);
       pairs = icmPairs(I, X.n, 'post').filter(z => I.hs.includes(icmRole(X, z[0])));
+      /* bestimmter Gegner: Tische überspringen, an denen dieses Paar fast nie zum Flop kommt; zuletzt zählen alle */
+      if (I.vp.length && t < 9000) {
+        pairs = pairs.filter(z => icmFlopRate(X, z) > 0.002);
+        if (!pairs.length) {
+          t += 299;
+          continue;
+        }
+      }
     }
     const {n, tr, str} = X,
       st = X.d.st,

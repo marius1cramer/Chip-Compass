@@ -236,6 +236,14 @@ static SizeCfg sizesFor(int street, bool high) {
   }
   return c;
 }
+// Turnier (ICM): mehr Bet-Größen ab dem Turn, am Flop alle Turn-Karten einzeln
+static SizeCfg sizesIcm(int street, bool gpu, bool high) {
+  if (street == 0 || (street == 1 && !gpu)) return sizesFor(street, high);
+  SizeCfg c = sizesFor(street, true);
+  if (street == 2) { c.bet[2] = {0.25, 0.5, 0.75, 1.25}; c.raise[2] = {0.5, 1.0}; }
+  else { c.bet[1] = {0.33, 0.75, 1.25}; c.bet[2] = {0.33, 0.75, 1.25}; c.raise[2] = {0.75}; }
+  return c;
+}
 static std::vector<Combo> readRange(const json& a) {
   std::vector<Combo> out;
   for (auto& h : a) out.push_back({h[0].get<int>(), h[1].get<int>(), h[2].get<float>()});
@@ -262,14 +270,17 @@ static JobPtr parseSolve(const json& q) {
     if (sp.util[0].size() < 2 || sp.util[1].size() < 2) throw std::runtime_error("ICM-Tabelle unvollständig");
   }
   const int street = int(sp.board.size()) - 3;
-  const bool high = q.value("quality", std::string("normal")) == "hoch";
-  sp.cfg = sizesFor(street, high);
+  const bool icm = q.contains("icm"), gpu = q.value("gpu", true) && gpuReady(), fine = icm && gpu;
+  const bool high = fine || q.value("quality", std::string("normal")) == "hoch";
+  sp.cfg = icm ? sizesIcm(street, gpu, high) : sizesFor(street, high);
   sp.bundleTurn = street == 0 && !high;
   j.heroIn = q.at("H0");
   if (q.contains("hero")) j.heroCards = q["hero"];
-  static const double BUDGET[] = {15000, 8000, 2500}, TARGET[] = {1.0, 0.5, 0.3};
-  j.budgetMs = q.value("budgetMs", BUDGET[street]);
-  j.target = q.value("target", TARGET[street]);
+  static const double BUDGET[] = {15000, 8000, 2500}, TARGET[] = {1.0, 0.5, 0.3}, TARGET_ICM[] = {0.4, 0.2, 0.1};
+  // ICM genauer (Wunsch des Nutzers, Version 143): Flop und Turn nur mit Grafikkarte, sonst dauert es zu lange
+  const bool sharp = fine || (icm && street == 2);
+  j.budgetMs = q.value("budgetMs", BUDGET[street]) * (sharp ? 2.5 : 1.0);
+  j.target = q.value("target", sharp ? TARGET_ICM[street] : TARGET[street]);
   j.maxIt = q.value("maxIt", 1000);
   j.threads = q.value("threads", 0);
   j.pop = q.value("pop", std::string());
@@ -282,6 +293,7 @@ json startSolve(const json& q) {
   json qk = q;
   qk.erase("prefetch");
   qk.erase("gpu");
+  if (q.contains("icm")) qk["icmV"] = q.value("gpu", true) && gpuReady() ? 2 : 1;   // Lösungen aus älteren Versionen und ohne Karte sind gröber
   const std::string key = qk.dump();
   if (auto jp = reuseJob(key, pre)) return jobReply(*jp, "cached");
   // in der Datenbank gespeicherte Lösung (z. B. vor einem Neustart vorausgerechnet)

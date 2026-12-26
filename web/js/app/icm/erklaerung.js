@@ -158,8 +158,9 @@ function icmWhyPre({X, S, h, idx, opts, e, f, ch, vil, allin, chipReq}) {
           g = h === S.o ? F.b[h] : -F.b[h];
         return (v0 - a) / g;
       },
-      [SL, OF] = n === 2 ? ICM_HU : [ICM_SL, ICM_OF],
-      mine = S.t === 'open' ? eq * x.Rk[idx] * SL - OF : eq * x.Ro3[idx],
+      qc = S.acts.indexOf('C'),
+      sq = S.t === 'open' && x.nb ? x.sq : 0 /* Risiko dahinter herausrechnen, dann steht im EV der Anteil am Pot */,
+      mine = need(tr, (u[qc][idx] - (sq ? sq * x.wC : 0)) / (1 - sq)),
       nd = need(tr, vf),
       nc = need(C.tr, uc[0][idx]);
     if (eq != null && nd > 0 && nd < 1.5)

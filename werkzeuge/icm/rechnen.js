@@ -1,5 +1,7 @@
 /* Rechnet ICM-Situationen vor. Aufruf: node werkzeuge/icm/rechnen.js <Teil> <Teile> [Durchgänge] [nur diese, z. B. f3,sa30]
-   Mehrere Teile laufen gleichzeitig und schreiben icm/teil<N>.json; danach: node werkzeuge/icm/uebernehmen.js */
+   Mehrere Teile laufen gleichzeitig und schreiben icm/teil<N>.json; danach: node werkzeuge/icm/uebernehmen.js
+   Situationen, die schon in web/data/icm-situationen.json stehen, behalten ihre Stacks und Auszahlungen von dort (maßgeblich),
+   auch wenn sie hier heute anders gemischt würden. */
 const fs = require('fs'),
   path = require('path'),
   E = require('./laden.js'),
@@ -239,8 +241,50 @@ sd = 20261225;
     mark('zz' + (72 + i), {pv: P});
   }
 }
-for (const k of ['f51', 'zz28', 'sa30', 'zz52', 'sa1', 'sa7', 'sa11', 'sa17', 'sa19', 'sa24', 'sa31', 'sa35', 'f514', 'zz90', 'wc13'])
-  SC.find(c => c.id === k).it = 20000; /* pendeln lange, brauchen mehr Durchgänge */
+/* Anteil der Hände (Eröffnen und Antwort auf Raise/Limp), bei denen die Lösung noch über 0,05 bb verschenkt */
+function offen(tr, s) {
+  let n = 0,
+    x = 0;
+  E.icmPass(
+    tr,
+    k => s[k].s,
+    (k, acts, u, den) => {
+      if (!/^(A|B\d+[RL])/.test(k)) return;
+      const bb = E.icmBB(tr, +k.match(/(\d+)$/)[1]);
+      for (let i = 0; i < 169; i++) {
+        let m = -1e9,
+          e = 0;
+        for (let a = 0; a < acts.length; a++) {
+          m = Math.max(m, u[a][i]);
+          e += s[k].s[a][i] * u[a][i];
+        }
+        n++;
+        if ((m - e) / (den ? den[i] : 1) / bb > 0.05) x++;
+      }
+    }
+  );
+  return x / n;
+}
+const OLD = readData('icm-situationen').sc;
+/* Tische sind gleichmäßig besetzt: Bei 10 Spielern übrig sitzen 5 und 5, nicht 9 und 1. Überzählige Plätze wandern ins Feld. */
+function tische(c) {
+  const t = Math.ceil(c.left / 9),
+    lo = Math.floor(c.left / t),
+    hi = Math.ceil(c.left / t);
+  if (c.st.length <= hi) return c;
+  let h = 7;
+  for (const z of c.id) h = (h * 31 + z.charCodeAt(0)) >>> 0;
+  sd = h;
+  const n = rnd() < (c.left % t) / t ? hi : lo,
+    weg = new Set(shuffle(c.st.map((_, i) => i)).slice(n));
+  return {...c, st: c.st.filter((_, i) => !weg.has(i)), field: [...c.field, ...c.st.filter((_, i) => weg.has(i))], n};
+}
+SC.forEach((c, i) => (SC[i] = tische(c)));
+for (const c of SC) {
+  const x = OLD[c.id];
+  if (x) Object.assign(c, {pk: x.pk, ph: x.ph, left: x.left, st: x.st, n: x.st.length, field: x.field}, x.ent && {ent: x.ent}, x.pv && {pv: x.pv});
+}
+for (const id in OLD) if (!SC.some(c => c.id === id)) SC.push({id, n: OLD[id].st.length, ...OLD[id], s: undefined});
 const enc = a => encode(a);
 if (require.main === module) {
   const part = +process.argv[2] || 0,
@@ -248,15 +292,18 @@ if (require.main === module) {
     it = +process.argv[4] || 2500,
     out = {sc: {}};
   const only = process.argv[5];
-  SC.filter(c => !only || only.split(',').includes(c.pk) || only.split(',').includes(c.id)).forEach((c, nr) => {
+  SC.filter(c => !only || only === '=' + c.id || only.split(',').includes(c.pk) || only.split(',').includes(c.id)).forEach((c, nr) => {
     if (nr % parts !== part) return;
     const id = c.id;
     const t0 = Date.now();
     const tr = E.icmTree(Object.assign({pays: payOf(c)}, c)),
-      s = E.icmSolve(tr, c.it || it),
       nc = E.ICM_NCf(),
       bb = E.icmBB(tr, 0),
       o = {pk: c.pk, ph: c.ph, left: c.left, st: c.st, field: c.field, ...(c.ent ? {ent: c.ent} : {}), ...(c.pv ? {pv: c.pv} : {}), s: {}};
+    /* manche Situationen pendeln und brauchen mehr Durchgänge */
+    let n = it,
+      s = E.icmSolve(tr, n);
+    while (n < 20000 && offen(tr, s) > 0.01) s = E.icmSolve(tr, (n = Math.min(20000, n * 3)));
     let g = {},
       w = {};
     E.icmPass(
@@ -287,12 +334,13 @@ if (require.main === module) {
       'n' + c.n,
       ((Date.now() - t0) / 1000).toFixed(0) + 's',
       'bb=' + bb.toFixed(3),
+      n + ' Durchgänge, offen ' + (offen(tr, s) * 100).toFixed(2) + ' %',
       'Abstand zum Gleichgewicht in bb:',
       Object.keys(g)
         .map(k => k + ' ' + (g[k] / w[k] / bb).toFixed(4))
         .join(' ')
     );
   });
-  fs.writeFileSync(path.join(__dirname, `teil${part}.json`), JSON.stringify(out));
+  fs.writeFileSync(process.env.ICM_AUS || path.join(__dirname, `teil${part}.json`), JSON.stringify(out)); // ICM_AUS: eigener Zielname, siehe pc-rechnen
 }
-module.exports = {SC, PAYS, payOf};
+module.exports = {SC, PAYS, payOf, tische};

@@ -15,6 +15,10 @@ static void setInfo(const std::string& name, const std::string& why) {
   g_name = name;
   g_why = why;
 }
+bool gpuReady() {
+  std::lock_guard<std::mutex> l(g_mx);
+  return !g_name.empty();
+}
 void gpuInfo(json& o) {
   std::lock_guard<std::mutex> l(g_mx);
   o["gpu"] = g_name;

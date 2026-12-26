@@ -49,7 +49,7 @@ int Solver::addChance(int street, uint64_t bmask, double pot0, const double* sta
   std::vector<int> kids, cards;
   std::vector<float> cw;
   const bool bundle = !allinRun && ((street == 1 && s_.bundleTurn) || (street == 2 && s_.bundleRiver));
-  const auto deal = dealCards(bmask, bundle);
+  const auto deal = dealCards(bmask, bundle, bundle && s_.thinRiver && street == 2);
   bool weighted = false;
   for (auto& d : deal) if (d.second != 1.f) weighted = true;
   for (auto& d : deal) {

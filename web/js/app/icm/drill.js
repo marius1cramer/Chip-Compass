@@ -299,7 +299,7 @@ const icmFits = I => {
     0
   );
 };
-/* Chart „Was du machen sollst“: Lösung für alle Hände, deine ist markiert */
+/* Chart der Lösung (ohne Überschrift, Wunsch des Nutzers): Lösung für alle Hände, deine ist markiert */
 function icmSolHTML(nd, idx, ps) {
   const {sp, lab} = nd.sol(),
     has = k => sp[k].some(x => x > 0.001),
@@ -310,7 +310,7 @@ function icmSolHTML(nd, idx, ps) {
       ['f', 'fold']
     ].filter(([k]) => has(k));
   return (
-    `<div class="icmsol"><h3 class="sub">Was du machen sollst <small>${ps} · ${nd.kind}</small></h3>` +
+    `<div class="icmsol"><p class="sub solwo">${ps} · ${nd.kind}</p>` +
     `<div class="key">${key.map(([, l]) => `<span style="--c:var(--${l})">${lab[l]}</span>`).join('')}</div>` +
     `<div class="grid">${chartHTML(sp, idx, 'Raise')}</div></div>`
   );
