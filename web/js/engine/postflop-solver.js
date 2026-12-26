@@ -464,6 +464,33 @@ function makeSolver(sp) {
     {pot: P, bet: sp.bet.slice(), stack: S0.slice(), p: 0, raises: sp.raises || 0, street: sp.street, board: sp.board},
     sp.opts
   );
+  /* Für „Warum?“ im Turnier: EV in Chips gegen denselben Gegner, je Bet/Raise seine Folds und die Hände, mit denen er weiterspielt */
+  function why(i, comp) {
+    const U = sp.icm,
+      hc = H[0][i],
+      evC = [],
+      fold = [],
+      cont = [];
+    sp.icm = null;
+    for (const nd of root.ch) {
+      evC.push(comp > 0 ? cfr(nd, w0, w1, 0, false, 0)[i] / comp : 0);
+      if (nd.t !== 0 || nd.p !== 1 || nd.acts[0].a !== 'fold') {
+        fold.push(null);
+        cont.push([]);
+        continue;
+      }
+      const s = strat(nd, true),
+        go = H[1].map((c, j) => ({
+          a: c.a,
+          b: c.b,
+          w: c.a === hc.a || c.a === hc.b || c.b === hc.a || c.b === hc.b ? 0 : c.w * (1 - s[j])
+        }));
+      fold.push(comp > 0 ? Math.max(0, 1 - go.reduce((x, y) => x + y.w, 0) / comp) : null);
+      cont.push(go);
+    }
+    sp.icm = U;
+    return {evC, fold, cont};
+  }
   const sv = {
     t: 0,
     nodes,
@@ -493,7 +520,7 @@ function makeSolver(sp) {
         const v = cfr(root.ch[a], w0, w1, 0, false, 0)[i];
         ev.push(comp > 0 ? v / comp : 0);
       }
-      return {freq, ev};
+      return sp.icm ? {freq, ev, ...why(i, comp)} : {freq, ev};
     },
     villainCallFreq(a) {
       /* nur zum Testen: wie oft callt der Gegner nach Aktion a */

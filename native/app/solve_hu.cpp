@@ -29,7 +29,19 @@ static void buildJob(Job& j) {
 }
 
 // ---------------- Ergebnis ----------------
-static json makeResult(Job& j) {
+// Zahlen für „Warum?“ im Turnier: EV in Chips gegen denselben Gegner, dazu je Bet/Raise seine Folds und deine Equity, wenn er weiterspielt
+static void addWhy(Solver& s, int h, json& r) {
+  const auto ev = s.rootEVChips();
+  json chips = json::array(), fold = json::array(), eq = json::array();
+  for (size_t a = 0; a < ev.size(); a++) {
+    const auto x = s.replyTo(int(a), h);
+    chips.push_back(ev[a][h]);
+    fold.push_back(x.fold < 0 ? json() : json(x.fold));
+    eq.push_back(x.eq < 0 ? json() : json(x.eq));
+  }
+  r["evC"] = chips; r["fold"] = fold; r["eqC"] = eq;
+}
+static json makeResult(Job& j, bool final) {
   Solver& s = *j.sv;
   const auto st = j.pop == "v" ? s.rootStrategyPop() : s.rootStrategy();
   std::vector<std::vector<float>> ev = s.rootEV(), evG;
@@ -71,6 +83,7 @@ static json makeResult(Job& j) {
   }
   if (j.pop == "v") r["pop"] = true;
   r["freq"] = freq; r["ev"] = evh; r["strat"] = strat;
+  if (final && h >= 0 && s.hasUtil()) addWhy(s, h, r);
   return r;
 }
 
@@ -176,13 +189,13 @@ bool runHeadsUp(Job& j) {
       }
       if (j.snapWanted()) {
         if (!eng.fetch()) continue;
-        j.publish(makeResult(j), false);
+        j.publish(makeResult(j, false), false);
       }
     }
     if ((j.explAt == s.iterations() || eng.check()) && eng.fetch()) break;
     if (s.stop) { eng.check(); break; }
   }
-  const json r = makeResult(j);
+  const json r = makeResult(j, true);
   eng.release();
   bool keep;
   {

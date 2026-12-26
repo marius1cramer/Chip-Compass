@@ -21,7 +21,7 @@ web/                Oberfläche, Vanilla JS ohne Framework
                     postflop-solver (Browser-Ersatz), population
   js/app/           Oberfläche: basis (Karten, Tisch, Hilfen), navigation, einstellungen, bewertung, spielen, postflop (gemeinsamer Ablauf ab dem Flop),
                     postflop-optionen, drill-* (Auswahl, Preflop, Postflop, 3-Wege), solver-anbindung, spot-bibliothek, verlauf, charts, statistik,
-                    fehlerstatistik, hud, gegner-range; Unterordner freizeit/, icm/, review/
+                    fehlerstatistik, hud, gegner-range; Unterordner freizeit/, icm/ (erklaerung.js = „Warum?“), review/
   js/pc-start.js    nur PC und Handy: Verbindung zum Programm (Speichern, nativer Solver)
   pwa/, logo/       installierbare Browser-App, Logo-Generator
 native/             Programm in C++17 (Windows, Linux zum Testen, Android)
@@ -91,6 +91,15 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 ---
 
 ## B. Änderungen je Version
+
+### Neu in Version 139 („Warum?“ nach Turnier-Entscheidungen)
+Wunsch des Nutzers: erklären, warum der ICM-Solver so spielt, im Tab „ICM“ anstelle von „So wird bewertet“ und auch im Drill.
+- `web/js/app/icm/erklaerung.js`: Block „Warum?“ in der Bewertung (dadurch auch im Rückblick). `icmWhyPre()` preflop, `icmWhyPost()` ab dem Flop; ersetzt die Zeile „ICM-Druck“.
+- Vergleich mit Chips: dieselbe Entscheidung in Chips, der Gegner spielt weiter seine ICM-Strategie. Preflop `icmChips()` (`icmTree` mit `sc.chips`, höchstens ~35 ms je Situation), ab dem Flop `Solver::rootEVChips()`. Das ist nicht die Chip-Lösung des ganzen Spiels.
+- `/api/solve` mit ICM liefert im fertigen Ergebnis zusätzlich `evC` (EV in Chips), `fold` (Folds des Gegners je Bet/Raise) und `eqC` (Equity, wenn er weiterspielt), siehe `Solver::replyTo()`. Alte Lösungen aus dem Zwischenspeicher haben das nicht, dann fehlen diese Sätze. Der Browser-Solver rechnet dasselbe selbst (`why()`).
+- „nötig wären x % Folds“ preflop: aus dem EV der Aktion und dem Wert, wenn alle folden; ab dem Flop für einen reinen Bluff ohne Equity.
+- „So wird bewertet“ gibt es nur noch auf dem Handy (Cash Game) und an anderen Stellen; die Preflop-Grenzen stehen jetzt unter „So wird mit ICM gerechnet“.
+- Tests: `tests/seite/icm_warum.py` (rund 30.000 Texte gegen die EVs der Lösung), `tests/programm/icm_warum.py`.
 
 ### Neu in Version 138 (Platz auf allen Bildschirmen, Bedeutung der Knöpfe)
 Wunsch des Nutzers: ungenutzten oder schlecht verteilten Platz auf allen Bildschirmgrößen nutzen, Inhalte, Funktionen und Stil behalten; Knöpfe in ihrer Bedeutung anpassen, wo nötig.

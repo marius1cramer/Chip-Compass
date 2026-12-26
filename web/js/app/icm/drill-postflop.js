@@ -27,7 +27,12 @@ function icmFlopSetup(X, T, lg, {h, v, eff, stk, inv}) {
     xh = stk[h] - eff,
     xv = stk[v] - eff,
     icm = [icmUtil(X, rs, h, v, xh, xv, tot), icmUtil(X, rs, v, h, xv, xh, tot)];
-  T.icmU = {u: icm[0], tot, s: me => me.stack - xh};
+  T.icmU = {
+    u: icm[0],
+    tot,
+    s: me => me.stack - xh,
+    info: {bb: icmBB(X.tr, h), left: X.d.left, ticket: X.d.ph === 'sat' ? X.pay[0] : 0}
+  };
   lg.pf = {
     eff: icmR4(eff),
     inv: icmR4(inv),

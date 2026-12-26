@@ -288,7 +288,10 @@ async function postflop(ctx) {
       frac = o.a === 'bet' ? o.amt / pot0 : 0,
       rule = gradePost(o.a, eq, Math.max(0, toCall), pot0, st, heroIP, frac, ctx.agg === 'hero', req),
       res = job ? await solutionFor(job, sq, o) : null;
-    if (res && ctx.icm) res.icm = {req, chip: toCall > 0 ? call / (pot0 + call) : 0};
+    if (res && ctx.icm) {
+      const w = {pot: pot0, hs, vs, hb, toCall, eq, st, U: ctx.icm[0], hero, board: sq.board, info: T.icmU.info};
+      res.icm = {why: (lab, ci) => icmWhyPost(res, opts, lab, ci, w)};
+    }
     const f = res ? solverGrade(res, opts, o, eq, st, pot0, hero, cbet) : rule;
     if (f.q === undefined) f.q = f.g === 'best' ? 0 : f.g === 'ok' ? 2 : 3;
     trace(sq, o, {

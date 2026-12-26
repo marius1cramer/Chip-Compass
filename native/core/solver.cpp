@@ -352,6 +352,51 @@ std::vector<std::vector<float>> Solver::rootEV() {
   return ev;
 }
 
+std::vector<std::vector<float>> Solver::rootEVChips() {
+  std::vector<float> keep[2];
+  for (int p = 0; p < 2; p++) keep[p].swap(s_.util[p]);
+  auto ev = rootEV();
+  for (int p = 0; p < 2; p++) keep[p].swap(s_.util[p]);
+  return ev;
+}
+
+Solver::Reply Solver::replyTo(int a, int hero) {
+  Reply r;
+  const int p = nodes_[0].player, op = 1 - p, c = child(0, a);
+  const Node& n = nodes_[c];
+  if (hero < 0 || n.type != Node::PLAYER || n.player != op || n.acts.empty() || n.acts[0].kind != 0) return r;
+  const auto S = strategyAt(c);
+  const auto& O = h_[op];
+  const Combo& H = h_[p][hero];
+  // Stärke am River (ein Board) bzw. Equity-Matrix des aktuellen Boards
+  uint64_t bm = 0;
+  for (int x : s_.board) bm |= bit(x);
+  const float* row = nullptr;
+  std::vector<int> rk;
+  int mine = -1;
+  if (s_.board.size() == 5) {
+    for (size_t k = 0; k < b5mask_.size(); k++) if (b5mask_[k] == bm) {
+      rk.assign(O.size(), -1);
+      for (auto& x : b5_[k].sorted[op]) rk[x.idx] = x.rk;
+      for (auto& x : b5_[k].sorted[p]) if (x.idx == hero) mine = x.rk;
+    }
+  } else {
+    for (size_t k = 0; k < eqMask_.size(); k++) if (eqMask_[k] == bm) row = eqMat_[p][k].data() + size_t(hero) * O.size();
+  }
+  double all = 0, fold = 0, win = 0;
+  for (size_t j = 0; j < O.size(); j++) {
+    if (H.c1 == O[j].c1 || H.c1 == O[j].c2 || H.c2 == O[j].c1 || H.c2 == O[j].c2) continue;
+    const double w = O[j].w, f = w * S[0][j];
+    all += w; fold += f;
+    if (row) win += (w - f) * row[j];
+    else if (mine >= 0) win += (w - f) * (mine > rk[j] ? 1 : mine == rk[j] ? 0.5 : 0);
+  }
+  if (all <= 0) return r;
+  r.fold = fold / all;
+  if ((row || mine >= 0) && all - fold > 1e-3 * all) r.eq = win / (all - fold);
+  return r;
+}
+
 std::vector<float> Solver::handEV(int p) {
   int op = 1 - p;
   const auto& H = h_[p];

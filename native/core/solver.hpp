@@ -85,6 +85,12 @@ class Solver {
   int child(int ni, int k) const { return children_[nodes_[ni].first + k]; }
   // EV je Aktion an der Wurzel je Hand des Spielers am Zug (Chips relativ zu jetzt)
   std::vector<std::vector<float>> rootEV();
+  // dasselbe in Chips statt Preisgeld: der Gegner spielt weiter seine ICM-Lösung, nur die Werte am Ende sind Chips (für „Warum?“)
+  std::vector<std::vector<float>> rootEVChips();
+  // Antwort des Gegners auf Wurzel-Aktion a, aus Sicht der Hand hero: wie oft er foldet (-1 = er kann nicht folden) und
+  // die Equity der Hand gegen die Hände, mit denen er weiterspielt (-1 = nicht berechenbar)
+  struct Reply { double fold = -1, eq = -1; };
+  Reply replyTo(int a, int hero);
   // EV je Hand von Spieler p an der Wurzel (Durchschnittsstrategien, Chips relativ zu jetzt inkl. Potanteil)
   std::vector<float> handEV(int p);
   // rohe Equity je Hand von Spieler p gegen die Range des Gegners über alle Runouts (nur Flop/Turn mit All-in-Knoten)

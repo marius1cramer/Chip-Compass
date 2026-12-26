@@ -123,7 +123,9 @@ function icmTree(sc) {
   const n = sc.n,
     S = sc.st,
     ante = sc.ante == null ? 1 : sc.ante,
-    V = icmModel(sc.field || [], sc.pays, n);
+    V = sc.chips
+      ? s => Float64Array.from(s)
+      : icmModel(sc.field || [], sc.pays, n); /* chips: Werte in Chips, für „Warum?“ */
   const live = p => (p === n - 2 ? 0.5 : p === n - 1 ? 1 : 0),
     av = p => S[p] - (p === n - 1 ? ante : 0),
     dead0 = ante + 1.5,

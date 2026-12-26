@@ -356,28 +356,30 @@ function icmNode(X, S, h, T) {
       fold: 'Fold'
     };
     const f2 = sign2;
-    /* Wie teuer ist ein Bustout: nötige Equity für ein All-in um den kleineren Stack */
     const against =
         S.t === 'rfi' ? [...Array(n - 1 - h).keys()].map(y => h + 1 + y).sort((y, z) => st[z] - st[y])[0] : vil,
-      bf = icmBF(tr, h, against),
-      need = bf > 1e6 || !(bf > 0) ? 1 : bf / (1 + bf);
-    let note = `<p>${allin && S.t !== 'rfi' && pay > 0 ? '' : `<b>ICM-Druck:</b> Gegen ${PS[against]} zählt ein verlorenes All-in um ${fmt(Math.min(st[h], st[against]))} bb ${bf > 30 || !(bf > 0) ? 'über 30' : fmt(bf)}-mal so viel wie ein gewonnenes. Du brauchst dafür ${pct(need)} Equity statt 50 %.`}</p>`;
-    if (allin && S.t !== 'rfi') {
-      const Vw = h === o ? x.AO[h] : x.AK[h],
-        Vl = h === o ? x.AK[h] : x.AO[h],
-        Vf = V.u[0][idx],
-        nd = (Vf - Vl) / (Vw - Vl);
-      note = `<p><b>ICM-Druck:</b> Für den Call brauchst du ${pct(nd)} Equity, in Chips wären es ${pct(pay / (potE + pay))}.</p>`;
-    }
+      why = icmWhyPre({
+        X,
+        S,
+        h,
+        idx,
+        opts,
+        e,
+        f: sv.map(v => v[idx]),
+        ch: c,
+        vil: against,
+        allin,
+        chipReq: pay / (potE + pay)
+      });
     const html =
       `<strong>${QN[q]}</strong><p>Lösung mit ICM für ${clsName(idx)}:</p>` +
       icmMix(sp, idx, nmL) +
-      `<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${dec2(loss)} bb</b>${loss > 0 ? (d.ph === 'sat' ? ` (${(((loss * bb) / X.pay[0]) * 100).toFixed(1).replace('.', ',')} % von einem Ticket)` : ` (${(loss * bb).toFixed(2).replace('.', ',')} Buy-ins Preisgeld)`) : ''}</p>` +
+      `<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${dec2(loss)} bb</b> mit ICM${loss > 0 ? (d.ph === 'sat' ? ` (${(((loss * bb) / X.pay[0]) * 100).toFixed(1).replace('.', ',')} % von einem Ticket)` : ` (${(loss * bb).toFixed(2).replace('.', ',')} Buy-ins Preisgeld)`) : ''}</p>` +
       `<p class="lbl">EV gegenüber ${vsL ? 'Check' : 'Fold'}: ${opts
         .filter(z => z.qi !== (vsL ? 1 : 0))
         .map(z => `${z.label} ${f2(e[z.qi] - (vsL ? e[1] : 0))} bb`)
         .join(' · ')}</p>` +
-      note;
+      why;
     return {
       q,
       g,

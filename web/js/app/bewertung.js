@@ -87,12 +87,10 @@ function solverGrade(res, opts, o, eq, st, pot, hero, cb) {
       bi = opts.findIndex(x => x.a === 'fold'),
       ck = opts.findIndex(x => x.a === 'check'),
       b0 = bi >= 0 ? bi : ck;
-    h += `<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${dec2(Math.max(0, loss))} bb${loss > 0.005 ? ` (${fmt(Math.round((loss / pot) * 1000) / 10)} % des Pots)` : ''}</b>${loss > 0.005 ? ' gegenüber der besten Aktion' : mixed && ci !== bf ? ' (gemischte Aktion)' : ''}</p>`;
+    h += `<p class="lbl" style="margin-top:6px"><b>EV-Verlust: ${dec2(Math.max(0, loss))} bb${loss > 0.005 ? ` (${fmt(Math.round((loss / pot) * 1000) / 10)} % des Pots)` : ''}</b>${res.icm ? ' mit ICM' : ''}${loss > 0.005 ? ' gegenüber der besten Aktion' : mixed && ci !== bf ? ' (gemischte Aktion)' : ''}</p>`;
     if (b0 >= 0)
       h += `<p class="lbl">EV gegenüber ${bi >= 0 ? 'Fold' : 'Check'}: ${opts.map((x, k) => `${lab(x)} ${f2(ev[k] - ev[b0])} bb`).join(' · ')}</p>`;
   }
-  if (res.icm && res.icm.req != null)
-    h += `<p><b>ICM-Druck:</b> Für den Call brauchst du ${pct(res.icm.req)} Equity, in Chips wären es ${pct(res.icm.chip)}${st < 2 ? ' (ohne weitere Einsätze)' : ''}.</p>`;
   if (res.pop && res.freqG) {
     const g2 = x => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(1).replace('.', ',');
     h += `<p class="lbl" style="margin-top:6px"><b>Exploit gegen die Population.</b> ${POPPOST[st]}${res.gain ? ` Gewinn gegenüber GTO-Gegnern: ${opts.map((x, k) => `${lab(x)} ${g2(res.gain[k])} bb`).join(' · ')}.` : ''} GTO zum Vergleich: ${opts.map((x, k) => `${lab(x)} ${pct(res.freqG[k])}`).join(' · ')}. Aktionen, die GTO zu mindestens 5 % spielt, gelten dabei als gleich gut; bewertet wird, wie viel die Population daran ändert.</p>`;
@@ -103,6 +101,7 @@ function solverGrade(res, opts, o, eq, st, pot, hero, cb) {
     h += `<p>Milder gewertet: Der Solver spielt ${lab(o)} mit dieser Hand selbst zu ${pct(freq[ci])}, das ist knapp unter der Grenze für eine gemischte Aktion (${pct(MIXF)}).</p>`;
   if (cbNote)
     h += `<p>Als guter Zug gewertet: Kleine C-Bets in Position spielen echte Solver sehr häufig, der vereinfachte Flop-Solver hier unterschätzt sie.</p>`;
+  if (res.icm) h += res.icm.why(lab, ci);
   if (res.expl != null)
     h += `<p class="lbl" style="margin-top:6px">Abstand zu GTO etwa ${fmt(Math.round(res.expl * 10) / 10)} % vom Pot.${
       unc > 0
