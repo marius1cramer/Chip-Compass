@@ -2,7 +2,7 @@
 
 # Chip Compass
 
-Trainer für No-Limit Hold'em (Cash Game und Turnier), möglichst nah an GTO und an GTO Wizard angelehnt (früher „Poker-Trainer“).
+Trainer für No-Limit Hold'em (Cash Game und Turnier), möglichst nah an GTO.
 Läuft als Windows-Programm (Oberfläche im Browser) und als Android-App. Alles läuft lokal, ohne Server im Internet.
 
 ## Download
