@@ -5,7 +5,7 @@
 const RVKEY = 'pokertrainer-review';
 let RV = (() => {
   try {
-    const x = JSON.parse(localStorage.getItem(RVKEY));
+    const x = JSON.parse((window.ptArchiv && window.ptArchiv[RVKEY]) || localStorage.getItem(RVKEY));
     if (x && x.t && x.res) return x;
   } catch (e) {}
   return {t: {}, res: {}};
@@ -19,7 +19,7 @@ const rvSave = () => {
   }
 };
 const RVS = {tid: null, hid: null, step: 0, filter: 'play', run: false, stop: false, sim: null};
-const rvNum = s => +String(s).replace(/,/g, '');
+const rvNum = s => +String(s).replace(/[$,]/g, '');
 const ggCard = s => {
   const r = '23456789TJQKA'.indexOf(s[0]),
     u = 'shdc'.indexOf(s[1]);
@@ -49,16 +49,14 @@ function parseGG(text) {
       L[0].match(
         /^Poker Hand #(\S+): Tournament #(\d+), (.*?) Hold'em No Limit - Level(\d+)\(([\d,.]+)\/([\d,.]+)(?:\(([\d,.]+)\))?\) - (.+)$/
       );
-    if (!m) continue;
+    /* Cash Game (Version 147): „Poker Hand #RC123: Hold'em No Limit ($0.05/$0.10) - 2026/12/01 10:00:00“ */
+    const g = !m && L[0] && L[0].match(/^Poker Hand #(\S+): Hold'em No Limit\s*\(\$?([\d,.]+)\/\$?([\d,.]+)\) - (.+)$/);
+    if (!m && !g) continue;
+    const kopf = g
+      ? {id: g[1], tid: `cash-${g[2]}-${g[3]}`, tn: `Cash Game ${g[2]}/${g[3]}`, lv: 0, sb: rvNum(g[2]), bb: rvNum(g[3]), an: 0, ts: g[4], cash: 1}
+      : {id: m[1], tid: m[2], tn: m[3].trim(), lv: +m[4], sb: rvNum(m[5]), bb: rvNum(m[6]), an: m[7] ? rvNum(m[7]) : 0, ts: m[8]};
     const H = {
-      id: m[1],
-      tid: m[2],
-      tn: m[3].trim(),
-      lv: +m[4],
-      sb: rvNum(m[5]),
-      bb: rvNum(m[6]),
-      an: m[7] ? rvNum(m[7]) : 0,
-      ts: m[8],
+      ...kopf,
       btn: 0,
       pl: [],
       hero: -1,
@@ -83,19 +81,19 @@ function parseGG(text) {
         continue;
       }
       if (phase === 2) continue;
-      if (phase === 0 && (x = s.match(/^Seat (\d+): (.+) \(([\d,]+) in chips\)/))) {
+      if (phase === 0 && (x = s.match(/^Seat (\d+): (.+) \(\$?([\d,.]+) in chips\)/))) {
         H.pl.push({s: +x[1], n: x[2], c: rvNum(x[3])});
         continue;
       }
-      if ((x = s.match(/^(.+): posts the ante ([\d,]+)/))) {
+      if ((x = s.match(/^(.+): posts the ante \$?([\d,.]+)/))) {
         H.a.push([-1, idx(x[1]), 'ante', rvNum(x[2])]);
         continue;
       }
-      if ((x = s.match(/^(.+): posts small blind ([\d,]+)/))) {
+      if ((x = s.match(/^(.+): posts small blind \$?([\d,.]+)/))) {
         H.a.push([-1, idx(x[1]), 'sb', rvNum(x[2])]);
         continue;
       }
-      if ((x = s.match(/^(.+): posts big blind ([\d,]+)/))) {
+      if ((x = s.match(/^(.+): posts big blind \$?([\d,.]+)/))) {
         H.a.push([-1, idx(x[1]), 'bb', rvNum(x[2])]);
         continue;
       }
@@ -115,7 +113,7 @@ function parseGG(text) {
         H.a.push([st, -1, 'st', 0]);
         continue;
       }
-      if ((x = s.match(/^Uncalled bet \(([\d,]+)\) returned to (.+)$/))) {
+      if ((x = s.match(/^Uncalled bet \(\$?([\d,.]+)\) returned to (.+)$/))) {
         H.a.push([st, idx(x[2]), 'ret', rvNum(x[1])]);
         continue;
       }
@@ -125,14 +123,14 @@ function parseGG(text) {
         if (p >= 0 && cs.length === 2 && !H.sh[p]) H.sh[p] = cs;
         continue;
       }
-      if ((x = s.match(/^(.+) collected ([\d,]+) from pot/))) {
+      if ((x = s.match(/^(.+) collected \$?([\d,.]+) from pot/))) {
         const p = idx(x[1]);
         if (p >= 0) H.won[p] = (H.won[p] || 0) + rvNum(x[2]);
         continue;
       }
       if (
         (x = s.match(
-          /^(.+?): (folds|checks|calls ([\d,]+)|bets ([\d,]+)|raises ([\d,]+) to ([\d,]+))( and is all-in)?$/
+          /^(.+?): (folds|checks|calls \$?([\d,.]+)|bets \$?([\d,.]+)|raises \$?([\d,.]+) to \$?([\d,.]+))( and is all-in)?$/
         ))
       ) {
         const p = idx(x[1]);

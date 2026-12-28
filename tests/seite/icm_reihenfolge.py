@@ -26,7 +26,7 @@ async def main():
             const L=X.d.left; if(X.n>Math.ceil(L/Math.ceil(L/9))||X.n+X.d.field.length!==L) o.tisch.push([id,L,X.n]); }
           return o;}""")
         print({k: (v[:5], len(v)) if isinstance(v, list) else v for k, v in r.items()})
-        bad = r['verschenkt'] > 0.015 * r['haende'] or r['nan'] or r['paare'] or r['anteil'] or r['tisch'] or r['situationen'] != 258
+        bad = r['verschenkt'] > 0.015 * r['haende'] or r['nan'] or r['paare'] or r['anteil'] or r['tisch'] or r['situationen'] != 466
         print('ALLES OK' if not bad and not errs else 'FEHLGESCHLAGEN', errs[:3])
         await b.close()
 

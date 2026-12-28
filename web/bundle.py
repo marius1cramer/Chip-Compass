@@ -5,9 +5,11 @@ Platzhalter in index.html, je einer pro Zeile (die Reihenfolge ist die Ladereihe
   <!-- @css css/datei.css -->
   <!-- @js js/datei.js -->
   <!-- @data NAME data/datei.json -->    wird zu: const NAME=<Inhalt der Datei>;
+  <!--ICON-->                            Symbol für Fenster, Tab und Taskleiste: das runde Logo als Vektorgrafik
 
 Aufruf: python3 web/bundle.py [Zieldatei]    (ohne Ziel: out/chip-compass.html)
 """
+import base64
 import json
 import re
 import sys
@@ -31,6 +33,8 @@ def _include(match):
 def bundle():
     """Gibt die fertige HTML als Text zurück."""
     html = INCLUDE.sub(_include, (WEB / 'index.html').read_text(encoding='utf8'))
+    logo = base64.b64encode((WEB / 'logo' / 'logo_mittel.svg').read_bytes()).decode()
+    html = html.replace('<!--ICON-->', f'<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml;base64,{logo}">')
     if '<!-- @' in html:
         raise ValueError('nicht aufgelöster Platzhalter in index.html')
     return html

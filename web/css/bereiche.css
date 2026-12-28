@@ -24,6 +24,43 @@
 .oppgrid .cell .fill {
   background: #3b6ea8;
 }
+/* fehlende Hände des Gegners: gehen direkt All-in (oder raisen) */
+.oppgrid .cell .fill.statt.allin {
+  background: color-mix(in srgb, var(--allin) 62%, transparent);
+}
+.oppgrid .cell .fill.statt.raise {
+  background: color-mix(in srgb, var(--raise) 50%, transparent);
+}
+.oppstatt::before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  margin-right: 6px;
+  background: var(--allin);
+}
+.oppstatt.raise::before {
+  background: var(--raise);
+}
+/* Punkt in der Ecke: zwei Züge fast gleich gut */
+.cell.knapp {
+  position: relative;
+}
+.cell.knapp::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  right: 8%;
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.knapptxt {
+  margin: 6px 0 0;
+}
 
 /* HUD-Werte in der Statistik */
 .hudkpis .hudk {
@@ -135,9 +172,9 @@
   }
   .topset .gearbar {
     display: none;
-    width: auto;
+    width: 246px;
     margin: 0;
-    padding: 6px 14px 6px 40px;
+    padding: 4px 14px 5px 42px;
     position: relative;
     line-height: 1.25;
   }
@@ -161,6 +198,27 @@
   }
   .topset .gsum {
     display: none;
+  }
+  /* die vier Streets: an = hell mit grünem Strich */
+  .topset .gvis {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    margin-top: 1px;
+    line-height: 1.1;
+  }
+  .topset .gvis i {
+    padding-bottom: 1px;
+    border-bottom: 2px solid var(--line);
+    border-radius: 1px;
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .topset .gvis .an {
+    border-color: var(--good);
+    font-weight: 600;
+    color: var(--ink);
   }
   .play {
     display: grid;
@@ -580,8 +638,15 @@
 .play:not(.icm) .icm-only {
   display: none;
 }
-.icmd .icmsel {
+.icmd .icmsel:not([hidden]) {
   display: block;
+}
+.icmf-z {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
 }
 .icmd #p-loc .locb,
 .icmd #p-loc .row {
@@ -771,10 +836,6 @@
     margin-top: 34px;
   }
 }
-#v-drill.icm #d-srow .srl:nth-of-type(n + 2),
-#v-drill.icm #d-srow .srl ~ .srow ~ .srow {
-  display: none;
-}
 @media (min-width: 1000px) and (max-height: 850px) {
   :is(#v-drill, #v-spielen) .pside {
     flex-flow: row wrap;
@@ -884,4 +945,254 @@
 }
 .ptg .now b {
   color: var(--good);
+}
+
+/* Charts für Turniere */
+.ctur {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+#c-tur,
+#c-sit {
+  width: 100%;
+}
+#c-hero small {
+  font-weight: 500;
+  opacity: 0.75;
+}
+#c-pay[hidden] {
+  display: none;
+}
+
+/* Knopf „Eigenes Turnier“: fester Platz oben in der rechten Spalte, nur im Turnier */
+.play:not(.icm) .dgame [data-ovl='t-set'],
+.play:not(.icm) #p-tur {
+  display: none;
+}
+.play .dgame [data-ovl='t-set'] {
+  border-style: dashed;
+}
+/* drei Knöpfe in einer Zeile, auch in der schmalen Spalte */
+.play.icm .pside > .dgame .chip {
+  padding: 6px 8px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* Fenster „Eigenes Turnier“ */
+.tgesp {
+  margin: 0 12px 0 auto;
+  font-size: 14px;
+  color: var(--good);
+}
+.tgesp.falsch {
+  color: var(--bad);
+}
+.tplaetze {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 8px;
+}
+.tplatz {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.tplatz:focus-within {
+  border-color: var(--good);
+  box-shadow: 0 0 0 1px var(--good);
+}
+.tplatz.falsch {
+  border-color: var(--bad);
+}
+.tplatz.gruppe {
+  grid-column: span 2;
+}
+.tplatz > span {
+  flex: none;
+  min-width: 20px;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tfeld .tplatz input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  outline: none;
+}
+.tplatz button {
+  flex: none;
+  width: 26px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.tplatz button:hover {
+  color: var(--bad);
+}
+.tplatz button[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.tmehr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 0;
+}
+.tfeld .tmehr select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.chip.entwurf {
+  border-style: dashed;
+}
+.tfeld {
+  margin: 12px 0 0;
+}
+.tfeld label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.tfeld .lbl {
+  margin: 4px 0 0;
+}
+.tfeld .lbl.falsch {
+  color: var(--bad);
+  font-weight: 600;
+}
+.tfeld :is(input, textarea, select),
+.tstacks input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.tzwei {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+  align-items: end;
+}
+.tstacks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.tstacks label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ttisch {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.ttisch small {
+  color: var(--muted);
+}
+.tfuss {
+  margin: 20px -16px -20px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: -20px;
+  background: var(--surface);
+}
+.tfuss p {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.tfuss .chips {
+  align-items: center;
+}
+.tfuss .chip:disabled {
+  text-decoration: none;
+}
+.tfuss .chips + .chips {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+.chip.haupt:not(:disabled) {
+  background: var(--felt);
+  border-color: var(--felt);
+  color: #fff;
+}
+.tbalken {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+  margin: 0 0 12px;
+}
+.tbalken[hidden] {
+  display: none;
+}
+.tbalken i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--felt-hi);
+  transition: width 0.4s;
+}
+#c-pay > .chip {
+  display: none; /* steht dort schon oben neben der Turnierauswahl */
+}
+/* v164: Knopf „Flops rechnen“ im Fenster „Drill einstellen“ */
+.flr-w {
+  margin: 6px 0 10px;
+  font-weight: 600;
+}
+.flr-k {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.flr-los {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.flr-los:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.flr-a {
+  margin: 12px 0 0;
 }

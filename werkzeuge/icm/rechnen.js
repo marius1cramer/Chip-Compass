@@ -5,7 +5,7 @@
 const fs = require('fs'),
   path = require('path'),
   E = require('./laden.js'),
-  {readData, encode} = require('../app.js');
+  {readData} = require('../app.js');
 /* Preisverteilungen in Vielfachen vom Buy-in, pays in web/data/icm-situationen.json: p=[[Plätze, Preis], …], Quelle in src */
 const PAYS = readData('icm-situationen').pays,
   payOf = c => {
@@ -43,69 +43,13 @@ function add(pk, ph, left, avg, table) {
   }
   SC.push({id: pk + SC.filter(c => c.pk === pk).length, pk, ph, left, n: table.length, st, field: f});
 }
-const F9 = [
-    [62, 45, 38, 33, 28, 23, 18, 13, 9],
-    [85, 40, 32, 27, 24, 20, 17, 14, 11],
-    [36, 30, 27, 24, 21, 19, 16, 14, 11],
-    [55, 50, 44, 36, 30, 25, 21, 15, 7]
-  ],
-  F8 = [60, 46, 38, 30, 25, 20, 14, 9],
-  F7 = [70, 48, 36, 28, 22, 14, 10],
-  F6 = [72, 45, 33, 26, 18, 11],
-  G9 = [
-    [60, 44, 36, 31, 27, 22, 17, 12, 8],
-    [48, 40, 34, 29, 25, 20, 16, 13, 9],
-    [75, 46, 37, 30, 25, 21, 16, 12, 8],
-    [56, 42, 35, 29, 24, 20, 15, 11, 7],
-    [80, 38, 31, 27, 23, 19, 16, 12, 9],
-    [58, 44, 35, 29, 24, 19, 14, 10, 7]
-  ];
-/* Final Table mit 8 bis 2 Spielern */
-const FS = {
-  8: [
-    [60, 46, 38, 30, 25, 20, 14, 9],
-    [78, 41, 35, 29, 23, 17, 12, 8],
-    [44, 38, 34, 30, 27, 23, 19, 13]
-  ],
-  7: [
-    [70, 48, 36, 28, 22, 14, 10],
-    [52, 43, 37, 31, 25, 19, 13],
-    [88, 34, 29, 24, 20, 15, 8]
-  ],
-  6: [
-    [72, 45, 33, 26, 18, 11],
-    [50, 42, 36, 30, 22, 14],
-    [90, 36, 27, 20, 15, 9]
-  ],
-  5: [
-    [68, 46, 30, 20, 11],
-    [48, 40, 33, 26, 16],
-    [92, 30, 22, 15, 9],
-    [60, 52, 24, 14, 8]
-  ],
-  4: [
-    [70, 42, 24, 14],
-    [50, 38, 30, 20],
-    [86, 28, 18, 10],
-    [44, 36, 32, 12]
-  ],
-  3: [
-    [64, 36, 17],
-    [45, 33, 24],
-    [80, 20, 12],
-    [38, 34, 9]
-  ],
-  2: [
-    [62, 38],
-    [45, 35],
-    [70, 16],
-    [28, 24],
-    [55, 18],
-    [34, 20],
-    [80, 50],
-    [24, 16]
-  ]
-};
+/* Chipverteilungen: dieselben wie bei „Eigenes Turnier“ in der App */
+const FS = E.TUR_FT,
+  G9 = E.TUR_TISCH,
+  F9 = FS[9],
+  F8 = FS[8][0],
+  F7 = FS[7][0],
+  F6 = FS[6][0];
 /* je Verteilung: 3 × Final Table, 2 × im Geld (höchstens 50 übrig), 2 × Bubble */
 PAYS.forEach((P, i) => {
   sd = [...P.k].reduce((a, c) => a * 31 + c.charCodeAt(0), 20261224) | 0;
@@ -241,30 +185,6 @@ sd = 20261225;
     mark('zz' + (72 + i), {pv: P});
   }
 }
-/* Anteil der Hände (Eröffnen und Antwort auf Raise/Limp), bei denen die Lösung noch über 0,05 bb verschenkt */
-function offen(tr, s) {
-  let n = 0,
-    x = 0;
-  E.icmPass(
-    tr,
-    k => s[k].s,
-    (k, acts, u, den) => {
-      if (!/^(A|B\d+[RL])/.test(k)) return;
-      const bb = E.icmBB(tr, +k.match(/(\d+)$/)[1]);
-      for (let i = 0; i < 169; i++) {
-        let m = -1e9,
-          e = 0;
-        for (let a = 0; a < acts.length; a++) {
-          m = Math.max(m, u[a][i]);
-          e += s[k].s[a][i] * u[a][i];
-        }
-        n++;
-        if ((m - e) / (den ? den[i] : 1) / bb > 0.05) x++;
-      }
-    }
-  );
-  return x / n;
-}
 const OLD = readData('icm-situationen').sc;
 /* Tische sind gleichmäßig besetzt: Bei 10 Spielern übrig sitzen 5 und 5, nicht 9 und 1. Überzählige Plätze wandern ins Feld. */
 function tische(c) {
@@ -285,7 +205,6 @@ for (const c of SC) {
   if (x) Object.assign(c, {pk: x.pk, ph: x.ph, left: x.left, st: x.st, n: x.st.length, field: x.field}, x.ent && {ent: x.ent}, x.pv && {pv: x.pv});
 }
 for (const id in OLD) if (!SC.some(c => c.id === id)) SC.push({id, n: OLD[id].st.length, ...OLD[id], s: undefined});
-const enc = a => encode(a);
 if (require.main === module) {
   const part = +process.argv[2] || 0,
     parts = +process.argv[3] || 1,
@@ -296,14 +215,10 @@ if (require.main === module) {
     if (nr % parts !== part) return;
     const id = c.id;
     const t0 = Date.now();
-    const tr = E.icmTree(Object.assign({pays: payOf(c)}, c)),
+    const {s: kurz, n, offen, tr, str: s} = E.icmRechne(c, payOf(c), it),
       nc = E.ICM_NCf(),
-      bb = E.icmBB(tr, 0),
-      o = {pk: c.pk, ph: c.ph, left: c.left, st: c.st, field: c.field, ...(c.ent ? {ent: c.ent} : {}), ...(c.pv ? {pv: c.pv} : {}), s: {}};
-    /* manche Situationen pendeln und brauchen mehr Durchgänge */
-    let n = it,
-      s = E.icmSolve(tr, n);
-    while (n < 20000 && offen(tr, s) > 0.01) s = E.icmSolve(tr, (n = Math.min(20000, n * 3)));
+      bb = E.icmBB(tr, 0);
+    out.sc[id] = {pk: c.pk, ph: c.ph, left: c.left, st: c.st, field: c.field, ...(c.ent ? {ent: c.ent} : {}), ...(c.pv ? {pv: c.pv} : {}), s: kurz};
     let g = {},
       w = {};
     E.icmPass(
@@ -323,9 +238,6 @@ if (require.main === module) {
         }
       }
     );
-    /* letzte Aktion ergibt sich aus der Summe: nur die übrigen speichern (Fold weglassen) */
-    for (const k in s) o.s[k] = s[k].s.slice(1).map(enc).join(',');
-    out.sc[id] = o;
     console.log(
       id,
       c.pk,
@@ -334,7 +246,7 @@ if (require.main === module) {
       'n' + c.n,
       ((Date.now() - t0) / 1000).toFixed(0) + 's',
       'bb=' + bb.toFixed(3),
-      n + ' Durchgänge, offen ' + (offen(tr, s) * 100).toFixed(2) + ' %',
+      n + ' Durchgänge, offen ' + (offen * 100).toFixed(2) + ' %',
       'Abstand zum Gleichgewicht in bb:',
       Object.keys(g)
         .map(k => k + ' ' + (g[k] / w[k] / bb).toFixed(4))

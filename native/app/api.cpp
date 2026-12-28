@@ -91,6 +91,9 @@ static const std::map<std::string, Reply (*)(const json&)> POST = {
     {"/api/node3", [](const json& b) { return ok(node3(b)); }},
     {"/api/lib/add", [](const json& b) { return ok(libAdd(b)); }},
     {"/api/lib/pick", [](const json& b) { return ok(libPick(b)); }},
+    {"/api/lib/list", [](const json& b) { return ok(libList(b)); }},
+    {"/api/lib/flops", [](const json& b) { return ok(libFlops(b)); }},
+    {"/api/lib/get", [](const json& b) { return ok(libGet(b)); }},
     {"/api/lib/count", [](const json& b) { return ok(libCount(b)); }},
     {"/api/lib/grade", [](const json& b) { return ok(libGrade(b)); }},
 };

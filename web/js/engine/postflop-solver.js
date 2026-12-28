@@ -144,9 +144,9 @@ function makeSolver(sp) {
     else if (toCall > 1e-9) {
       acts = [{a: 'fold'}, {a: 'call'}];
       const cap = st.bet[p] + st.stack[p],
-        to = Math.min(st.bet[o] * 2.5, cap);
+        to = st.raises < 2 ? Math.min(st.bet[o] * 2.5, cap) : cap; /* nach zwei Raises nur noch All-in */
       if (
-        st.raises < 2 &&
+        (st.raises < 2 || sp.raises >= 1) &&
         st.street === sp.street &&
         st.stack[p] > toCall + 1e-9 &&
         st.stack[o] > 1e-9 &&

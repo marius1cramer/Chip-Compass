@@ -11,20 +11,32 @@ namespace {
 // WHERE-Bedingung zur Auswahl mit den Werten für die Platzhalter
 struct Filter {
   std::string where = " WHERE l.sett = ?";
-  std::vector<std::variant<std::string, long long>> vals;
+  std::vector<std::variant<std::string, long long, double>> vals;
 
   explicit Filter(const json& b) {
     vals.push_back(b.value("sett", std::string()));
     list<std::string>("pt", b.value("pts", json::array()));
     list<long long>("street", b.value("streets", json::array()));
     const long long pos = b.value("pos", -1LL), tex = b.value("tex", 0LL);
+    const long long id = b.value("id", -1LL);
+    if (id >= 0) { where += " AND l.id = ?"; vals.push_back(id); }
     if (pos >= 0) { where += " AND l.pos = ?"; vals.push_back(pos); }
+    ranges(b.value("e0", json::array()));
     if (tex) { where += " AND (l.tex & ?) = ?"; vals.push_back(tex); vals.push_back(tex); }
   }
   template <class T> void list(const char* col, const json& arr) {
     if (!arr.is_array() || arr.empty()) return;
     where += std::string(" AND l.") + col + " IN (";
     for (size_t i = 0; i < arr.size(); i++) { where += i ? ",?" : "?"; vals.push_back(arr[i].get<T>()); }
+    where += ")";
+  }
+  // effektiver Stack in einem der Bereiche [[von, bis], …]; libAdd schickt hier eine Zahl, die zählt nicht als Auswahl
+  void ranges(const json& arr) {
+    if (!arr.is_array() || arr.empty()) return;
+    for (size_t i = 0; i < arr.size(); i++) {
+      where += i ? " OR l.e0 BETWEEN ? AND ?" : " AND (l.e0 BETWEEN ? AND ?";
+      for (int k = 0; k < 2; k++) vals.push_back(arr[i].at(k).get<double>());
+    }
     where += ")";
   }
   void bind(Db::Stmt& st) const {
@@ -60,6 +72,7 @@ json libAdd(const json& b) {
       .bind(b.value("sett", std::string())).bind(b.value("street", 0LL)).bind(b.value("pt", std::string()))
       .bind(b.value("pos", 0LL)).bind(b.value("tex", 0LL)).bind(b.value("seed", 0LL)).bind(b.value("e0", 0.0))
       .bind(b.value("gen", json::object()).dump()).bind(kh).bind((long long)time(nullptr)).run();
+  o["id"] = Db::count("SELECT last_insert_rowid()");
   addCounts(o, b, Filter(b));
   return o;
 }
@@ -78,6 +91,19 @@ json libPick(const json& b) {
     }
   }
   if (o.contains("id")) Db::exec("UPDATE spot_lib SET uses = uses + 1 WHERE id = " + std::to_string(o["id"].get<long long>()));
+  addCounts(o, b, f);
+  return o;
+}
+json libList(const json& b) {
+  Db db;
+  json o = json::object();
+  if (!db.ok()) return o;
+  const Filter f(b);
+  json l = json::array();
+  Db::Stmt st("SELECT l.id, l.pt, l.pos, l.seed" + FROM + f.where + " ORDER BY l.uses, RANDOM()");
+  f.bind(st);
+  while (st.row()) l.push_back(json::array({st.num(0), st.text(1), st.num(2), st.num(3)}));
+  o["spots"] = l;
   addCounts(o, b, f);
   return o;
 }
@@ -104,6 +130,38 @@ json libGrade(const json& b) {
     Db::exec("UPDATE spot_lib SET good = 0 WHERE id = " + id);
   }
   addCounts(o, b, Filter(b));
+  return o;
+}
+
+// ---------------- Turnier-Flops ----------------
+// Liste mit den Angaben zur Auswahl (gen.m); die Oberfläche filtert selbst, denn nur sie kennt die Turniere
+json libFlops(const json& b) {
+  Db db;
+  json o = json::object(), a = json::array();
+  if (db.ok()) {
+    Db::Stmt st("SELECT l.id, l.uses, l.gen" + FROM + " WHERE l.sett = ?");
+    st.bind(b.value("sett", std::string()));
+    while (st.row()) {
+      json g = json::parse(st.text(2), nullptr, false);
+      if (g.is_object() && g.contains("m")) a.push_back({{"id", st.num(0)}, {"uses", st.num(1)}, {"m", g["m"]}});
+    }
+    o["ok"] = true;
+  }
+  o["list"] = a;
+  return o;
+}
+json libGet(const json& b) {
+  Db db;
+  json o = json::object();
+  if (!db.ok()) return o;
+  const std::string id = std::to_string(b.value("id", 0LL));
+  Db::Stmt st("SELECT l.seed, l.gen" + FROM + " WHERE l.id = " + id);
+  if (st.row()) {
+    o["seed"] = st.num(0);
+    json g = json::parse(st.text(1), nullptr, false);
+    o["gen"] = g.is_discarded() ? json::object() : g;
+    Db::exec("UPDATE spot_lib SET uses = uses + 1 WHERE id = " + id);
+  }
   return o;
 }
 

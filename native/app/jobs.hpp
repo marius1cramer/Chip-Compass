@@ -1,12 +1,16 @@
 // Solver-Rechnungen: Warteschlange, laufende und fertige Rechnungen.
 // Alle Rechnungen laufen nacheinander auf EINEM dauerhaften Solver-Thread. So baut OpenMP seine Thread-Gruppe nur
 // einmal auf (das Auf- und Abbauen pro kurzlebigem Thread hat unter Windows/MinGW Speicherfehler verursacht).
+// Daneben gibt es EINEN dauerhaften Neben-Thread: Während die Grafikkarte rechnet, wertet er die vorige Vorausrechnung aus
+// und baut den Baum der nächsten auf. Sonst stünde die Karte zwischen zwei Rechnungen still.
 // Priorität: dringende Rechnungen (aktueller Spot, Gegner) vor Vorausrechnungen; eine laufende Vorausrechnung wird
 // angehalten und später an derselben Stelle fortgesetzt.
 // Sperren immer in dieser Reihenfolge: Verzeichnis (g_jobsMx), einzelne Rechnung (Job::mx), Datenbank (Db).
 #pragma once
 #include <atomic>
 #include <condition_variable>
+#include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -31,6 +35,7 @@ struct Job {
   std::string pop;                     // Drill-Exploits: "h" = Spieler am Zug ist der Nutzer (EV gegen die Population), "v" = Gegner am Zug (spielt wie die Population)
   double budgetMs = 8000, target = 0.5;   // Zeitbudget; Ziel: höchstens so viel Prozent vom Pot ausnutzbar
   int maxIt = 1000, threads = 0;
+  bool allHands = false;               // Turnier-Flops: Ergebnis für alle Hände des Spielers am Zug
   bool noGpu = false;                  // Einstellung „Prozessor“ oder Karte für diese Rechnung ausgefallen
   std::atomic<bool> prefetch{false};   // Vorausrechnung (niedrige Priorität, wird vorgezogen, sobald sie gebraucht wird)
 
@@ -54,6 +59,8 @@ struct Job {
   int explAt = -1, nextCheck = 10;     // bei dieser Iteration geprüft, nächste Prüfung
   std::vector<int> mapIn;              // Index in der Solver-Handliste je Eingabe-Hand (-1 = nicht drin)
   int heroIdx = -1;
+  std::future<std::unique_ptr<pt::Solver>> tree;   // Baum, den der Neben-Thread schon aufbaut
+  bool onCard = false;                 // Ergebnis kommt von der Grafikkarte
 #ifdef CC_GPU
   std::unique_ptr<pt::GpuRun> gpu;     // rechnet gerade auf der Karte
 #endif
@@ -91,9 +98,12 @@ json jobStatus();                      // Überblick für die Fehlersuche
 void solverThread();
 bool urgentWaiting();                  // wartet etwas Dringendes? Dann hält eine Vorausrechnung an
 double pauseMb();                      // bis zu dieser Größe darf eine Vorausrechnung angehalten im Speicher bleiben
-// Rechnen bis zum Ende; true = angehalten (Vorausrechnung, etwas Dringendes wartet)
-bool runHeadsUp(Job& j);               // solve_hu.cpp
-bool runThreeWay(Job& j);              // solve_3way.cpp
+enum class Run { done, paused, aside };   // fertig; angehalten (Vorausrechnung, etwas Dringendes wartet); der Neben-Thread schließt ab
+Run runHeadsUp(const JobPtr& jp);      // solve_hu.cpp
+bool runThreeWay(Job& j);              // solve_3way.cpp; true = angehalten
+void aside(std::function<void()> f);   // Aufgabe für den Neben-Thread, der Reihe nach
+void finishAside(const JobPtr& jp, std::function<void(Job&)> f);   // Rechnung dort abschließen (Fehler wie auf dem Solver-Thread)
+JobPtr upcoming();                     // die nächste Vorausrechnung, falls ihr Baum noch fehlt; sonst null
 
 // ---------------- Anfragen der Oberfläche ----------------
 json startSolve(const json& q);        // solve_hu.cpp

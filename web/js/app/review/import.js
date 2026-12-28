@@ -1,10 +1,13 @@
 /* ---------- Import ---------- */
 function rvImport(texts) {
   let nh = 0;
+  /* Jede Hand zählt nur einmal, auch über mehrere Dateien und Turniere hinweg */
+  const da = new Set(Object.values(RV.t).flatMap(T => T.hands.map(x => x.id)));
   for (const tx of texts) {
     for (const H of parseGG(tx)) {
+      if (da.has(H.id)) continue;
+      da.add(H.id);
       const T = RV.t[H.tid] || (RV.t[H.tid] = {n: H.tn, d: H.ts, hands: []});
-      if (T.hands.some(x => x.id === H.id)) continue;
       T.hands.push(H);
       nh++;
       if (H.ts < T.d) T.d = H.ts;
@@ -32,15 +35,9 @@ function rvPreAll(H) {
       if (!g) continue;
       R.d[d.k] = g.na
         ? {na: g.na, st: 0}
-        : {g: g.g, q: g.q, t: g.t, loss: g.loss, st: 0}; /* Text wird beim Anzeigen neu erzeugt (spart Speicher) */
-      if (!g.na && !R.logged0) {
-        const L = g.log;
-        logPre(L.ty, L.pos, L.hc, L.act, L.q, L.fr, L.close, L.e, 'r', L.loss);
-        LOG[LOG.length - 1].n = H.pl.length;
-      } /* echte Spielerzahl, die Charts beginnen erst bei 6 */
+        : {g: g.g, q: g.q, t: g.t, loss: g.loss, st: 0, fr: [r2(g.log.fr.raise), r2(g.log.fr.call)], e: r1(g.log.e)}; /* Text wird beim Anzeigen neu erzeugt (spart Speicher) */
     }
   });
-  R.logged0 = true;
   if (R.post) {
     const S2 = withN(S.Nr, () => rvPostCtx(H, S));
     R.pna = S2.na || null;
@@ -94,7 +91,6 @@ async function rvAnalyzeT(tid) {
       R.d[c.k] = g.na
         ? {na: g.na, st: c.st + 1}
         : Object.assign({g: g.g, q: g.q, t: g.t, loss: g.loss, st: g.st}, g.keep ? {s: g.keep} : {html: g.html});
-      if (!g.na) withN(S.Nr, () => logPost({...g.log, n: H.pl.length}));
       rvSave();
       if (RVS.hid === H.id) rvShowHand(H.id, true);
       if (RVS.tid === tid) {

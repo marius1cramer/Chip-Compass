@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <deque>
 #include <stdexcept>
+#include <thread>
 #include "gpu_guard.hpp"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -56,13 +57,30 @@ bool urgentWaiting() {
   std::lock_guard<std::mutex> l(g_queueMx);
   return std::any_of(g_queue.begin(), g_queue.end(), [](const JobPtr& q) { return !q->prefetch; });
 }
-// nächste Rechnung: erst dringende, dann angehaltene Vorausrechnungen (halten Speicher), dann neue
+// nächste Rechnung (g_queueMx ist gesperrt): erst dringende, dann angehaltene Vorausrechnungen (halten Speicher), dann neue,
+// der Vorrat für den Drill vor den Turnier-Flops
+static std::deque<JobPtr>::iterator pickNext() {
+  auto first = [](auto want) { return std::find_if(g_queue.begin(), g_queue.end(), want); };
+  auto it = first([](const JobPtr& j) { return !j->prefetch; });
+  if (it == g_queue.end()) it = first([](const JobPtr& j) { return j->started; });
+  if (it == g_queue.end()) it = first([](const JobPtr& j) { return !j->allHands; });
+  return it == g_queue.end() ? g_queue.begin() : it;
+}
+JobPtr upcoming() {
+  static std::weak_ptr<Job> last;   // höchstens ein Baum auf Vorrat (nur Solver-Thread)
+  if (auto p = last.lock()) if (p->tree.valid()) return nullptr;
+  std::lock_guard<std::mutex> l(g_queueMx);
+  auto it = pickNext();
+  if (it == g_queue.end()) return nullptr;
+  const JobPtr jp = *it;
+  if (jp->three || jp->started || !jp->prefetch) return nullptr;
+  last = jp;
+  return jp;
+}
 static JobPtr nextJob() {
   std::unique_lock<std::mutex> l(g_queueMx);
   g_queueCv.wait(l, [] { return !g_queue.empty(); });
-  auto it = std::find_if(g_queue.begin(), g_queue.end(), [](const JobPtr& j) { return !j->prefetch; });
-  if (it == g_queue.end()) it = std::find_if(g_queue.begin(), g_queue.end(), [](const JobPtr& j) { return j->started; });
-  if (it == g_queue.end()) it = g_queue.begin();
+  auto it = pickNext();
   JobPtr jp = *it;
   g_queue.erase(it);
   return jp;
@@ -94,22 +112,55 @@ static void finishWithError(Job& j, const std::string& e) {
   j.sv.reset();
   j.cv.notify_all();
 }
-static void runJob(const JobPtr& jp) {
-  Job& j = *jp;
-  bool suspended = false;
-  try {
-    suspended = j.three ? runThreeWay(j) : runHeadsUp(j);
-  } catch (const std::bad_alloc&) {
+// Fehler landen im Ergebnis der Rechnung, nicht im Programm
+static void guarded(Job& j, const std::function<void()>& f) {
+  try { f(); }
+  catch (const std::bad_alloc&) {
     errLog("Solver: zu wenig Arbeitsspeicher");
     finishWithError(j, "Zu wenig Arbeitsspeicher für diesen Spot");
   } catch (const std::exception& e) {
     errLog(std::string("Solver: ") + e.what());
     finishWithError(j, e.what());
   }
-  if (suspended) enqueue(jp);
-  else j.exited = true;
+}
+static void runJob(const JobPtr& jp) {
+  Job& j = *jp;
+  Run r = Run::done;
+#ifdef _WIN32
+  if (j.allHands && j.prefetch) SetThreadExecutionState(ES_SYSTEM_REQUIRED);   // Turnier-Flops rechnen stundenlang: Ruhezustand hinausschieben
+#endif
+  guarded(j, [&] { r = !j.three ? runHeadsUp(jp) : runThreeWay(j) ? Run::paused : Run::done; });
+  if (r == Run::paused) enqueue(jp);
+  else if (r == Run::done) j.exited = true;
+}
+
+// ---------------- Neben-Thread ----------------
+static std::mutex g_asideMx;
+static std::condition_variable g_asideCv;
+static std::deque<std::function<void()>> g_aside;   // unter g_asideMx
+void aside(std::function<void()> f) {
+  std::lock_guard<std::mutex> l(g_asideMx);
+  g_aside.push_back(std::move(f));
+  g_asideCv.notify_one();
+}
+void finishAside(const JobPtr& jp, std::function<void(Job&)> f) {
+  aside([jp, f] {
+    guarded(*jp, [&] { f(*jp); });
+    jp->exited = true;
+  });
+}
+static void asideThread() {
+  for (;;) {
+    std::unique_lock<std::mutex> l(g_asideMx);
+    g_asideCv.wait(l, [] { return !g_aside.empty(); });
+    auto f = std::move(g_aside.front());
+    g_aside.pop_front();
+    l.unlock();
+    f();
+  }
 }
 void solverThread() {
+  std::thread(asideThread).detach();
   gpuFind();
   for (;;) runJob(nextJob());
 }

@@ -16,12 +16,12 @@ web/                Oberfläche, Vanilla JS ohne Framework
   index.html        Gerüst mit den Ansichten; <!-- @css … -->, <!-- @js … -->, <!-- @data … --> sagen, was in welcher Reihenfolge hineinkommt
   bundle.py         setzt daraus die eine HTML zusammen (Browser-Fassung; build.py macht daraus auch die Fassung für PC und Handy)
   css/              grundlagen, layout, tabellen, bereiche, handy-lite, bildschirme (Platz je Bildschirmgröße, lädt als letztes)
-  data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json, icm-potanteil.json (alles gerechnet, nicht von Hand ändern)
+  data/             preflop-charts.json, equity-169, realisierung.json, icm-situationen.json, icm-potanteil.json, icm-turnier.json (alles gerechnet, nicht von Hand ändern)
   js/engine/        Rechnen ohne Oberfläche: ranges (Charts und Zugriff), preflop-ev, preflop-kalt (Cold-Spots), kurzstack (Push/Fold, 15–39 bb),
                     postflop-solver (Browser-Ersatz), population
   js/app/           Oberfläche: basis (Karten, Tisch, Hilfen), navigation, einstellungen, bewertung, spielen, postflop (gemeinsamer Ablauf ab dem Flop),
-                    postflop-optionen, drill-* (Auswahl, Preflop, Postflop, 3-Wege), solver-anbindung, spot-bibliothek, verlauf, charts, statistik,
-                    fehlerstatistik, hud, gegner-range; Unterordner freizeit/, icm/ (erklaerung.js = „Warum?“), review/
+                    postflop-optionen, drill-* (Auswahl, Preflop, Postflop, 3-Wege), solver-anbindung, andere-hand (Klick auf Hände im Chart), spot-bibliothek, flops-rechnen (Knopf „Flops rechnen“), konzepte (Muster in den Fehlern, rechnet ohne Oberfläche), konzept-drill (Training daraus), verlauf, charts,
+                    fehlerstatistik (Verlauf LOG), gegner-range; Unterordner statistik/ (daten, pushfold, loesungen rechnen ohne Oberfläche; diagramme, export, training, auswertung (Fenster nach dem Training), seite), freizeit/, icm/ (engine und loesen = Rechnen, flops = 1000 Flops vorausrechnen, erklaerung = „Warum?“, turnier* = „Eigenes Turnier“, charts), review/
   js/pc-start.js    nur PC und Handy: Verbindung zum Programm (Speichern, nativer Solver)
   pwa/, logo/       installierbare Browser-App, Logo-Generator
 native/             Programm in C++17 (Windows, Linux zum Testen, Android)
@@ -32,10 +32,13 @@ native/             Programm in C++17 (Windows, Linux zum Testen, Android)
   android/          build_apk.sh, MainActivity (Oberfläche), SolverProcess (startet das Programm), res/, Keystore (privat!)
 werkzeuge/          Rechnungen, die Daten für web/data liefern
   app.js            lädt web/js in Node, alle Werkzeuge rechnen damit genau wie die App
-  charts/           modell.js (Chart-Modell, früher refs.js), rechnen.js, pruefen.js, dominanz.js
-  icm/              loesen.js, rechnen.js, uebernehmen.js, reihenfolge.js (stimmt die Reihenfolge der Hände?), protokoll_pruefen.js (rechnet ein Prüfprotokoll der App nach)
+  charts/           modell.js (Chart-Modell, früher refs.js), rechnen.js, groessen.js (andere Open-Größen, breiten.json), limp.py (SB-Limp), pruefen.js, dominanz.js
+  preflop-rechner/  eigener Preflop-Solver in C++ (2 bis 9 Spieler oder --blinds = nur SB gegen BB mit Limp; --open = Größe des Raises)
+  icm/              laden.js, loesen.js, rechnen.js, uebernehmen.js, reihenfolge.js (stimmt die Reihenfolge der Hände?), protokoll_pruefen.js (rechnet ein Prüfprotokoll der App nach)
   kalibrierung/     messen.sh/.cpp, szenarien*.js, tabelle.py (schreibt realisierung.json), daten/ (Messwerte); für ICM messen_icm.sh/.cpp, szenarien_icm.js,
                     tabelle_icm.py (schreibt icm-potanteil.json), daten_icm/
+  pc-rechnen/       Zips zum Rechnen auf dem Windows-PC: alle Situationen (start.js) oder ein eigenes Turnier (turnier.js, turnier.txt)
+  pc-test/          Zip zum Testen auf dem Windows-PC
   spot_paket.py     Spot-Bibliothek für das Handy vorrechnen
 tests/              run.py (startet alle), cc.py (gemeinsame Hilfen), seite/, programm/, solver/, daten/
 ```
@@ -63,7 +66,11 @@ bei Überlast laufen sie in Zeitgrenzen.
 
 ### A.4 Daten neu rechnen
 - Charts: `node werkzeuge/charts/rechnen.js [Stacks] [Spieler]` (`--pruefen` vergleicht nur mit den vorhandenen Daten), danach `node werkzeuge/charts/dominanz.js` (0 Verstöße) und `node werkzeuge/charts/pruefen.js`.
+- Andere Open-Größen: `node werkzeuge/charts/groessen.js` (~1 h auf einem Kern, Teile gleichzeitig möglich) nach jeder Änderung an modell.js. Die Breiten in `breiten.json` kommen aus
+  `preflop-rechner --open 3 --stack 100 --ziel 40` (Anteil geöffneter Hände je Position geteilt durch den bei 2,5 bb).
+- SB-Limp: `preflop-rechner --blinds --stack 100 --ziel 30` je Stack (unter 40 bb `--open 2`), dann `python3 werkzeuge/charts/limp.py …blinds.csv`.
 - Realisierung: `werkzeuge/kalibrierung/messen.sh`, dann `python3 werkzeuge/kalibrierung/tabelle.py`, danach die Charts.
+- Mitgeliefertes Turnier des Nutzers: `node werkzeuge/pc-rechnen/turnier.js` mit seiner `turnier.txt` (seit 151: 208 Tische), Ergebnis mit `id: "e1"` nach `web/data/icm-turnier.json`.
 - ICM-Situationen: `node werkzeuge/icm/rechnen.js <Teil> <Teile>` (mehrere Teile gleichzeitig), dann `node werkzeuge/icm/uebernehmen.js`. Vorhandene Situationen behalten
   Stacks und Auszahlung aus `web/data/icm-situationen.json` (maßgeblich), nur die Lösung wird neu gerechnet. Danach `node werkzeuge/icm/reihenfolge.js`.
 - Wert eines Calls bei ICM: `werkzeuge/kalibrierung/messen_icm.sh` (~2 h), `python3 werkzeuge/kalibrierung/tabelle_icm.py --pruefen`, danach alle ICM-Situationen.
@@ -93,6 +100,296 @@ Absichtlich alte Namen (Kompatibilität): Android-Paket `de.pokertrainer.app`, `
 ---
 
 ## B. Änderungen je Version
+
+### Neu in Version 169 (mehrere Spieler gehen bei All-ins mit)
+Wunsch des Nutzers: Es sollen realistisch 3 bis 5 Spieler in einem Pot sein können, auch bei ICM. Erster Teil: gespielte Hände, sobald jemand All-in ist.
+- `app/mitgehen.js`: `sidePots` (beliebig viele Spieler), `mitEV` (EV eines Calls gegen mehrere All-ins, 1500 simulierte Hände, Spieler mit offener Entscheidung über `mit`), `mitspieler` (Ablauf am Tisch, gemeinsam für `playHand` und `icmPlay`).
+- Cash: nach deinem Open-Shove, nach einem All-in gegen deinen Raise, nach deinem All-in gegen einen Raise und gegen einen Open-Shove. Der erste Mitgeher spielt nach den Ranges der Lösung (`gegenJam`, `solvePush`, `solveReshove`), jeder weitere callt, wenn sein EV gegen alle bisherigen positiv ist. Geht hinten jemand über dich All-in, entscheidest du noch einmal.
+- Turnier: dieselben Stellen, gerechnet in Preisgeld (`wertICM`), gegen ein All-in mit den Strategien aus `icmIso`. Platz und Tickets zählen jetzt auch, wenn in einer Hand mehrere ausscheiden.
+- Unverändert: Die gelösten Charts und EVs, die Situationen und alle gespeicherten Flops. In der Bewertung deiner Entscheidung gilt weiter „höchstens einer dahinter“. Mit normalem Raise, Call oder 3-Bet (niemand All-in) antwortet weiter nur ein Spieler. Dafür fehlen Ranges; sie liefert der Preflop-Rechner 3.
+- Preflop-Rechner 3 (`werkzeuge/preflop-rechner`): bis 9 Spieler, 15 bis 250 bb, bis 5 Spieler am Flop, unter 40 bb Open 2 bb, kleine 3-Bet und All-in. Pots mit mehreren Spielern teilen sich ab dem Flop Tabellen nach Positionsgruppe (`amFlop`). Klar schlechte Züge werden nur jedes zehnte Mal gerechnet und zehnfach gezählt (`--genau` schaltet das ab). Zweite Ausgabe `…-mehr.csv`: Open + Call, Open + 3-Bet kalt, Squeeze und die All-in-Zweige. Startdatei `Preflop rechnen.bat` rechnet 15 Stacks in zwei Durchgängen.
+- Danach zu tun: Ergebnisse als neue Cash-Charts einbauen. Dabei werden gespeicherte Cash-Flops ungültig, deren Ranges sich ändern; vorher den Nutzer fragen.
+- Test: `tests/seite/mitgehen.py`.
+
+### Neu in Version 168 (Spieler hinter dir gegen ein All-in)
+Meldung des Nutzers: „warum sagt der solver call und raise sind gleich gut … es muss zumindest miteinberechnet werden“ (77 am BTN gegen 10 bb All-in vom LJ, SB 4 bb und BB 20 bb dahinter).
+- Fehler vorher: Im Cash Game kam der EV des Calls aus `solvePush().call` (nur du gegen den All-in), Raise und All-in bekamen in `isoSpot` denselben EV kopiert, die Aufteilung 70 % All-in / 30 % Call war fest eingetragen. Die Spieler dahinter fehlten in allen Zahlen.
+- Jetzt `gegenJam(o, h, stk, isz)` in `engine/kurzstack.js`: Call, Raise und All-in werden zusammen gelöst, jeder Spieler dahinter foldet, geht mit (auch mit kleinerem Stack, Side Pots) oder geht über dich All-in, du antwortest darauf. Beispiel oben: Call und All-in je etwa +0,1 bb statt +0,51 bb.
+- Vereinfacht: höchstens ein Spieler dahinter geht mit, nach einem Overcall wird durchgecheckt, Equity zu dritt aus den Equitys zu zweit. Gegen eine Simulation mit denselben Strategien bis etwa 0,15 bb genau. Die Range des All-ins kommt weiter aus `solvePush`.
+- `jamSpot` (verlauf.js) wählt die Raise-Größe und gilt für Drill und „Spielen“, Review und Charts (`baseOpen` unter 15 bb) nutzen `gegenJam` direkt. Raise/All-in gibt es nur noch, wenn hinten jemand mehr hat als der All-in, sonst wäre es dasselbe wie ein Call.
+- Zwei Raise-Größen: `sp.kl = 'allin'`, `sp.k` = Anteil des All-ins, der Rest von `sp.r` ist der kleine Raise (`zweiRaises`). `isoSpot`, `isoBig` und `isoBigOK` sind entfallen.
+- Unter der Bewertung steht, wie oft hinter dir noch jemand mitgeht (`jamNote`, `sp.weiter`).
+- Offen: In „Spielen“ und beim Zu-Ende-Spielen folden die Spieler dahinter nach deinem Zug weiterhin immer. Das Turnier (`icmIso`) rechnete die Spieler dahinter schon vorher ein.
+- Test: `tests/seite/isolations_raise.py`.
+
+### Neu in Version 167 (Auswertung nach dem Training, andere Hände im Chart)
+Wunsch des Nutzers: „nach Beendigung des Trainings eine Zusammenfassung“, „gerne auch die echten Fehlerspots miteinbinden“, „trenn die Fehlerspots von der Gesamtauswertung“.
+- „Training beenden“ bzw. „Auswertung ansehen“ öffnet das Fenster `#tr-fenster` (`statistik/auswertung.js`), auch nach „Jetzt trainieren“ bei einem Leak. Vorher sprang die App direkt in die Statistik, dorthin führt jetzt ein Knopf.
+- Zwei Teile, bewusst getrennt: „Auswertung“ (Zahlen, Fazit, Tabelle je Muster mit Gegenproben) und „Fehlerspots“ (Fehler aus dem Training mit Tisch und Bewertung, darunter die echten Fehler aus dem normalen Spiel zu denselben Mustern).
+- `TRN.s[].sp` = je Entscheidung {ts, id, von, art, w}, w = Zeitstempel des Fehlers, dem der Spot ähnelt; behalten für die letzten 10 Trainings. Tischbilder nur im Speicher (`TRB`), nach Neustart mitgeschriebene Hand oder Angaben aus dem Verlauf.
+- Spots aus „Meine Fehler üben“ (`tr` beginnt mit `kz|`) zählen nicht mehr in die übrige Statistik (`F.kz` in `stPasst`, Filter „nicht mitzählen | nur diese“). In die Muster fließen sie weiter ein. „Alles“ beim Export enthält sie.
+  Die Zahlen über dem Tisch und „Je Street“ beginnen für das Training bei 0 (`trZahlenWeg`), danach stehen die alten wieder da (`trZahlenHer`).
+- Letzte Auswertung noch einmal öffnen: Statistik, Leaks, Karte „Muster in deinen Fehlern“.
+- Test: `tests/seite/training_auswertung.py`, dazu `konzept_postflop.py`.
+- **Andere Hände ansehen** (Wunsch: „dass man preflop andere Hände ansehen kann durch Klicken im Chart“): Klick auf eine Hand im Preflop-Chart unter der Bewertung zeigt Lösung, EV und Stufe jeder Aktion für diese Hand.
+  Gilt im Drill, in „Spielen“, im Review und im Turnier, auch in „Letzte Spots“. Code: `andere-hand.js`; `bwCash`/`bwIcm` rechnen mit denselben Funktionen wie die eigene Bewertung (`gradeMine`, `nd.judge`) und merken die Rechnung unter `data-bw`.
+  Vor dem Archivieren schließt `bwZu` das Feld. Test: `tests/seite/andere_hand.py`.
+
+### Neu in Version 166 (Training aus den eigenen Fehlern)
+Wunsch des Nutzers: „einen Algorithmus bauen der mir speziell(e) Spots baut basierend auf meinen Fehlern. Aber auf einer konzeptionellen Ebene“, „auch basiert auf den Karten, mit denen ich oft in ähnlichen Situationen Fehler mache“.
+- Start: Knopf „Meine Fehler üben“ im Drill (`#d-kz`) oder Karte „Muster in deinen Fehlern“ unter Statistik, Leaks (`kzKarte`). Läuft als Training (`SET.train.kz`), danach gelten die alten Einstellungen (`trVorher`).
+- `konzepte.js` ordnet jede Entscheidung bis zu 11 Themen mit je zwei Seiten zu (`Thema|0` = der vorsichtige Zug wäre richtig gewesen, `Thema|1` = der andere). Fehler zählen nur, wenn der gewählte Zug auf der falschen Seite lag.
+  Neuere Entscheidungen zählen mehr (0,94 je späterer Gelegenheit). `kzZiel` wählt das nächste Muster zufällig nach Fehlerquote (Beta-Verteilung) mal Verlust; etwa 30 % Gegenproben (andere Seite), etwa 10 % Themen mit wenig Daten.
+- Hand und Lage: `kzNah` misst, wie ähnlich ein Kandidat den Fehlern ist (Ränge, suited, Abstand; Position, Gegner, Stack, Board, Handstärke). Wiederholte Hände der letzten 10 Spots werden seltener.
+- Preflop kommen die Kandidaten aus den Charts (Turnier: ICM-Lösung). Alte Preflop-Fehler werden mit den heutigen Charts nachgerechnet; widersprechen sich Chart und EV, zählt der Fehler nicht und der Spot wird nicht geübt (`kzEinig`).
+- Ab dem Flop löst der Solver eine passende Lage einmal für alle Hände, erst danach wird die eigene Hand ausgesucht (`kzPost`). Passt das gesuchte Muster dort zu keiner Hand, kommt ein anderes Muster des Nutzers aus derselben Lage. Schon gespeicherte Flops werden mitbenutzt.
+  Bis der erste Spot fertig ist, gibt es Preflop-Spots. Im Browser ohne Programm nur Preflop.
+- Chip-EV und Turnier haben getrennte Muster und getrennte Übungen. Importierte Hände zählen nicht mit.
+- Neu im Verlauf: `eq` (Equity der Hand) bei Entscheidungen ab dem Flop, `tr` = `kz|Muster|Art`.
+- Tests: `tests/node/konzepte.js`, `tests/seite/konzept_drill.py`, `tests/programm/konzept_postflop.py`.
+
+### Neu in Version 165 (Charts kennen alle angebotenen Raise-Größen)
+Meldung des Nutzers: „manchmal sind die Charts nicht aktuell ich vermute wegen der raise option“ (QQ am BB gegen LJ, 30 bb: Chart All-in 100 %, laut EV aber kleine 3-Bet 2,5 bb besser).
+- **Ursache:** Seit es die kleine 3-Bet bei 15 bis 39 bb als Knopf gibt, stand sie nur in der EV-Zeile (`evSmall3`), das Chart (`solveReshove`) kannte nur All-in, Call, Fold.
+- **`kleinDrei(o, h, os, t3)`** (`population.js`) ersetzt `s3Cont`/`evSmall3`: kleines Gleichgewicht mit Fold, Call, kleiner 3-Bet, All-in gegen Fold, Call, All-in des Eröffners (100 Durchgänge, etwa 0,1 s, zwischengespeichert). `offenKurz` liefert das Chart.
+  Näherung mit denselben Annahmen wie bisher. Der Eröffner kann die kleine 3-Bet jetzt auch callen (3-Bet-Pot ab dem Flop).
+- **Chart-Objekt:** `sp.r` = alle Raises, `sp.k` = davon der kleine, `sp.kl` = seine Aktion (`raise3`/`raise5`). Ebenso `fr.k` in der Bewertung. Statistik und Verlauf sehen weiter nur den gesamten Raise-Anteil.
+- **5-Bet ab 57 bb:** `fuenfSpot` nimmt den Anteil aus `fuenfBet` ins Chart. Gegen die Population bleibt das alte Chart (`sp.basis`, `ext.k5`).
+- **Eröffnen mit 15 bis 24 bb:** Drill, Spielen und Review zeigen das gemischte Chart mit All-in-Anteil wie der Tab „Charts“ (`ext.mix`, `zeigSpot`).
+- Entfallen: `ext.r3`, `small3`, `s3eq` (kleine 3-Bet pauschal gleich gut wie All-in, wenn dahinter tiefe Stacks sitzen).
+- Legende und Balken: All-in ist immer violett, auch „Raise auf 30 bb (LJ All-in)“ (`rlFarbe`).
+- **Widerspruch Chart und EV:** `res.wid`, wenn das EV-Modell eine Aktion mehr als 0,35 bb vor allem sieht, was das Chart spielt; `evLine` schreibt es dazu. Anlass: J8s am CO gegen 3-Bet vom BB, 150 bb (Chart Fold, EV Call +1,63).
+  Häufig gegen 3-Bets ab 75 bb (22 bis 26 % der Hände, nach Kombos), sonst meist unter 10 %. Die Charts dort sind nicht neu gerechnet.
+  Nachgemessen mit `messen.cpp` (J8s in der Call-Range des CO, 24 Flops, 40 Iterationen, 3 bis 4 % Exploitability): Call +0,7 bb statt +1,63, Realisierung 1,05 statt 1,34. Die vier Viertel der Flops streuen aber von −2,6 bis +9,8 bb,
+  für eine Entscheidung zwischen Fold und Call reicht das nicht. Für neue Charts gegen 3-Bets bräuchte es deutlich mehr Flops je Spot oder die eigenen Preflop-Lösungen des Nutzers.
+- Gegenprobe zu QQ mit dem Preflop-Rechner (6 Spieler, 30 bb, angepasst auf Open 2 und 3-Bet 6/7 plus All-in, nur 44 Mio. Hände): BB gegen CO und BTN 3-bettet QQ dort zu 99 bis 100 % klein.
+- Unverändert: `solveReshove`, `baseOpen`, `vsOpenSpot`, `vs3betSpot`, `vs4Spot`, also auch Bibliothek und gespeicherte Flops. Unter 15 bb bleibt das Chart reines Push/Fold.
+- Test: `tests/seite/chart_kleine_raises.py`.
+
+### Neu in Version 164 (Knopf „Flops rechnen“)
+Wunsch des Nutzers: „einen button hinzufügen der Flops mit den momentanen einstellungen rechnet und speichert, turns und rivers werden on the fly berechnet“.
+- „Drill einstellen“, Abschnitt „Flops vorrechnen“ (nur PC mit Solver): 50, 100, 250 oder 500 Flops zur jetzigen Auswahl. Code: `web/js/app/flops-rechnen.js`.
+  Eine Bestellung (`SET.flopA`) merkt sich ihre Auswahl, läuft nach Neustart weiter, mehrere nacheinander. Solange eine offen ist, ruhen die 1000 Turnier-Flops und der Aufbau der Bibliothek.
+- Gerechnet wird mit denselben drei Bahnen wie bei den Turnier-Flops (`icmFlopBahn(weiter, Quelle)`), Lösung für alle Hände. Chip-EV: `sett` = `cashflop|FLV|LIBV|RAISEMENU`, `gen` = {m, D};
+  D enthält alle Karten, `drillPost(…, {fest: D, alle: {q, t, pop}})` spielt sie ab. Genauigkeit, Rechenzeit und Population-Exploits gelten wie eingestellt (`evGA` = EV gegen GTO je Hand).
+  Turnier: in `ICMF.list` mit `m.w = 1`, zählt nicht zu den 1000.
+- Drill am Flop: zuerst gespeicherte Flops (`flopDrill`), die seltensten zuerst, jedes Mal andere eigene Hand, neuer Turn und River (`flopNeueKarten`), neue Gegnerhand aus seiner Range (`neueGegnerhand`).
+- Turnier-Drill kann Hände jetzt auch zu Ende spielen (`ICMS().full`, Feld „Nach dem Flop weiterspielen“); Chip-EV nutzt dafür `SET.L.d.full`. Beim ersten Druck auf den Knopf wird es eingeschaltet.
+- 3-Wege-Pots gehen nicht: Ihre Lösungen kann das Programm nicht speichern.
+- Test: `tests/programm/flops_rechnen.py`.
+
+### Neu in Version 163 (normaler Raise nach Bet, Raise und Re-Raise)
+Rückmeldung des Nutzers zu einem Flop (BB bettet 2, du raist auf 5, BB auf 12,5 bei 165 bb effektiv): „wtf kein raise das hatte ich schon so häufig“. Es gab nur All-in.
+- `raiseSteps` bietet ab zwei Raises auf einer Street 2,5× und Pot (nach dem Call) an, höchstens den halben Stack, dazu All-in. Gilt für dich, den Gegner, Turnier und Review.
+  Keine Drill-Startspots betroffen (dort gab es höchstens eine Bet), deshalb bleiben Bibliothek und Turnier-Flops gültig: `RAISEMENU` und `ICMFV` unverändert.
+- Solver-Baum: Steht die Wurzel schon gegen einen Raise, kann der andere auf den nächsten Raise auch All-in gehen (`solver_tree.cpp`, Browser-Solver ebenso). Vorher nur Fold oder Call, das hätte Re-Raises zu gut gemacht.
+- Gemessen auf 4 Prozessorkernen, Spot des Nutzers mit angenommenen Ranges: Flop 2,9 auf 7,7 s, Turn 0,1 auf 0,3 s, River gleich.
+- Test: `tests/programm/raise_groessen.py`.
+
+### Neu in Version 162 (Range des Gegners in ganzen Händen bei Chip-EV)
+Meldung des Nutzers: „die Range des gegner Fehlt auf allen streets zumindest bei chip ev“.
+- Ursache: `playHand` (`spielen.js`) gab `postflop()` kein `onRange` mit und zeigte auch preflop nichts. Betroffen waren alle Hände, die preflop beginnen und weiterlaufen
+  („Hand zu Ende spielen“, „Realistisch“) und „Spielen“ als Cash Game (nur schmale Bildschirme und Handy). Einzelne Spots, Postflop-Spots und Turnier hatten die Range.
+- `pre()` zeigt jetzt die Range aus `ext.opp` (`opp(v, r, Text)`), `post()` gibt `onRange` mit. Text ab dem Flop für alle in `oppPostHTML` (`gegner-range.js`). Gezeigt werden dieselben Ranges, mit denen gerechnet wird.
+- „Bewertung erst am Ende der Hand“: `auswertung()` liefert zusätzlich `chart`. In der Chart-Spalte steht die Range zu jeder Entscheidung, die letzte aufgeklappt (`.oppalle`), auch in „Letzte Spots“. Der eingeklappte Punkt „Chart und Range“ in der Bewertung entfällt.
+- Automatisch gespielte Züge zeigen die Range auch. Nebenbei behoben: Ihr Text überschrieb am Ende der Hand die Bewertung der Entscheidung davor, und sie zählten bei „x von y Entscheidungen richtig“ mit.
+- Test: `tests/seite/gegner_range_hand.py`.
+
+### Neu in Version 161 (Genauigkeit im Turnier auf der Karte prüfen)
+- Im Turnier (ICM) holte jede Genauigkeitsprüfung die ganze Lösung von der Karte und rechnete die eigenen Werte auf dem Prozessor (`profileValue`). Jetzt macht das der Shader `mean.comp`.
+- Gemessen auf der RTX 4070 Laptop mit Version 157, 8 Rechnungen, 262 s: Karte 27 % der Zeit unter 10 % Auslastung. Mitten in der Rechnung 26,7 s (22 Prüfungen, je 1,2 s),
+  vor dem Start 25,9 s, am Ende 12,0 s, am Anfang 7,0 s. Version 159 betrifft vor allem Start und Ende, diese hier die Mitte.
+- Lange Flops enden am Zeitbudget (37,5 s), nicht am Ziel. Dort bringt die gesparte Zeit mehr Durchgänge, also genauere Lösungen, keine kürzere Rechnung.
+- Gleiche Zahl an Durchgängen: Strategie und EV gleich, der Abstand zu GTO weicht erst ab der fünften Stelle ab. `ICMFV` bleibt.
+
+### Neu in Version 160 (ältere Fehler im Export nachvollziehbar)
+Rückmeldung des Nutzers zum Fehler-Export: „damit kann man die hände nicht nachvollziehen“. Alle 42 Fehler waren von vor Version 156 und standen nur als Kurzzeile da.
+- `feAlt` (`fehler-export.js`) stellt ältere Hände aus dem Verlauf nach: alle Entscheidungen mit derselben Kennung `i` (auch die guten) der Reihe nach, davor die Züge, die sich aus Spot-Art und Gegner ergeben (`feDavor`).
+  Raise-Größen nur bei Cash ab 40 bb, dort sind sie fest. Mit den mitgeschriebenen Händen verglichen: 799 von 806 Größen gleich, der Rest war die 5-Bet und steht jetzt ohne Größe da.
+  Der Pot ist Verlust geteilt durch Verlust in Pots (`l / lp`), also nur bei Zügen mit Verlust bekannt.
+- Board, Farben der Karten, Bet-Größen des Gegners und der Ausgang wurden vor 156 nie gespeichert. Auch die Spot-Bibliothek hilft nicht: Die Startwerte gespielter Drill-Spots (`PREF.q`) werden nicht behalten.
+- Leere Auswahl (z. B. „Import“ ohne importierte Hände): Knöpfe führen zu den Bereichen mit Entscheidungen (`stWoanders`). Anlass: „ich sehe die fehler hände nicht mehr in der Übersicht“.
+- Der Kopf der Datei und das Export-Fenster sagen, wie viele Hände vollständig sind.
+
+### Neu in Version 159 (Grafikkarte zwischen den Flops besser auslasten)
+Wunsch des Nutzers: Die GPU-Nutzung schwankt zwischen 0 und 100 %, die 1000 Turnier-Flops sollen schneller fertig werden.
+- Ursache: Die Karte stand still, während der Prozessor das Ergebnis auswertete, die Seite prüfte und speicherte und der nächste Baum entstand.
+- `jobs.cpp`: ein dauerhafter Neben-Thread (`aside`). Er baut den Baum der nächsten Vorausrechnung (`upcoming`, `Job::tree`, höchstens einer auf Vorrat, nur bis `pauseMb()`)
+  und schließt Vorausrechnungen von der Karte ab (`finishAside`). Dringende Rechnungen schließt weiter der Solver-Thread selbst ab. Kein kurzlebiger Thread, wegen OpenMP unter MinGW.
+- `flops.js`: drei Flops sind gleichzeitig in Auftrag (`ICMF_BAHNEN`). `pickNext()` nimmt den Vorrat für den Drill vor den Turnier-Flops.
+- Rechnung und `ICMFV` unverändert, fertige Flops bleiben gültig. Sechs Flops alt gegen neu bei fester Zahl an Durchgängen: Byte für Byte gleich.
+- Gemessen mit simulierter Karte auf 4 Kernen, sechs Flops: Pausen zusammen 5,35 auf 1,83 s. Der Rest ist das Hochladen. Auf der echten Karte noch nicht gemessen.
+
+### Neu in Version 158 (Eigenes Turnier während der Rechnung ändern)
+Frage des Nutzers: „warum 8 spieler ich habe 6 eingestellt ist das ein fehler?“. Die Rechnung lief noch mit 144 Startern, ohne es zu sagen.
+- **Fenster**: Weicht das Formular vom gerechneten Turnier ab (`turAnders`), nennt die Statuszeile die alten Werte (`turAlt`). Während der Rechnung wird der Hauptknopf zu „Neu rechnen“, „Anhalten“ steht daneben (`#t-halt`).
+- **Stand `T.v`**: Neue Preise, Starter oder ein neuer Durchschnitt geben dem Turnier eine neue Kennung, die Situationen heißen `e1-<v>:9-1` (ohne `v` wie bisher `e1:9-1`). Dadurch verfallen vorbereitete Spots (`ICMP_Q`), der laufende Tisch im Tab „ICM“ und Turnier-Flops der alten Tische, und die Statistik ordnet alte Hände keinen neuen Tischen zu.
+- **Auswahl**: War das Turnier ausgewählt („Nur dieses Turnier spielen“), merkt `ICMS().pvW` das, bis die erste neue Situation fertig ist. Dann wird bei offenem Fenster auch neu ausgeteilt (`TR.geben`).
+- Test: `tests/seite/turnier_eingabe.py` erweitert.
+
+### Neu in Version 157 (Fenster „Eigenes Turnier“ überarbeitet)
+Rückmeldung des Nutzers: „der eigenes turnier Button braucht noch viel Arbeit der verschwindet immer so schnell speichert nichts und man muss die plätze so in das text feld eintragen ganz nervig“.
+- **Knopf**: stand unter der Auszahlung (`icmPay`) und rutschte nach jeder Entscheidung unter die Auflösung. Jetzt fest oben in der rechten Spalte: im Drill in `#d-game`, im Tab „ICM“ in `#p-tur` (`#p-game` ist dort ausgeblendet), sonst unsichtbar. Wer Knöpfe in `#d-game` sucht, nimmt `[data-g]`, nicht `.chip`.
+- **Fenster**: Ein Klick daneben schließt `#t-set` nicht mehr (`einstellungen.js`), nur „Fertig“ und Esc.
+- **Speichern**: Jede Eingabe landet nach 250 ms als Entwurf in `pokertrainer-turnier-entwurf` (`TENT`, je Turnier Texte statt Zahlen, auch unfertig oder falsch). `TF.f` ist der offene Entwurf. Ins Turnier (`TUR`) kommt er erst mit „Preflop rechnen“ oder „Tisch hinzufügen“ (`turUebernehmen`), bis dahin gelten die alten Charts. „Änderungen verwerfen“ löscht den Entwurf. Neue Turniere stehen sofort in der Liste (gestrichelt) und bekommen ihre Kennung schon als Entwurf.
+- **Preise**: ein Feld je Platz (`turPreisFelder`), am Ende immer ein leeres. Enter geht weiter, Rücktaste im leeren Feld entfernt den Platz, eine eingefügte Liste wird verteilt (`turPreise`, liest auch weiter `turnier.txt`). „Mehrere Plätze mit gleichem Preis“ = Gruppe `[Plätze, Text]`; Turniere mit mehr als 18 Plätzen erscheinen gleich so. „Vorlage übernehmen“ nimmt Preise und Starter aus `ICMD.pays`.
+- Tests: `tests/seite/turnier_eingabe.py` (neu), `icm_turnier` und `programm/eigenes_turnier` angepasst.
+
+### Neu in Version 156 (Statistik und Fehler exportieren, Seite geprüft)
+Wunsch des Nutzers: „kannst du die Statistiken exportierbar machen und die einmal testen auf Verständlichkeit und Farbschema und nutzen“.
+- **Export:** Knopf „Export“ oben in der Statistik (`stExport`, `stExSpeichern` in `seite.js`), Umfang „Aktuelle Auswahl“ (Filter gelten) oder „Alles“. `statistik/export.js` baut die Blätter
+  (Info, Übersicht, Kennzahlen, Leaks, Verlauf je Tag, Hand-Matrix, Züge) und schreibt die .xlsx selbst (ZIP mit `CompressionStream`, ohne Bibliothek), dazu CSV der Züge (Semikolon, Dezimalkomma, BOM).
+  Gerechnet wird mit denselben Funktionen wie die Seite. Jede Zeile gehört zu genau einer Kombination aus Ursprung und Rechnung, bb und Buy-ins haben eigene Spalten. Ohne Vergleich bleiben Felder leer.
+- **`dateiSpeichern`** (`basis.js`): Browser als Download, Android über `PTAndroid.saveFile` und den Speichern-Dialog (`MainActivity`), weil das WebView keine Downloads kennt. Das ICM-Prüfprotokoll nutzt es auch.
+- **Handy:** Hinweise (`data-tip`) gingen beim Antippen nie auf, der Fokus schloss sie sofort. Jetzt zeigt Antippen den Hinweis, noch einmal schließt ihn. Tabellen sind schmaler, die Zeilennamen bleiben beim Schieben stehen.
+- **Farben:** dunkel waren der Punkt „Du“ (Kontrast 1,75 zur Spur, jetzt `--st-ich`) und Violett für All-in (1,97) kaum zu sehen. „Wo genau?“ zeigte schwache Gruppen grau statt rot (`.stv.bad` fehlte).
+  Gewinn und Verlust ist grau statt grün, weil Kartenglück. In „Hände“ ist die Bewertung rund und die Aktion eckig, beide nutzen Rot und Grün.
+- **Texte:** Qualität mit Wort (gut, mittel, schwach), „durch Zufall“ statt „Glück“, „je kräftiger das Rot“ statt „je dunkler“ (im dunklen Schema falsch), Legende bei den Handgruppen, leere Spalte „Ergebnis“ fällt weg.
+- **Alle Fehler mit Hand History** (Wunsch: „kannst du die Fehler auch exportierbar machen alle zusamennen die ganze hand history“): dritter Knopf im Export, eine Textdatei (`statistik/fehler-export.js`).
+  `handverlauf.js` schreibt jede Trainer-Hand mit (`hvStand` in `renderTable`, `hvWahl` in `ask`, `hvBewertung` in `pushLog`, `hvLoesung` vor `logPost`) und `hvBauen` macht aus den Tischständen die Züge.
+  Gespeichert werden nur Hände mit Fehler oder Patzer (q ≥ 3, `gs` vorhanden, nicht `X`), 100 je Schlüssel `pokertrainer-hh1`, `-hh2` … Zu älteren Fehlern gibt es keinen Verlauf, sie stehen als Kurzzeile am Ende.
+  Importierte Hände kommen vollständig aus dem Review; Turnierhände sind dort mit Chip-EV bewertet und so gekennzeichnet. Zurücksetzen löscht die mitgeschriebenen Hände.
+- **Hand-Kennung:** Spielen und Drill teilen sich `HAND`. War beides offen, bekam eine Entscheidung die Kennung der Hand im anderen Bereich. `hvWahl` setzt jetzt die richtige.
+- Test: `tests/node/export.js`, `tests/node/fehler_export.js`, `tests/seite/fehler_verlauf.py` (spielt zufällige Hände, Züge müssen zum Pot passen), `tests/seite/statistik.py` erweitert. Der Speichern-Dialog in der Android-App ist gebaut, aber nicht auf einem Gerät getestet.
+
+### Neu in Version 155 (mehr Raise-Größen ab dem Flop, „Letzte Spots“ aufgeteilt)
+Frage des Nutzers zu einem Flop-Spot gegen eine Bet (Fold, Call, Raise auf 10 oder 16 bb): „bet sizings sind nicht gut, nur 4??“.
+- **`raiseMenu`** (`postflop-optionen.js`): gegen eine Bet zu 2,5× und 4× auch ein Raise in Höhe des Pots und des 1¾-fachen Pots (nach dem Call), wenn er sich um mindestens
+  ein Viertel von den anderen unterscheidet und höchstens 70 % des Stacks kostet; All-in immer. Flop, Turn und River, du und der Gegner. Handy am Flop: nur der größte davon.
+- **Turnier (ICM):** Turn und River neu, der Flop behält `raiseSteps`, sonst passen die 1000 vorausgerechneten Flops nicht mehr. Wer das ändert, muss `ICMFV` erhöhen und alle neu rechnen.
+- **Review** nutzt weiter `raiseSteps` (dazu deine echte Größe), sonst müssten alle alten Hände neu gerechnet werden.
+- **Bibliothek:** Spots von früher (`gen.menue` fehlt) werden mit der alten Auswahl nachgestellt und ausgesucht (`altMenue`). Stehst du gegen eine Bet, wird danach mit allen Größen neu gerechnet, während du nachdenkst.
+  `RAISEMENU` steckt in `prefKey`: Der Vorrat wird nach dem Update einmal neu geholt. Lösungen in der Datenbank bleiben unverändert.
+- **`spotLangweilig`** zählt die Zusatz-Größen (`extra`) nicht als Fehler, sonst wäre wegen des tiefen All-ins fast jeder Spot „lehrreich“.
+- Gemessen auf 4 Prozessorkernen: Turn 0,7 auf 0,9 bis 1,8 s, River gleich. Am Flop gleiche Zeit (Budget), dafür ungenauer: Abstand zu GTO 2,6 auf 3,0 % und 5,4 auf 9,6 % vom Pot. Auf der Grafikkarte nicht gemessen.
+- Test: `tests/programm/raise_groessen.py`.
+- **Letzte Spots:** Eine Hand, die vor dem Flop beginnt und weitergespielt wird, bekommt zwei Felder (Preflop, Postflop), jedes mit der Bewertung seiner eigenen Entscheidungen (Wunsch des Nutzers).
+  `decGrab` merkt Bewertung und Chart je Entscheidung in `snap.dec`, `decTeile` trennt nach Board, `start` ist der Schritt, zu dem ein Klick springt (schlechteste Entscheidung der Gruppe).
+  Im Rückblick während einer verdeckten Hand ist die Bewertung des alten Spots jetzt sichtbar (Klasse `rueck`). Test: `tests/seite/letzte_spots_teilen.py`.
+
+### Neu in Version 154 (Tab „Charts“: Größe des Open-Raise, SB-Limp)
+Wünsche des Nutzers: „kannst du bei den charts auch das betsising einstellen aber nur von den open raises“ und „es fehlt noch sb limt gegen bb“.
+- **Größe des Open-Raise** (`#c-op`, `SET.chOpen`): 2 / 2,2 / 2,5 / 3 / 4 bb, bei 15 bis 39 bb 2 / 2,2 / 2,5 / 3 bb, SB immer 0,5 bb mehr. Nur im Tab „Charts“ und nur Cash:
+  `mitOpen(größe, f)` setzt `OPENZ` für die Dauer eines Aufrufs, alle anderen Bereiche rechnen mit 0 = Standard. Wer Charts zwischenspeichert, braucht `OPENZ` im Schlüssel.
+- Daten `web/data/preflop-open.json` (`PRE_OPEN`): `tief[Größe][Stack]` wie `preflop-charts.json`, aber nur für 9 Spieler (kleinere Tische sind dessen hintere Positionen, geprüft), `kurz[Größe]` nur Open-Ranges.
+  Die Standardgröße steht weiter in `preflop-charts.json` und ist unverändert. Kein `node`-EV für andere Größen (`geo()` kennt nur den Standard).
+- Breite je Größe: Verhältnis aus dem Preflop-Rechner, angewandt in `aufBreite` (modell.js).
+- Turnier: Größen fest, sie stehen jetzt im Text beim Eröffnen.
+- **SB-Limp** (`limpCharts`, `web/data/sb-limp.json`): SB eröffnet mit Limp-Möglichkeit, BB gegen Limp, SB gegen Raise bzw. All-in des BB. 15 bis 200 bb, All-in neben dem Raise bis 40 bb. Unabhängig vom Chart „Open-Raise“, dort bleibt der SB bei Raise oder Fold.
+  Im Turnier gab es das schon unter „Gegen Open“ (SB limpt).
+- Test: `tests/seite/chart_groessen.py`.
+
+### Neu in Version 153 (ICM-Tische neu gerechnet, knappe Hände markiert)
+Frage des Nutzers zu einem Chart, in dem 44 und 55 All-in gehen, 66 und 77 folden: „und wtf ist das?“. Der Unterschied lag unter 0,06 bb (Blocker: HJ raist 66/77 und foldet sie auf das All-in), das Chart zeigte aber ein klares Ja oder Nein.
+- **Knappe Hände:** `icmKnapp` (Grenze `ICM_KNAPP` 0,05 bb) setzt im Turnier-Chart einen Punkt in die Ecke, wenn die zwei besten Aktionen der Lösung fast gleich gut sind (ergänzte Aktionen zählen nicht).
+- **Range des Gegners:** `icmOppStatt` zeigt in Lila, womit er stattdessen direkt All-in geht (bzw. in Rot, womit er nur raist, wenn er All-in ist). Vorher sah die Range löchrig aus (KQs fehlte). Diese Hände zählen nicht zu den Kombos.
+- **Gecallte Raises und Limps:** Bei ICM ab dem Flop bekam der Eröffner gegen den BB im Schnitt 0,125 bb zu wenig, der BB 0,095 bb zu viel (Weglassprobe, ohne Satellites). `icmPress(…, rolle)` nutzt dafür eigene Werte `druck.call` mit Rollen-Glied (`tabelle_icm.py`); 3-Bet-Pots behalten die gemeinsamen, dort wurde es mit dem Glied schlechter.
+- **Aufwach-Risiko:** `icmWach` begrenzt die festen 3 % je Spieler dahinter (`ICM_WAKE`, gegen Raise und Call `ICM_SQ`) auf die Häufigkeit, mit der dieser Spieler in der Lösung selbst callt bzw. 3-bettet. In Satellites callten Short Stacks dadurch zu selten (sa37: LJ mit 4 bb 3,5 statt 6,6 %). Beim Lösen zählt das Mittel über die Durchgänge (`tr.mittel`).
+- Alle 258 Situationen und die 208 Tische des Nutzers sind damit neu gerechnet (5000 bis 20000 Durchgänge, auf seinem PC, 65 Minuten). Stacks und Auszahlungen unverändert. Im Mittel ändert sich eine Eröffnungsrange um knapp 1 Prozentpunkt; Heads-up bleibt gleich, weil es dort keinen ICM-Druck gibt.
+- Nicht geändert, aber geprüft: mehr Bet-Größen bei der Flop-Messung ändern den Wert um weniger als 0,05 bb (2 Spots). Satellites nicht in Mittelwerte über All-in-Häufigkeiten mischen, dort ist All-in fast immer normal.
+- Test: `tests/seite/icm_knapp.py`.
+
+### Neu in Version 152
+
+- **Turnier, gegen ein All-in:** Neben Fold und Call gibt es jetzt All-in und, wenn er höchstens den halben Stack kostet, auch Raise, sobald hinter dir noch jemand mit mehr Chips als der Einsatz sitzt. Der Baum (`icmTree`) und die gespeicherten Lösungen sind unverändert. `icmIso` in `icm/engine.js` löst beim Austeilen ein kleines Spiel mit den Spielern dahinter; EV = Call der Lösung + Unterschied zwischen Einsatz und Call in diesem Spiel. Angezeigt als Näherung, nie Maßstab für den EV-Verlust. Mit simulierten Händen geprüft: Einsatz und Call lagen je bis etwa 0,4 bb daneben, meist gleich gerichtet.
+- Beim Weiterspielen folden die Spieler dahinter wie bisher immer (höchstens ein Spieler antwortet).
+
+### Neu in Version 151 (1000 Turnier-Flops vorausrechnen)
+- **Turnier-Flops** (`web/js/app/icm/flops.js`): Das PC-Programm rechnet im Hintergrund 1.000 Flops (wählbar 2.000, 5.000) für den Drill „Turnier (ICM)“ vor.
+  Läuft nach dem Start von selbst (`SET.icmF`), Anhalten und Stand unter „Drill einstellen“. Es sind Vorausrechnungen: Der aktuelle Spot hat Vorrang, der Vorrat
+  zur gerade gewählten Auswahl kommt zuerst; der Aufbau der Cash-Bibliothek ruht so lange.
+- **Auswahl** (`icmFlopPlan`): kein fester Plan. Aus zehn Austeilungen gewinnt die, deren Merkmale bisher am meisten fehlen (Turnier, Phase, effektiver Stack, Pot-Art,
+  Positionen, Stack-Rang, in Position oder nicht, Lage, Höhe, Farben und Form des Flops; Gewichte in `ICMF_W`, eigene Turniere zählen dreifach). Kein Board doppelt,
+  auch nicht mit vertauschten Farben. Deshalb ist Anhalten, Fortsetzen und Vergrößern jederzeit möglich.
+- **Lösung für alle Hände**: Anfrage `all: true` ohne `hero`; das Ergebnis enthält `evA`, `evCA`, `foldA`, `eqCA` je Aktion und Hand (`addAllHands` in `solve_hu.cpp`).
+  Rechenzeit und Genauigkeit sind dabei fest, damit eine geänderte Einstellung die Flops nicht wertlos macht. Der Drill zieht je Flop eine lehrreiche Hand (`spotLangweilig`).
+- **Speicher**: `spot_lib` mit `sett = icmflop|1`, `gen = {m: Merkmale, D: Austeilung}`, Lösung in `solve_cache` (rund 30–100 KB je Flop). Neu `/api/lib/flops` und `/api/lib/get`.
+  `m.fp` ist ein Kennzeichen der Preflop-Lösung: Wird ein Tisch neu gerechnet, zählen seine Flops nicht mehr und werden ersetzt. Ändert sich die Postflop-Rechnung
+  oder das Menü der Bet-Größen, `ICMFV` erhöhen.
+- Solange Turnier-Flops rechnen, schiebt das Programm den Ruhezustand von Windows hinaus (`SetThreadExecutionState`).
+- Mitgeliefert ist jetzt das auf dem PC gerechnete Turnier des Nutzers mit 144 Spielern und 208 Tischen (vorher 26 Tische mit 200 Spielern).
+- Test: `tests/programm/turnier_flops.py`.
+
+### Neu in Version 150 (Raise auch gegen Raise, 3-Bet und 4-Bet)
+Der Nutzer saß gegen eine 4-Bet (18 bb, effektiv 120 bb) und fragte: „wo ist die raise option“. Regel jetzt überall: Raise steht neben dem All-in, sobald er erlaubt ist (Mindest-Raise) und höchstens den halben effektiven Stack kostet. Darunter ist er praktisch das All-in.
+- **Cash, 5-Bet:** Aktion `raise5` auf das 2,2-Fache (40 bb bzw. 51 bb), höchstens den halben Stack (`klein5`); ab 57 bb effektiv, mit 3-Bet aus den Blinds ab 72 bb. EV und Antwort des 4-Bettors aus `fuenfBet` (kleines Gleichgewicht auf Basis von `evNode`, Näherung). Maßstab bleibt das Chart, das dort nur Fold, Call und All-in kennt.
+- **Cash, 3-Bet bei 15 bis 39 bb:** immer wählbar, die Größe ist auf den halben Stack begrenzt (`klein3`).
+- **ICM, 3-Bet:** fehlte unter 20 bb und wo sie über 40 % des Stacks kostet. `icmZusatzDrei` löst sie bei fester Eröffnungs-Range (400 Durchgänge, etwa 0,2 s; gegen Situationen mit bekannter 3-Bet: Abweichung mit 150 Durchgängen 0,29 bb im Median, mit 600 0,04 bb).
+- **ICM, kleine 4-Bet (Aktion `Q`):** `icmZusatzVier` auf das 2,3-Fache. Sie steht nicht im Baum, Werte und Antworten liegen in `X.vier`, `icmVierWerte` hängt sie nach jedem Durchgang an. Dein Spot gegen das All-in danach hat den Schlüssel `W…`. Der Call der 4-Bet nutzt die Anteile aus 3-Bet-Pots, eigene Messungen gibt es dafür nicht.
+- Weiter ohne Raise: gegen ein All-in, wenn hinter dir niemand mehr sitzt. Gegen ein ICM-4-Bet-All-in gibt es nur Call oder Fold.
+- Test: `tests/seite/preflop_knoepfe.py` erweitert.
+- **Position des Gegners im Drill, Chip-EV** (Wunsch des Nutzers; bisher nur bei ICM): Auswahl `#d-vpos` unter „Deine Position“, gespeichert als `SET.dsel.vpos`, -1 = alle, gelesen über `drillVf()`. `vposUI()` sperrt unmögliche Paarungen und setzt einen nicht mehr passenden Gegner auf „Alle“.
+  - Open-Raise mit gewähltem Gegner nur im Small Blind gegen den Big Blind (wie bei ICM). Bei „Preflop realistisch“ folden alle außer dem gewählten Gegner.
+  - Ab dem Flop: `potPair` (ohne Gegner; Reihenfolge der Zufallszahlen nie ändern, sonst passt die Bibliothek nicht mehr) und `potPairVs` (alle Paarungen, auch z. B. BTN callt CO). `srpStack` hebt kurze Stacks an, wenn die Paarung dort keine Calls hat (SB gegen CO/BTN bei 20 bb). 3-Wege: der Gewählte ist einer der beiden Gegner.
+  - Bibliothek: Der Gegner steht nicht in der Datenbank, `libGegner` leitet ihn aus dem Startwert ab. Neue Adresse `/api/lib/list`, `/api/lib/pick` nimmt `id`. Vor dem Anzeigen prüft `ctx.passt` den Gegner (Ergebnis `andere` = nächster Spot).
+  - Tests: `tests/seite/gegner_position.py`, `tests/programm/bibliothek_gegner.py`.
+
+### Neu in Version 149 (Limp raus, Raise und All-in immer zur Wahl)
+Wunsch des Nutzers: „kannst du preflop die limp option rausnehmen und stattdessen immer die All in option und den Preflop raise anzeigen außer vielleicht im small blind, aber das kannst du entscheiden, wie wichtig limpen da ist.“
+- **Cash (Drill, ganze Hand):** kein Limp mehr, auch nicht im Small Blind, denn dafür gibt es keine Lösung (Charts: Raise oder Fold). `heroLimps` ist weg. Review bewertet importierte Limps wie bisher.
+- **Turnier (ICM):** Limp bleibt im Small Blind. Die Lösungen limpen dort im Schnitt mit 14 % der Hände bei 8–15 bb, 36 % bei 15–25 bb, 71 % bei 25–40 bb, heads-up 80–97 %. Andere Positionen limpen im Baum ohnehin nicht.
+- **Kleiner Raise unter 15 bb (Cash):** Aktion `raise2` (2 bb, SB 2,5 bb) neben dem All-in, wenn der effektive Stack mindestens doppelt so groß ist (`kleinOpen`). EV aus `evRfiShort(p, os)`, also demselben Modell wie bei 15–39 bb (`ext.k2`). Er ist nie „Bester Zug“, denn die Lösung bleibt Push-or-Fold. Danach geht die Hand mit `solveReshove` weiter (`klein` in `playHand`).
+- **Fehlende Aktionen bei ICM:** `icmFehlt`/`icmErweitern` ergänzen beim Anzeigen All-in über 25 bb (Eröffnen) und über 40 bb (gegen Raise) sowie den Raise unter 8 bb. Häufigkeit 0, EV aus einem kleinen Gleichgewicht: Die Gegner stellen sich auf die Hände ein,
+  für die diese Aktion besser wäre als die beste der Lösung. Vergleich an gut 150 Situationen, in denen das All-in schon in der Lösung steht: Abweichung im Median 0,003 bb, 90 % der knappen Hände unter 0,04 bb; beim Raise 0,07 und rund 0,2 bb.
+  Kostet beim ersten Anzeigen einer Situation etwa 0,1 s. Ergänzte Aktionen (`X.zus`) zählen nicht als Maßstab für den EV-Verlust; `protokoll_pruefen.js` überspringt sie. Die mitgelieferten Lösungen sind unverändert.
+- **Freizeit-Tisch:** kein Limp als Erster, außer „Komplettieren“ im Small Blind. „Mitlimpen“ hinter Limpern bleibt.
+- Test: `tests/seite/preflop_knoepfe.py`.
+- **„Letzte Spots“ im Drill nach Chip-EV und ICM getrennt** (Wunsch des Nutzers): Einträge in `ARCH` tragen `icm`, `stripUI('d')` zeigt nur die gewählte Spielart, je Spielart und Street-Gruppe bleiben 16 Spots (`ARCHMAX_D` entfällt). Bei ICM erscheint die Reihe Postflop, sobald Flop, Turn oder River gewählt oder gespielt sind; vorher war sie immer ausgeblendet. Test: `tests/seite/letzte_spots.py`.
+
+### Neu in Version 148 (neun Stack-Bereiche)
+- **Wunsch:** den eigenen Stack bei „Zufällige Stack-Größe“ feiner einstellen, neun Stufen bis 200 bb, bei wenig bb enger. Ersetzt Short/Mid/Big. Bereiche und Größen stehen in `HSB` (`basis.js`); 15 bb ist die Push/Fold-Grenze.
+- **Umstellung:** `hsNeu` übersetzt gespeicherte `s`/`m`/`b` in die neuen Bereiche. 125–200 bb ist erst an, wenn der Nutzer es wählt.
+- **Gegner:** `oppStack(hero)`: weiter bis 100 bb, aber bei über 100 bb eigenem Stack ist etwa jeder zweite Gegner auch so tief. Sonst wäre der effektive Stack nie über 100 bb.
+- **Postflop-Drill:** Der effektive Stack kommt jetzt direkt aus dem gewählten Bereich (`postStack`, mindestens 20 bb), vorher war er das Minimum mit einem zufälligen Gegner-Stack. Die Spot-Bibliothek filtert danach (`e0` in `libFilter`, `Filter::ranges` in `library.cpp`); vorher kamen von dort Spots mit beliebigem Stack.
+- **Statistik, RFI statt PFR:** Unter „Dein Stil vor dem Flop“ steht statt PFR jetzt RFI (Raise, wenn alle vor dir gefoldet haben, `S.rfi` in `stHud`), direkt darunter 3-Bet. „Üben“ in der Statistik übersetzt Short/Mid/Big mit `hsNeu`.
+- Tests: `tests/seite/stack_bereiche.py`, `tests/programm/bibliothek_stack.py`.
+
+### Neu in Version 147 (neue Statistik-Seite)
+- **Seite:** `web/js/app/statistik/` und `web/css/statistik.css` ersetzen `statistik.js` und `hud.js`. Reiter Übersicht, Leaks, Hand-Matrix, Fortschritt, Streets, Hände. Zustand in `SV`, Auswahl in `stAuswahl()`, jeder Reiter ist eine Funktion in `ST_BAU`.
+- **Trennung:** `daten.js` macht aus LOG (`stAusLog`) und importierten Händen (`stAusHand`) gleiche Datensätze mit Ursprung `o` und Bewertung `ev`. `stPasst` verlangt immer genau einen Wert für beide, Chip-EV und ICM können nie in einer Zahl landen. ICM-Verluste stehen in Buy-ins (`l·u`), Chip-EV in bb. Importierte Turniere sind `unk` („ICM unbekannt“) und bekommen nie eine Bewertung.
+- **Neue Felder in LOG:** e (effektiver Stack), i (Hand-Kennung, verbindet alle Züge einer Hand), g (Häufigkeit Raise/Call der Lösung), gs (B berechnet, N Näherung, X kein GTO), v, li, u, sc, rf, tr (Training). Alte Einträge bleiben gültig, dort fehlen Ziel, Hand-Verbindung und der ICM-Verlust in Buy-ins.
+- **Nichts wird mehr gelöscht:** über 8.000 Einträgen wandern die ältesten als Blöcke nach `pokertrainer-log-a1…` (nur in der Datenbank, `window.ptArchiv`).
+- **Kennzeichnung:** Solver, ICM-Tabellen, Push/Fold = Berechnet. Cash-Charts ab 15 bb = Näherung (Entscheidung des Nutzers). Eigene Dateien = Importiert.
+- **Push/Fold** (`pushfold.js`): CFR+ SB gegen BB, Chip-EV oder ICM; geprüft in `tests/node/pushfold.js`. Die Equity-Tabelle weicht typisch 0,4, höchstens 1,1 Prozentpunkte ab.
+- **Lösungs-Import** (`loesungen.js`): CSV/JSON, Format oben in der Datei. Quelle und Version sind Pflicht, bei ICM auch Stacks und Auszahlung.
+- **Leaks:** Schlüssel `stKey`, Leak erst ab 30 Spots und gesicherter Abweichung. „Jetzt trainieren“ (`training.js`) stellt den Drill ein, merkt sich die Einstellungen in `SET.train.prev` und stellt sie danach wieder her. Trainings stehen in `pokertrainer-training`.
+- **Noch ohne GTO-Vergleich:** importierte Turniere, Limp-Pots und Cold-Spots vor dem Flop, Freizeit-Tisch und Drill gegen die Population. Auszahlungen für importierte Turniere lassen sich noch nicht eingeben.
+- **Tests:** neuer Ordner `tests/node`, `tests/seite/statistik.py` neu, `tests/programm/verlauf_archiv.py`.
+
+### Neu in Version 146 („Alle Hände zufällig“)
+Wunsch des Nutzers: „bei ICM und bei ICM und Cash Drill eine Option, wo man alle Hände spielt, random, also AK off ist genauso selten wie 72 off preflop, um Tendenzen aus den statistischen Daten ziehen zu können. Als Option, die default aus ist“.
+- **`SET.L.d.all` / `SET.L.s.all`** (Standard aus, Text `ALLE_TXT` in `basis.js`): Häkchen über „Nur knappe Hände“, das dann verschwindet. Drill (Cash und ICM teilen sich `L.d`), Tab „ICM“ und „Spielen“ (`L.s`).
+  Cash: `preSpotHand(…, all)` zieht echte Kombinationen; ohne die Option werden klare Folds zu 75 % übersprungen. Auch das Überspringen von Spots, in denen jede Antwort richtig wäre, entfällt. ICM: `icmPickHand(…, all)` ohne Faktor 0,25 für klare Folds, `icmPickWeighted(c, all)` mit echter Häufigkeit.
+  Gegen 3-Bet und 4-Bet kommen nur Hände, mit denen man nach Chart dort ist, so oft wie man dorthin kommt. „Preflop realistisch“ (Cash, ganze Runde) gibt es weiter; ist es an, ist das neue Häkchen ausgeblendet.
+- **Verlauf:** Preflop-Einträge ohne Auswahl der Hand tragen `z: 1` (neue Option, „Preflop realistisch“, Spielen/ICM ohne „Nur knappe Hände“). Statistik hat dafür die Zeile „Preflop-Hände: Alle / Nur zufällig ausgeteilte“ (`SV.z`, `zOk`). Ältere Einträge haben kein `z`.
+- **HUD** hat jetzt auch die Quelle „Drill ICM“ (nur am PC). Test: `tests/seite/alle_haende.py`.
+
+### Neu in Version 145 (Einstellen-Knopf einheitlich, scharfes Symbol in der Taskleiste)
+Wünsche des Nutzers: „die Einstellungen sind nicht einheitlich, kannst du den Text irgendwie visuell darstellen oder weglassen“, „das Logo sieht low Quality aus“ (Bild der Windows-Taskleiste).
+- **Knopf „Drill/ICM einstellen“ im Kopf** (ab 1000 px): feste Breite 246 px und Höhe 46 px (nicht höher machen, sonst rutscht der Tisch bei 1366 × 768 unter die Knopfleiste; Test `icm_street`), statt der abgeschnittenen Auswahl die vier Streets, an = heller Text mit grünem Strich (`knopfBild` in `einstellungen.js`, `.gvis` in `bereiche.css`). Im Tab „ICM“ ist Preflop aus, wenn „Nur ab dem Flop“ gewählt ist.
+  Der volle Text steht im Hinweis beim Darüberfahren (`title`) und weiter unsichtbar in `.gsum` (Tests lesen ihn; auf dem Handy sichtbar wie bisher).
+- **Symbol in der Taskleiste** (`taskbarIcon` in `native/app/platform.cpp`): Edge macht das Fenstersymbol aus einem kleinen Bild der Seite, vergrößert wirkt es weich (am PC des Nutzers gemessen, 150 %). Das Programm setzt deshalb per `WM_SETICON` das Symbol aus der Exe
+  (32 bzw. 16 px mal Skalierung). Edge setzt seins bei jedem Titelwechsel zurück, darum ein Hook auf `EVENT_OBJECT_NAMECHANGE` und Nachprüfen nach 10, 60 und 300 ms.
+- **Logo-Fassung für kleine Größen**: `logo_mittel.svg` (24 bis 48 px und Symbol der Seite: 8 Einsätze, kein Ring, größere Nadel), `logo_small.svg` nur noch 16 und 20 px. `.ico` hat jetzt auch 30, 36, 60 und 72 px für 125, 150 und 225 %.
+
+### Neu in Version 144 (eigenes Turnier, Turnier-Charts, Prozentzahlen, rundes Logo, Fenstertitel)
+Wünsche des Nutzers: „schreib daneben noch wie viel % der Zeit die einzelnen Aktionen gemacht werden und wie viel % der Hände gespielt wird insgesamt“, „Logo rund … als Vektorgrafik (überall)“,
+„Beschriftung auf nur Chip Compass und das zentriert“, „custom Turnier-Auszahlungsschlüssel“, „eine Datei zum Berechnen von Preflop-Spots für das Turnier“, „gerne auch ein Turnier erstellen und berechnen der Preflop-Sachen in der Applikation“.
+- **Legende** (`chartKey`, `chartKeySp` in `verlauf.js`, `icmKey` in `icm/drill.js`): Häufigkeit je Aktion und „Gespielt: x % der Hände“ über jedem Chart (ICM, Drill, Spielen, Review, Charts).
+  Gegen eine 3-Bet/4-Bet zählt nur, womit man überhaupt dort ist (`chartWeg`, `nd.weg`); ist das unbekannt, stehen nur die Namen da. Im Tab „Charts“ waren die Zahlen gegen 3-Bets bisher auf alle Hände bezogen.
+- **Eigenes Turnier** (`icm/turnier.js`, Fenster `#t-set`): Name, Preise in Buy-ins (`turPreise` liest Aufzählungen, Zeilen und Bereiche „10-18: 2,5“), Starter, Durchschnitt, Umfang (26, 78 oder 208 Situationen; ein größerer enthält die kleineren), dazu eigene Tische mit Stacks je Position.
+  Gespeichert in `pokertrainer-turniere`; `turMischen()` hängt fertige Situationen an `ICMD` an (Schlüssel `e1:9-1`, Auszahlung am Datensatz in `pv` mit `eigen: 1`), dadurch funktionieren Spielen, Drill, Protokoll und Charts ohne Sonderfälle.
+  Neue Turniere sind bei „Preisverteilung“ sofort mit ausgewählt (`SET.icm.tur` merkt sich, welche schon bekannt sind). „Nur dieses Turnier spielen“ lässt auch die mitgelieferten Satellites weg.
+- Gerechnet wird in Web Workern (`turArbeiterUrl`): Der Code kommt aus der Seite selbst (Block `engine` und alles zwischen `/*ICM-BEGIN*/` und `/*ICM-SOLVE-END*/`), Zahl = Prozessorkerne − 2. Anhalten und später weiterrechnen geht.
+- `icmSolve` ist aus `werkzeuge/icm/loesen.js` nach `web/js/app/icm/loesen.js` gewandert (`icmLoeser`, `icmRechne`, `icmOffen`, `icmKurz`) und rechnet beim Verlängern weiter statt von vorn. Ergebnis unverändert (pb11 identisch).
+- Situationen stellt `icm/turnier-spots.js` zusammen (`turSpots`, fester Startwert): Final Table 9 bis 2, Bubble, Pre-Bubble, im Geld; Satellites, wenn alle Preise gleich sind. Vorlagen `TUR_FT`/`TUR_TISCH` benutzt auch `rechnen.js`.
+- Mitgeliefert: `data/icm-turnier.json` = Turnier des Nutzers (100, 40, 20, 12, 8, 6, 5, 5, 4; zusammen 200 Buy-ins), fertig gerechnet, noch mit 200 Startern. Richtig sind 144 Spieler mit zusammen 200 Buy-ins (Angabe vom 26.12.), so steht es in `turnier.txt`; die 208 Tische dafür rechnet sein PC, das Ergebnis ersetzt die eingebauten. Durchschnitt 15 bb: aus seinem Zeitplan geschätzt (13:00 bis 20:00 Uhr, 350 Minuten Spielzeit, Levels unbekannt; je nach Startstack 10 bis 20 bb bei neun Spielern). In der App änderbar.
+- **Charts** (`icm/charts.js`): Umschalter „Chip-EV (Cash) / Turnier (ICM)“. Jede der 258 mitgelieferten und jede eigene Situation mit Position, Spot, Gegner; Klick auf eine Hand zeigt Häufigkeit und EV.
+- **Batch-Datei**: `werkzeuge/pc-rechnen/turnier.js` + `turnier.txt` + `Turnier rechnen.bat`; `packen.sh <node.exe>` baut zusätzlich `chip-compass-turnier-rechnen.zip`. Ergebnis `mein-turnier.json`, in der App mit „Ergebnis laden“. Die Verteilung auf Prozesse steckt jetzt in `pool.js`.
+- **Logo**: `make_logo.py` erzeugt nur noch runde Chips ohne Fläche. Fenster-, Tab- und Taskleistensymbol ist `logo_small.svg` als eingebettetes SVG (`<!--ICON-->` in `bundle.py`), Android bekommt eine Vektorgrafik (`drawable/ic_launcher_fg.xml`),
+  die PWA `logo.svg`. Nur wo Windows, iOS oder altes Android Bilder verlangen, gibt es welche: `.ico` (16 bis 256 px), `ic_launcher.png`, `maske.svg` für zugeschnittene Symbole.
+- **Fenstertitel** (`titel.js`): „Chip Compass“. Der Browser setzt ihn immer links; im eigenen Fenster rücken ihn breite Leerzeichen in die Mitte (U+200B davor, sonst schneidet der Browser sie ab), solange das Fenster vorn ist. Unter Linux geprüft, unter Windows nicht prüfbar.
+- Tests: `tests/seite/icm_turnier.py` (neu); `icm_prebubble`, `icm_reihenfolge` (jetzt 258 + 26 Situationen), `icm_sat` angepasst.
 
 ### Neu in Version 143 (ICM preflop so genau wie Chip-EV, Chart über der Auszahlung)
 Wünsche des Nutzers: „kannst du es genauso genau wie chip ev machen?“ (55 foldete, wo 44 raiste) und im Tab „ICM“ sowie im Drill ICM: „Titel weglassen“, Chart über die Auszahlung.
@@ -841,7 +1138,7 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
 - Abweichung: Verlust = EV der besten Chart-Aktion − EV der gewählten Aktion (≥ 0). Grenzen `LOSSQ=[0.1,0.35,1]`: Guter Zug / Ungenauigkeit / Fehler / Patzer.
 - Kleiner 3-Bet bei 15–39 bb (`raise3`): EV über `evSmall3` (Eröffner spielt mit `s3Cont` weiter = Call-Range gegen All-in, aufgefüllt bis Minimum Defense + 5 % nach Equity gegen deine All-in-Range; im Spiel nutzt der Gegner dieselbe Range). `ext.r3={h,v,os,t3,S}`.
 - Open-Raise bei 15–39 bb: `evRfiShort` (Spieler dahinter nach `solveReshove`, du antwortest bestmöglich); Open-Jam über `solvePush(p).push.ev` (auch ab 40 bb). Iso-Spots: EV von Call für Raise/All-in (`isoSpot` übernimmt `ev`). Call nach eigenem kleinen 3-Bet: EV aus der Equity.
-- Ohne EV-Modell bleibt nur Limp (Häufigkeit, Zeile „nicht berechnet“ plus EVs der übrigen Aktionen).
+- Ohne EV-Modell bleibt nur Limp (seit Version 149 nur noch im Review: Häufigkeit, Zeile „nicht berechnet“ plus EVs der übrigen Aktionen).
 - Postflop zeigt dieselben zwei Zeilen („EV-Verlust“, „EV gegenüber Fold/Check“) zusätzlich zur Solver-Tabelle.
 - Das Feedback zeigt bei jeder Entscheidung „EV-Verlust: X bb“ und „EV gegenüber Fold“ je Aktion (`evLine`, Ergebnisfeld `evv`). Ohne EV-Modell für die gewählte Aktion: „nicht berechnet“ plus EVs der übrigen Aktionen.
 - Die alte Gleichsetzung von Call und All-in gegen 4-Bets (`contEq`) gilt im EV-Zweig nicht mehr, nur noch in der Häufigkeits-Bewertung.
@@ -861,7 +1158,7 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
 ## C.5 UI-Wünsche des Nutzers (bitte beibehalten)
 
 - **Layout:** Auf dem PC zwei Spalten: rechts Einstellungen, Feedback und Chart, Aktionen unter dem Tisch. Auf dem Handy eine feste Aktionsleiste unten.
-- **Preflop-Optionen:** bis zu 4 (Fold, Limp/Call, Raise/3-Bet/4-Bet, All-in). Postflop 2–7 Optionen inklusive 2,5×-Pot-Overbet.
+- **Preflop-Optionen:** beim Eröffnen Fold, Raise, All-in (kein Limp, seit Version 149; Ausnahme Small Blind im Turnier), sonst bis zu 4 (Fold, Call, Raise/3-Bet/4-Bet, All-in). Postflop 2–7 Optionen inklusive 2,5×-Pot-Overbet.
 - **Situations-Chips statt Fließtext** (`sitHTML`):
   - Position und „Gegen 3-Bet von X“ (rot).
   - „noch N hinter dir“ und „eff. X bb“ mit Balken. Hat ein Gegner weniger Chips: „X hat weniger“.
@@ -879,11 +1176,11 @@ Die Kategorien von gut nach schlecht: 0 Bester Zug, 1 Guter Zug, 2 Ungenauigkeit
   - Kein gelbes Hinweisschild, stattdessen „Deine Wahl“ am gewählten Knopf.
   - Spots lassen sich optional zu Ende spielen.
 - **Feedback:** Bei einem Fehler wird der Chart des Spots angezeigt, die eigene Hand ist im Chart markiert.
-- **Stacks:** 3–100 bb, optional zufällige Stacks für alle Spieler. Eigener Stack wählbar: kurz 3–20, mittel 20–50, tief 50–100 bb.
+- **Stacks:** 3–100 bb, optional zufällige Stacks für alle Spieler. Eigener Stack wählbar aus neun Bereichen (`HSB`), mehrere gleichzeitig: 3–5, 6–9, 10–14, 15–19, 20–29, 30–49, 50–79, 80–124, 125–200 bb.
 
 ## C.6 Bekannte Grenzen
 
-- **Preflop:** Realisierung ist gemessen bzw. geschätzt, Value- und Bluff-Mengen folgen Regeln nach GTO-Vorbild. Keine Limps im Chart (SB Raise oder Fold). Bei sehr engen Ranges können einzelne Jam-Calls knapp an den Pot Odds liegen.
+- **Preflop:** Realisierung ist gemessen bzw. geschätzt, Value- und Bluff-Mengen folgen Regeln nach GTO-Vorbild. Keine Limps im Chart und keine Limp-Knöpfe (SB Raise oder Fold). Bei sehr engen Ranges können einzelne Jam-Calls knapp an den Pot Odds liegen.
 - **15–39 bb:** `solveReshove` schätzt Call-EVs mit pauschalen Realisierungsfaktoren.
 - **ICM preflop:** Wert eines Calls ist aus Flop-Lösungen abgeleitet, je Spot eine Näherung. Auf eine Eröffnung antwortet höchstens ein Spieler, 4-Bet ist immer All-in, Squeezes dahinter zählen nur als geschätztes Risiko (`ICM_WAKE`, `ICM_SQ`). Am unsichersten: 3-Bet-Pots mit wenig Geld dahinter und Satellites.
 - **Browser-Fassung ohne Programm:** grober JS-Solver (8 Turn-Karten am Flop, keine River-Bets). PC und Handy rechnen mit dem nativen Solver.

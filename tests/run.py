@@ -2,7 +2,7 @@
 """Tests laufen lassen, mehrere gleichzeitig, jeder mit eigenem Netz und eigenem leeren Datenordner.
 
   python3 tests/run.py                      alle Tests der Seite, des Programms und des Solvers
-  python3 tests/run.py seite                nur ein Ordner (seite, programm, solver)
+  python3 tests/run.py seite                nur ein Ordner (node, seite, programm, solver)
   python3 tests/run.py hud icm_ft           einzelne Tests nach Namensteil
   Schalter: -j N gleichzeitig (Standard 4), -v ganze Ausgabe, --html DATEI, --exe DATEI (z. B. eine ältere Version)
 
@@ -64,6 +64,8 @@ def run_test(test, args):
         params, extra = SOLVER_TESTS[test.stem]
         cmd = [build_solver_test(test.stem), *params]
         env.update(extra)
+    elif test.parent.name == 'node':
+        cmd = ['node', test]
     else:
         cmd = ['unshare', '-n', sys.executable, __file__, '--in-namespace', test]
     p = subprocess.Popen([str(c) for c in cmd], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
@@ -85,7 +87,7 @@ def main():
     a.add_argument('--html', default=cc.HTML)
     a.add_argument('--exe', default=cc.EXE)
     args = a.parse_args()
-    tests = [p for d in ('solver', 'seite', 'programm') for p in sorted((HERE / d).glob('*.[cp][py]*'))]
+    tests = [p for d in ('node', 'solver', 'seite', 'programm') for p in sorted((HERE / d).glob('*.js' if d == 'node' else '*.[cp][py]*')) if p.stem != 'laden']
     if args.names:
         tests = [t for t in tests if any(n == t.parent.name or n in f'{t.parent.name}/{t.stem}' for n in args.names)]
     failed = 0

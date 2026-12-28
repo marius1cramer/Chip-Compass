@@ -171,7 +171,7 @@ function rvDraw() {
     QL = ['q0', 'q1', 'q2', 'q3', 'q4'];
   withN(S.Nr, () => renderTable(RVE.table, s.T));
   RVE.pos.textContent = `${RVS.step + 1}/${S.snaps.length}`;
-  RVE.info.textContent = `${H.ts.slice(11, 16)} · Level ${H.lv} (${fmt(H.sb)}/${fmt(H.bb)}${H.an ? `, Ante ${fmt(H.an)}` : ''}) · ${s.text}`;
+  RVE.info.textContent = `${H.ts.slice(11, 16)} · ${H.cash ? H.tn : `Level ${H.lv} (${fmt(H.sb)}/${fmt(H.bb)}${H.an ? `, Ante ${fmt(H.an)}` : ''})`} · ${s.text}`;
   /* Verlauf mit deinen Entscheidungen */
   let h = '';
   S.snaps.forEach((x, i) => {

@@ -1,11 +1,10 @@
 /* ---------- Verlauf einer Hand: mit Pfeilen oder Pfeiltasten zurückblättern ---------- */
 const HIST = {};
-/* vergangene Drill-Spots: Tisch-Schritte, Bewertung und Chart, die letzten 30 */
+/* vergangene Spots und Hände: Tisch-Schritte, Bewertung und Chart */
 const ARCHS = {d: [], p: []},
   ARCH = ARCHS.d,
   ARCHMAX = 16,
-  ARCHMAX_D = 64,
-  STRIP_N = 16; /* Drill: je 16 Preflop- und Postflop-Spots sichtbar */
+  STRIP_N = 16; /* Drill: je 16 Preflop- und Postflop-Spots, für Chip-EV und ICM getrennt */
 const liveFbA = {d: null, p: null},
   VW = a => (a === 'd' ? Dv : P);
 /* Kurzname einer Hand für Leisten: Ränge, „s“ wenn suited (ohne Kartensymbole) */
@@ -13,6 +12,7 @@ const shortHand = cards => clsName(cls(cards)).replace(/o$/, '');
 const histArea = el => (el.id === 'p-table' ? 'p' : el.id === 'd-table' ? 'd' : null);
 function histReset(a) {
   HIST[a] = {snaps: [], idx: -1, arch: -1, aidx: 0};
+  hvNeu(a);
   liveFbA[a] = null;
   const el = $('#' + a + '-table');
   if (el) el.classList.remove('past');
@@ -90,6 +90,7 @@ function histUI(a) {
   /* Rückblick: unten steht die damalige Lage mit den damaligen Knöpfen, deine Wahl ist markiert */
   const lock = $('#' + a + '-lock'),
     past = histPast(a);
+  if (a === 'd') $('#v-drill').classList.toggle('rueck', !!inA);
   if (lock) {
     lock.hidden = !past;
     if (past)
@@ -105,7 +106,27 @@ const liveDec = {},
   lastDec = {};
 function markDec(a, g) {
   if (lastDec[a]) lastDec[a].g = g;
+  if (a === 'd') lastDec.neu = true;
   if (a === 'p') handG = gWorse(handG, g);
+}
+/* Bewertung und Chart zu deiner letzten Drill-Entscheidung merken, bevor die nächste sie ersetzt (für „Letzte Spots“) */
+function decGrab() {
+  const d = lastDec.d;
+  if (!lastDec.neu || !d) return;
+  lastDec.neu = false;
+  bwZu(Dv.chart);
+  bwZu(Dv.fb);
+  const L = liveFbA.d; /* gerade im Rückblick: dort liegt der Stand der laufenden Hand */
+  if (!d.html) d.html = L ? L.html : Dv.fb.innerHTML;
+  d.chart = L ? L.chart : Dv.chart.innerHTML;
+}
+/* Entscheidungen einer Hand mit Bewertung, getrennt in vor und ab dem Flop: {pre: [{i: Schritt, d}], post: […]} */
+function decTeile(snaps) {
+  const o = {pre: [], post: []};
+  snaps.forEach((s, i) => {
+    if (s.dec && s.dec.g) o[(s.html.match(/class="card ph"/g) || []).length === 5 ? 'pre' : 'post'].push({i, d: s.dec});
+  });
+  return o;
 }
 function syncDec(a) {
   const H = HIST[a],
@@ -154,7 +175,11 @@ function stripUI(a) {
   const AR = ARCHS[a],
     el = $('#' + a + '-strip');
   if (!el) return;
-  el.hidden = a === 'd' && !AR.length;
+  /* Drill: nur Spots der gewählten Spielart, Chip-EV und ICM stehen nie zusammen in der Liste */
+  const icm = a === 'd' && icmOn(),
+    da = a === 'd' ? AR.filter(A => !!A.icm === icm) : AR;
+  el.hidden = a === 'd' && !da.length;
+  if (a === 'd') el.querySelector('.striph span').textContent = 'Letzte Spots' + (icmPC() ? (icm ? ' · ICM' : ' · Chip-EV') : '');
   const H = HIST[a],
     cur = H ? H.arch : -1,
     GN = {best: 'richtig', ok: 'Ungenauigkeit', bad: 'Fehler', none: 'ohne Bewertung'};
@@ -171,7 +196,9 @@ function stripUI(a) {
       [false, 'Preflop'],
       [true, 'Postflop']
     ]) {
-      const idx = AR.map((A, i) => (!!A.post === post ? i : -1))
+      /* Turnier: „Postflop“ nur, wenn solche Spots gewählt oder schon gespielt sind (spart Höhe) */
+      if (post && icm && !da.some(A => A.post) && !ICMS().st.some(x => x !== 'pre')) continue;
+      const idx = AR.map((A, i) => (!!A.icm === icm && !!A.post === post ? i : -1))
         .filter(i => i >= 0)
         .slice(-STRIP_N)
         .reverse();
@@ -223,7 +250,8 @@ function histGo(a, go) {
   }
   if (typeof go === 'object') {
     H.arch = go.spot;
-    H.aidx = ARCHS[a][go.spot].snaps.length - 1;
+    const A = ARCHS[a][go.spot];
+    H.aidx = A.start != null ? A.start : A.snaps.length - 1;
     return histShow(a);
   }
   if (H.arch < 0) {
@@ -317,6 +345,7 @@ document.addEventListener('keydown', e => {
 });
 
 function renderTable(el, T) {
+  if (histArea(el)) hvStand(histArea(el), T);
   const N = T.seats.length,
     POS = TABLES[N]; /* Tischgröße dieser Hand (Turniertische haben eine eigene) */
   let h =
@@ -461,13 +490,16 @@ function ask(el, opts) {
   return new Promise(res => {
     const a = el.id === 'p-acts' ? 'p' : el.id === 'd-acts' ? 'd' : null;
     if (a) histGo(a, 'last');
+    if (a && opts.length === 1 && opts[0].k === 'next') hvEnde(a, $('#' + a + '-info').textContent);
     if (a) $('#' + a + '-sit').hidden = opts.length === 1 && opts[0].k === 'next';
-    if (a === 'd' && BLIND.on) {
+    let lage = '';
+    if (a === 'd') {
+      decGrab();
       blindGrab();
       if (!(opts.length === 1 && opts[0].k === 'next')) {
         const st = blindStreet(),
           t = $('#d-info').textContent.trim();
-        BLIND.at = t.startsWith(st) ? t : st + ': ' + t;
+        BLIND.at = lage = t.startsWith(st) ? t : st + ': ' + t;
       }
     }
     el.style.setProperty(
@@ -488,67 +520,59 @@ function ask(el, opts) {
         const H = HIST[a],
           sn = H && H.snaps[H.snaps.length - 1];
         if (sn) {
-          sn.dec = {opts: opts.map(o => ({k: o.k, label: o.label, sub: o.sub})), ci: +b.dataset.i};
+          sn.dec = {opts: opts.map(o => ({k: o.k, label: o.label, sub: o.sub})), ci: +b.dataset.i, lage};
           sn.sit = $('#' + a + '-sit').innerHTML;
           sn.info = $('#' + a + '-info').textContent;
           sn.at = sn.info;
           lastDec[a] = sn.dec;
         }
+        hvWahl(a, opts, opts[+b.dataset.i]);
       }
       el.innerHTML = '';
       res(opts[+b.dataset.i]);
     };
   });
 }
-/* Gegen einen kurzen All-in, hinter dir sitzen noch Spieler: mit den Call-Händen meist isolieren (Raise), seltener callen.
-   Maßstab ist die Equity, die du nach deinem Raise gegen einen All-in von hinten zum Callen brauchst (Version 111):
-   unter 25 % bist du festgelegt, dann ist das All-in selbst der Isolations-Raise (nur All-in);
-   25 bis 33 %: Raise und All-in gleich gut; ab 33 %: All-in ist zu groß. */
+/* Gegen einen kurzen All-in, hinter dir sitzen noch Spieler: Call, Raise und All-in rechnet gegenJam (engine/kurzstack.js) einzeln.
+   Den Raise (2,5-faches des All-ins) gibt es nur, wenn du danach nicht festgelegt bist: Maßstab ist die Equity, die du nach deinem Raise gegen
+   einen All-in von hinten zum Callen brauchst (Version 111). Unter 25 % ist das All-in selbst der Isolations-Raise. */
 const isoSize = (os, stk) => Math.min(stk, Math.round(os * 2.5 * 2) / 2);
 const isoNeed = (os, stk) => {
   const z = isoSize(os, stk);
   return (stk - z) / (os + 2 * stk);
 };
 const isoCommit = (os, stk) => isoNeed(os, stk) < 0.25;
-const isoBigOK = (os, stk) => isoNeed(os, stk) >= 0.33;
-const _iso = new WeakMap(),
-  _isoA = new WeakMap();
-function isoSpot(base, aiEq) {
-  const W = aiEq ? _isoA : _iso;
-  let o = W.get(base);
-  if (!o) {
-    o = {r: base.c.map(x => x * 0.7), c: base.c.map(x => x * 0.3)};
-    if (aiEq) o.aiEq = true;
-    if (base.ev) o.ev = {fold: base.ev.fold, call: base.ev.call, raise: base.ev.call, allin: base.ev.call};
-    W.set(base, o);
-  }
-  return o;
+/* Lösung für h gegen den All-in von v. iso = Raise oder All-in möglich (hinten sitzt jemand mit mehr Chips als der All-in),
+   commit = nur All-in, isz = Größe des Raises */
+function jamSpot(v, h, stk, os) {
+  const tief = Math.max(0, ...stk.slice(h + 1)),
+    z = isoSize(os, stk[h]),
+    commit = isoCommit(os, stk[h]) || tief <= z,
+    sp = gegenJam(v, h, stk, commit ? 0 : z);
+  return {sp, iso: !!sp.ev.raise, commit, isz: z};
+}
+/* Was hinter dir passiert, steckt in jedem EV: hier in Worten */
+function jamNote(w, {commit}) {
+  const n = {call: 'Call', raise: commit ? 'All-in' : 'Raise', allin: 'All-in'},
+    p = x => (x > 0 && x < 0.005 ? 'unter 1 %' : pct(x)),
+    T = Object.keys(w).map(a => `nach ${n[a]} ${p(w[a])}`);
+  return `<p>Die Spieler hinter dir sind eingerechnet. So oft geht dort noch jemand mit oder über dich All-in: ${T.join(', ')}.${T.length > 1 ? ' Liegen die EVs fast gleichauf, gleicht sich das aus: Ein Raise vertreibt mehr Hände, kostet aber mehr, wenn doch jemand stark ist.' : ''}</p>`;
 }
 function extraNote(act, q, ext) {
-  if (act === 'raise3' && ext && ext.s3eq)
+  /* nur gegen die Population, sonst steht die 5-Bet im Chart */
+  if (act === 'raise5' && ext && ext.k5)
     return q <= 1
-      ? '<p>Du hast mehr Chips als der Eröffner und hinter dir sitzen tiefe Stacks: Ein kleiner 3-Bet ist hier genauso gut wie der Raise auf seinen ganzen Stack. Dein eigenes All-in wäre zu viel, weil du damit auch gegen die Spieler hinter dir alles riskierst.</p>'
-      : '<p>Diese Hand spielt die Lösung nicht als 3-Bet, egal in welcher Größe.</p>';
-  if (act === 'raise3' && ext && ext.evDone)
+      ? '<p>Die Charts gehen gegen eine 4-Bet nur All-in, callen oder folden. Die kleinere 5-Bet ist mit dieser Hand nach EV (Näherung) etwa gleich gut.</p>'
+      : '<p>Die Charts gehen gegen eine 4-Bet nur All-in, callen oder folden. Die kleinere 5-Bet bringt mit dieser Hand weniger (EV als Näherung).</p>';
+  if (act === 'raise2')
     return q <= 1
-      ? '<p>Der kleine 3-Bet ist hier nach EV fast so gut wie die Aktion der Lösung.</p>'
-      : '<p>Der kleine 3-Bet bringt hier weniger als die Aktion der Lösung (siehe EV).</p>';
-  if (act === 'raise3')
-    return q <= 1
-      ? '<p>Bei diesem Stack ist ein kleiner 3-Bet mit dieser Hand eine gute Alternative zum All-in.</p>'
-      : q === 2
-        ? '<p>Die Lösung spielt diese Hand weiter, aber mit Call oder All-in, nicht mit einem kleinen 3-Bet. Deshalb ist es eine Ungenauigkeit.</p>'
-        : '<p>Mit dieser Hand ist ein 3-Bet hier zu viel.</p>';
+      ? '<p>Unter 15 bb geht die Lösung nur All-in oder foldet. Ein kleiner Raise ist mit dieser Hand nach EV (Näherung) etwa gleich gut.</p>'
+      : '<p>Unter 15 bb geht die Lösung nur All-in oder foldet. Ein kleiner Raise bringt mit dieser Hand weniger (EV als Näherung).</p>';
   if (act === 'limp')
     return q <= 2 && ext && ext.sbLimp
       ? '<p>Limpen im Small Blind spielen manche Solver; diese Charts spielen dort nur Raise oder Fold.</p>'
       : '<p>Limpen kommt in diesen Charts nicht vor: Spiel die Hand mit einem Raise oder folde sie.</p>';
-  if (act === 'allin' && ext && ext.isoBig)
-    return q <= 2
-      ? `<p>Weiterspielen ist richtig, aber ein All-in ist viel zu groß: Ein Raise auf ${fmt(ext.isoBig)} bb isoliert genauso gegen die Spieler hinter dir und riskiert weniger.</p>`
-      : '<p>Diese Hand ist zu schwach, um gegen den All-in weiterzuspielen.</p>';
-  if (act === 'call' && ext && ext.iso && q >= 1 && q <= 2)
-    return `<p>Gegen einen kurzen All-in mit Spielern hinter dir ist meist ${ext.commit ? 'ein All-in' : ext.isoBig ? 'ein Raise' : 'ein Raise oder All-in'} besser: Er isoliert, statt die anderen billig mitspielen zu lassen.</p>`;
+  if (ext && ext.jam) return jamNote(ext.jam, ext);
   if (act === 'allin')
     return q <= 1 && ext && ext.pushOK
       ? '<p>Bei diesem Stack liegt die Hand in der Push-Range, ein All-in ist eine gute Alternative.</p>'
@@ -559,42 +583,90 @@ function evLine(res, rl) {
   if (res.loss == null && !res.evv) return '';
   const f2 = sign2,
     RL2 = rl === 'Iso' ? 'Raise' : rl || 'Raise';
-  const nm = {fold: 'Fold', call: 'Call', raise: RL2, allin: 'All-in', raise3: 'kleiner 3-Bet'},
+  const nm = {fold: 'Fold', call: 'Call', raise: RL2, allin: 'All-in', raise3: '3-Bet', raise2: 'kleiner Raise', raise5: '5-Bet'},
     e = res.evv || {};
   const ks = Object.keys(e).filter(
     k => !(k === 'allin' && e.raise != null && Math.abs(e.allin - e.raise) < 0.005 && /All-in/.test(RL2))
   );
   return (
     `<p class="lbl" style="margin-top:6px">${res.loss == null ? '<b>EV-Verlust: nicht berechnet</b> (für diese Aktion gibt es kein EV-Modell, bewertet wird nach Häufigkeit)' : `<b>EV-Verlust: ${res.loss.toFixed(2).replace('.', ',')} bb</b>${res.loss > 0 ? ' gegenüber der besten Aktion der Lösung' : ''}`}</p>` +
-    (ks.length ? `<p class="lbl">EV gegenüber Fold: ${ks.map(k => `${nm[k]} ${f2(e[k])} bb`).join(' · ')}</p>` : '')
+    (ks.length ? `<p class="lbl">EV gegenüber Fold: ${ks.map(k => `${nm[k]} ${f2(e[k])} bb`).join(' · ')}</p>` : '') +
+    (res.wid
+      ? `<p class="lbl ev-wid"><b>Chart und EV widersprechen sich hier:</b> Nach EV wäre ${nm[res.wid.a]} um ${f2(res.wid.d).replace('+', '')} bb besser als die Lösung. Beide Werte sind Näherungen aus getrennten Rechnungen, die Hand ist also unsicher. Bewertet wird nach dem Chart, die Aktion mit dem besseren EV zählt nicht als Fehler.</p>`
+      : '')
   );
 }
-function mixHTML(fr, rl) {
+/* Farbe des Raises: „All-in“ und „Raise auf 30 bb (LJ All-in)“ sind All-ins */
+const rlFarbe = rl => (/All-in/.test(rl) ? 'var(--allin)' : 'var(--raise)');
+/* Name des kleinen Raises, wenn das Chart zwei Größen hat (sp.k bzw. fr.k); beim Eröffnen (rl = Raise) ist die große das All-in */
+const klName = (rl, kl) => (kl === 'raise5' ? '5-Bet' : kl === 'raise3' ? '3-Bet' : rl);
+const grName = (rl, kl) => (kl ? rl : 'All-in');
+/* Beide Raise-Größen als [Anteil, Name, Farbe], die kleine zuerst. Gegen einen All-in ist sp.k das All-in und der Rest der kleine Raise (kl = allin) */
+const zweiRaises = (alle, k, rl, kl, minus) =>
+  kl === 'allin'
+    ? [
+        [minus(alle, k), rl, 'var(--raise)'],
+        [k, 'All-in', 'var(--allin)']
+      ]
+    : [
+        [k, klName(rl, kl), 'var(--raise)'],
+        [minus(alle, k), grName(rl, kl), 'var(--allin)']
+      ];
+function mixHTML(fr, rl, kl) {
   if (rl === 'Iso') rl = 'Raise';
-  const parts = [
-    ['raise', rl, 'var(--raise)'],
-    ['call', 'Call', 'var(--call)'],
-    ['fold', 'Fold', 'var(--fold)']
-  ].filter(x => fr[x[0]] > 0.001);
-  if (rl === 'All-in')
-    parts.forEach(x => {
-      if (x[0] === 'raise') x[2] = 'var(--allin)';
-    });
+  const zwei = fr.k != null,
+    parts = [
+      ...(zwei ? zweiRaises(fr.raise, fr.k, rl, kl, (x, y) => x - y) : [[fr.raise, rl, rlFarbe(rl)]]),
+      [fr.call, 'Call', 'var(--call)'],
+      [fr.fold, 'Fold', 'var(--fold)']
+    ].filter(x => x[0] > 0.001);
   return (
-    `<div class="mix"><span style="width:${fr.raise * 100}%${rl === 'All-in' ? ';background:var(--allin)' : ''}"></span><span style="width:${fr.call * 100}%"></span></div><div class="key">` +
-    parts.map(x => `<span style="--c:${x[2]}">${x[1]} ${pct(fr[x[0]])}</span>`).join('') +
+    `<div class="mix">${parts.map(x => `<span style="width:${x[0] * 100}%;background:${x[2]}"></span>`).join('')}</div><div class="key">` +
+    parts.map(x => `<span style="--c:${x[2]}">${x[1]} ${pct(x[0])}</span>`).join('') +
     '</div>'
   );
 }
-/* sp.a = All-in-Anteil (Mischzone), sp.ai = der Raise-Anteil ist ein All-in */
-function chartHTML(sp, hl, rl) {
+/* Legende über einem Chart: wie oft jede Aktion insgesamt gespielt wird und wie viele Hände überhaupt.
+   w = Anteil je Hand, mit dem du an dieser Stelle noch dabei bist (null: jede Hand, false: unbekannt, dann nur die Namen).
+   Ein Paar zählt 6 Kombinationen, suited 4, offsuit 12. */
+const anteil = x => (x > 0.0001 && x < 0.005 ? 'unter 1 %' : x > 0.995 && x < 0.9999 ? 'über 99 %' : pct(x));
+function chartKey(teile, w) {
+  const z = teile.map(([v, name, farbe]) => [icmFreq(v, w), name, farbe]).filter((x, i) => teile[i][0].some(y => y > 0.001)),
+    fold = z.find(x => x[1] === 'Fold');
+  return (
+    `<div class="key">${z.map(x => `<span style="--c:${x[2]}">${x[1]}${w === false ? '' : ' ' + anteil(x[0])}</span>`).join('')}` +
+    (fold && z.length > 1 && w !== false
+      ? `<b title="${w ? 'Anteil der Hände, mit denen du bis hierher gespielt hast' : 'Anteil aller Starthände'}, mit denen du nicht foldest">Gespielt: ${anteil(1 - fold[0])} der Hände</b>`
+      : '') +
+    '</div>'
+  );
+}
+/* … für die Charts im Cash Game: sp hat keine eigene Fold-Reihe */
+const chartKeySp = (sp, rl, w) =>
+  chartKey(
+    [
+      ...(sp.k
+        ? zweiRaises(sp.r, sp.k, rl, sp.kl, (x, y) => x.map((z, i) => z - y[i]))
+        : [[sp.r, rl, rlFarbe(rl)]]),
+      [sp.a || ZERO, 'All-in', 'var(--allin)'],
+      [sp.c, 'Call', 'var(--call)'],
+      [sp.r.map((x, i) => Math.max(0, 1 - x - sp.c[i] - (sp.a ? sp.a[i] : 0))), 'Fold', 'var(--fold)']
+    ],
+    w
+  );
+/* Anteil je Hand, mit dem du im Cash Game bis zu dieser Entscheidung kommst: gegen eine 3-Bet deine Eröffnung, gegen eine 4-Bet deine 3-Bet,
+   gegen eine 5-Bet deine 4-Bet */
+const chartWeg = (t, h, v) =>
+  t === '3bet' ? baseRfi(h).r : t === '4bet' ? (h > v ? baseOpen(h, v).r : base3(h, v).r) : null;
+/* sp.k = kleiner Raise (steckt in sp.r, der Rest ist das All-in), sp.a = All-in-Anteil (Mischzone), sp.ai = der Raise-Anteil ist ein All-in, knapp = Hände mit Punkt in der Ecke (icmKnapp) */
+function chartHTML(sp, hl, rl, knapp) {
   let h = '';
-  const rc = sp.ai || rl === 'All-in' ? 'var(--allin)' : 'var(--raise)';
+  const rc = !sp.k && (sp.ai || /All-in/.test(rl)) ? 'var(--allin)' : 'var(--raise)';
   for (let i = 0; i < 169; i++) {
-    const r = sp.r[i] * 100,
-      al = sp.a ? sp.a[i] * 100 : 0,
+    const r = (sp.kl === 'allin' ? sp.r[i] - sp.k[i] : (sp.k || sp.r)[i]) * 100,
+      al = sp.k ? sp.r[i] * 100 - r : sp.a ? sp.a[i] * 100 : 0,
       c = sp.c[i] * 100;
-    h += `<div class="cell${i === hl ? ' hl' : ''}" data-i="${i}" style="background:linear-gradient(90deg,${rc} 0 ${r}%,var(--allin) ${r}% ${r + al}%,var(--call) ${r + al}% ${r + al + c}%,var(--fold) ${r + al + c}% 100%)">${clsName(i)}</div>`;
+    h += `<div class="cell${i === hl ? ' hl' : ''}${knapp && knapp.has(i) ? ' knapp' : ''}" data-i="${i}" style="background:linear-gradient(90deg,${rc} 0 ${r}%,var(--allin) ${r}% ${r + al}%,var(--call) ${r + al}% ${r + al + c}%,var(--fold) ${r + al + c}% 100%)">${clsName(i)}</div>`;
   }
   return h;
 }

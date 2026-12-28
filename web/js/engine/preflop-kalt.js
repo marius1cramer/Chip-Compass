@@ -4,11 +4,11 @@
    mit Card Removal (Blocker), Equity-Realisierung wie im übrigen Modell. Knapp gleichwertige Optionen werden gemischt. */
 const _cold = new Map();
 function coldSpot(h, o, t) {
-  const key = [N, STACK, h, o, t].join('|');
+  const key = [N, STACK, h, o, t, OPENZ].join('|');
   if (_cold.has(key)) return _cold.get(key);
   const e = STACK,
     os = openSize(o),
-    tb = threeBetSize(t);
+    tb = threeBetSize(t, o);
   let cb = Math.min(e, Math.round(tb * 2.4 * 2) / 2);
   const jam = cb >= 0.45 * e;
   if (jam) cb = e;

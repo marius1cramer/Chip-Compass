@@ -182,6 +182,27 @@ function trim(r, target) {
   }
   return r;
 }
+/* Andere Größe des Open-Raise (Version 154): faktor = Breite im Verhältnis zur Breite bei 2,5 bb, ausgerechnet mit dem Preflop-Rechner
+   (breiten.json). Dazu kommen zuerst Hände, die eine Position später öffnet, weg fallen zuerst Hände, die eine Position früher nicht öffnet;
+   innerhalb davon entscheidet wert[Hand], der EV des Open-Raise im Preflop-Rechner. So bleiben die Ranges bei 2,5 bb unverändert und die Reihenfolge der Hände passt. */
+function aufBreite(r, behind, S, faktor, sc) {
+  const ziel = Math.min(100, pct(r) * faktor),
+    mehr = faktor > 1,
+    stufen = [];
+  if (behind > 1) for (let b = behind + (mehr ? -1 : 1); mehr ? b >= 2 : b <= 8; b += mehr ? -1 : 1) stufen.push(rfiAt(b, S));
+  stufen.push(new Float32Array(H).fill(mehr ? 1 : 0));
+  let offen = Math.abs(ziel - pct(r)) * 13.26;
+  for (const g of stufen) {
+    const idx = [...Array(H).keys()].filter(i => (mehr ? g[i] > r[i] : g[i] < r[i])).sort((a, b) => (mehr ? sc[b] - sc[a] : sc[a] - sc[b]));
+    for (const i of idx) {
+      if (offen <= 1e-6) return r;
+      const d = Math.min(Math.abs(g[i] - r[i]), offen / NC(i));
+      r[i] += mehr ? d : -d;
+      offen -= d * NC(i);
+    }
+  }
+  return r;
+}
 function rfiAt(behind, S) {
   const b = Math.min(8, behind),
     r = trim(parseRange(RFI100[b]), RFI_T[b]);
@@ -408,24 +429,29 @@ function build(N, S, opt = {}) {
     opt
   );
   const posted = q => (q === N - 2 ? 0.5 : q === N - 1 ? 1 : 0);
-  const osz = p => (p === N - 2 ? 3 : 2.5),
-    tsz = k => (k >= N - 2 ? 10 : 7.5);
+  /* opt.open: Größe des Open-Raise (SB 0,5 bb mehr), 3-Bet und 4-Bet wachsen im selben Verhältnis; opt.breite[p], opt.wert[p]: siehe aufBreite */
+  const osz = p => (opt.open || 2.5) + (p === N - 2 ? 0.5 : 0),
+    tsz = (o, k) => ((k >= N - 2 ? 10 : 7.5) * osz(o)) / (o === N - 2 ? 3 : 2.5);
   const rf = [];
-  for (let p = 0; p < N - 1; p++) rf.push(rfiAt(N - 1 - p, S));
+  for (let p = 0; p < N - 1; p++) {
+    const r = rfiAt(N - 1 - p, S);
+    rf.push(opt.breite ? aufBreite(r, N - 1 - p, S, opt.breite[p], opt.wert[p]) : r);
+  }
   /* Plausibilität: spätere Position öffnet jede Hand mindestens so oft wie eine frühere (ohne SB), dominierte Hände nie öfter */
   for (let p = 0; p < N - 1; p++) {
     if (p > 0 && p < N - 2) for (let i = 0; i < H; i++) rf[p][i] = Math.max(rf[p][i], rf[p - 1][i]);
     repair([rf[p]]);
   }
   const res = {rfi: rf, pair: {}};
+  if (opt.nurRfi) return res;
   for (let o = 0; o < N - 1; o++)
     for (let k = o + 1; k < N; k++) {
       const W = rf[o],
         os = osz(o),
         D = 1.5 - posted(o) - posted(k),
         kIP = k <= N - 3 || (o === N - 2 && k === N - 1);
-      const tb = Math.min(S, tsz(k));
-      let fb = Math.min(S, tb >= 10 ? 23 : 18);
+      const tb = Math.min(S, tsz(o, k));
+      let fb = Math.min(S, tb * (k >= N - 2 ? 2.3 : 2.4));
       const j4 = fb >= 0.45 * S;
       if (j4) fb = S;
       const role = kIP ? 'ip' : k === N - 2 ? 'sb' : 'oop',

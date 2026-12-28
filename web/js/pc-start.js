@@ -1,5 +1,6 @@
 /* PC-Programm: Statistik liegt in der SQLite-Datenbank, localStorage ist nur ein Zwischenspeicher */
 (function () {
+  var ARC = 'pokertrainer-log-a';
   try {
     var y = new XMLHttpRequest();
     y.open('GET', '/api/info', false);
@@ -24,7 +25,17 @@
         .forEach(function (k) {
           localStorage.removeItem(k);
         });
-      for (var k in st) localStorage.setItem(k, st[k]);
+      window.ptArchiv = {};
+      for (var k in st) {
+        /* Archivblöcke des Verlaufs bleiben nur in der Datenbank, der Browser-Speicher wäre zu klein */
+        if (k.indexOf(ARC) === 0) window.ptArchiv[k] = st[k];
+        else
+          try {
+            localStorage.setItem(k, st[k]);
+          } catch (e) {
+            window.ptArchiv[k] = st[k];
+          }
+      }
     }
   } catch (e) {}
   var hideT = 0;
@@ -83,9 +94,17 @@
   }
   var set = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
-    set.call(this, k, v);
-    if (this === localStorage && String(k).indexOf('pokertrainer') === 0)
-      post('/api/state', {key: String(k), value: String(v)});
+    var eigen = this === localStorage && String(k).indexOf('pokertrainer') === 0;
+    if (eigen && String(k).indexOf(ARC) === 0 && window.ptArchiv) window.ptArchiv[k] = String(v);
+    else
+      try {
+        set.call(this, k, v);
+      } catch (e) {
+        /* Browser-Speicher voll: die Datenbank hat trotzdem Platz */
+        if (!eigen || !window.ptArchiv) throw e;
+        window.ptArchiv[k] = String(v);
+      }
+    if (eigen) post('/api/state', {key: String(k), value: String(v)});
   };
   window.ptLog = function (t, d) {
     post('/api/log', {type: t, data: d});

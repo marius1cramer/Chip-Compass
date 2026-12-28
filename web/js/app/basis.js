@@ -1,5 +1,31 @@
 /* ---------- Oberfläche ---------- */
 const $ = s => document.querySelector(s);
+/* Datei speichern: im Browser als Download, in der Android-App über den Speichern-Dialog (das WebView kennt keine Downloads) */
+async function dateiSpeichern(name, blob) {
+  if (window.PTAndroid && window.PTAndroid.saveFile) {
+    const u = await new Promise((ok, weg) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = () => weg(r.error);
+      r.readAsDataURL(blob);
+    });
+    window.PTAndroid.saveFile(name, blob.type.split(';')[0], u.slice(u.indexOf(',') + 1));
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/* „2026-12-27-0105“ für Dateinamen */
+const dateiZeit = () => {
+  const n = new Date(),
+    z = x => String(x).padStart(2, '0');
+  return `${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}`;
+};
 let playId = 0;
 let autoSkips = 0; /* „Ab dem Flop spielen“: neu ausgeteilte Hände in Folge */
 const sleep = ms => {
@@ -14,16 +40,45 @@ const sleep = ms => {
   );
 };
 const STACKS = [200, 175, 150, 125, 100, 75, 50, 40, 30, 25, 20, 15, 12, 10, 8, 6, 5, 4, 3],
-  STACKS_R = STACKS.filter(x => x <= 100); /* zufällige Stacks: wie bisher bis 100 bb */
-let SET = {n: 9, nDef: 9, close: true, stack: 100, rand: false, solver: true, hs: ['s', 'm', 'b']};
+  STACKS_R = STACKS.filter(x => x <= 100), /* zufällige Stacks der Gegner */
+  STACKS_T = STACKS.filter(x => x > 100);
+/* Eigener Stack bei zufälligen Stacks: neun Bereiche [Name, von, bis, Größen], unten eng und nach oben immer breiter.
+   Die Grenze bei 15 bb ist die von Push/Fold (PF), ab 125 bb gelten die tiefen Charts. */
+const HSB = [
+    ['3', 3, 5, [3, 4, 5]],
+    ['6', 6, 9, [6, 7, 8, 9]],
+    ['10', 10, 14, [10, 11, 12, 13, 14]],
+    ['15', 15, 19, [15, 16, 17, 18, 19]],
+    ['20', 20, 29, [20, 22, 25, 28]],
+    ['30', 30, 49, [30, 35, 40, 45]],
+    ['50', 50, 79, [50, 60, 70, 75]],
+    ['80', 80, 124, [80, 90, 100, 110, 120]],
+    ['125', 125, 200, [125, 150, 175, 200]]
+  ],
+  HSV = Object.fromEntries(HSB.map(b => [b[0], b])),
+  /* bis Version 147: Short 3–20, Mid 20–50, Big 50–100 bb */
+  HS_ALT = {s: ['3', '6', '10', '15'], m: ['20', '30'], b: ['50', '80']},
+  hsNeu = hs => {
+    const x = Array.isArray(hs) ? hs.flatMap(k => HS_ALT[k] || k) : [];
+    return HSB.map(b => b[0]).filter(k => x.includes(k));
+  };
+let SET = {n: 9, nDef: 9, close: true, stack: 100, rand: false, solver: true, hs: ['s', 'm', 'b']}; /* hs: hsNeu macht daraus die Bereiche */
 /* Handy-App: schlanke Ansicht mit Drill und Charts (in den Einstellungen abschaltbar) */
 const LITE = () => !!window.PTAndroid && !SET.full;
 const applyLite = () => document.documentElement.classList.toggle('lite', LITE());
-const HSV = {s: [3, 4, 5, 6, 8, 10, 12, 15, 20], m: [20, 25, 30, 40, 50], b: [50, 75, 100]};
 const heroStack = L => {
-  const c = HSV[L.hs[rnd(L.hs.length)]];
+  const c = HSV[L.hs[rnd(L.hs.length)]][3];
   return c[rnd(c.length)];
 };
+/* Zufälliger Stack eines Gegners. Hast du über 100 bb, ist etwa jeder zweite auch so tief, sonst käme dein Stack nie ins Spiel. */
+const oppStack = (hero, min = 0) => {
+  const c = (hero > 100 && Math.random() < 0.5 ? STACKS_T : STACKS_R).filter(x => x >= min);
+  return c[rnd(c.length)];
+};
+/* Effektiver Stack im Postflop-Drill: dein Bereich, mindestens 20 bb (darunter gibt es kaum Spiel nach dem Flop) */
+const postStack = L => Math.max(20, L.rand ? heroStack(L) : L.stack);
+/* dieselben Bereiche als [von, bis] für die Suche in der Spot-Bibliothek */
+const postRanges = L => (L.rand ? L.hs.map(k => [Math.max(20, HSV[k][1]), Math.max(20, HSV[k][2])]) : []);
 try {
   const s = JSON.parse(localStorage.getItem('pokertrainer-set'));
   if (s && s.n >= 6 && TABLES[s.n]) Object.assign(SET, s);
@@ -44,28 +99,27 @@ if (!(SET.skipEq >= 0 && SET.skipEq <= 10)) SET.skipEq = 3;
 {
   const mk = o => {
     o = o || {};
-    const hs =
-      Array.isArray(o.hs) && o.hs.length && o.hs.every(x => HSV[x])
-        ? o.hs
-        : Array.isArray(SET.hs) && SET.hs.length && SET.hs.every(x => HSV[x])
-          ? SET.hs
-          : ['s', 'm', 'b'];
+    const hs = [o.hs, SET.hs, ['s', 'm', 'b']].map(hsNeu).find(x => x.length);
     return {
       close: o.close !== undefined ? !!o.close : SET.close !== false,
+      all: !!o.all /* alle Hände zufällig, so oft wie beim echten Austeilen */,
       rand: o.rand !== undefined ? !!o.rand : !!SET.rand,
       full: !!o.full,
+      fl1: !!o.fl1 /* „Flops rechnen“ schon einmal benutzt */,
       blind: o.blind !== false,
       pop: !!o.pop,
       real: !!o.real,
       flop: !!o.flop,
       auto: o.auto !== false,
-      hs: hs.slice(),
+      hs,
       stack: STACKS.includes(o.stack) ? o.stack : SET.stack
     };
   };
   const old = SET.L || {};
   SET.L = {s: mk(old.s), d: mk(old.d)};
 }
+const ALLE_TXT =
+  'Alle Hände zufällig: jede Hand so oft wie beim echten Austeilen, AKo so selten wie 72o, auch klare Folds. Gut, um in der Statistik deine Tendenzen zu sehen';
 const saveSet = () => {
   try {
     localStorage.setItem('pokertrainer-set', JSON.stringify(SET));
@@ -159,6 +213,7 @@ function sbRecent(m, N, f) {
     fz = m === 'd' && window.__dFreeze,
     t1 = (fz && fz.t) || Infinity;
   for (const r of LOG) {
+    if (m !== 'p' && String(r.tr || '').startsWith('kz|') !== !!(SET.train && SET.train.kz)) continue; /* „Meine Fehler üben“ zählt für sich */
     if ((r.ts || 0) >= t1 || r.m !== lm || r.q == null || (r.ts || 0) < t0 || (f && !f(r))) continue;
     const st = r.s === 'p' ? 0 : typeof r.s === 'number' ? r.s + 1 : -1;
     if (st >= 0 && st < 4) M[st].push(r);

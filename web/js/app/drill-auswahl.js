@@ -25,6 +25,7 @@ $('#d-tex').onclick = e => {
   newDrill();
 };
 function drillSelSum() {
+  if (kzAn()) return void ($('#d-sel-sum').textContent = 'Spots: aus deinen Fehlern');
   const on = id => [...document.querySelectorAll(id + ' [aria-pressed="true"]')].map(b => b.textContent.trim());
   const st = on('#d-streets'),
     parts = [st.join(', ')];
@@ -33,8 +34,10 @@ function drillSelSum() {
   if (!$('#d-pot').hidden) parts.push(on('#d-pot').join(', '));
   const pv = $('#d-pos');
   if (pv && pv.value !== '-1') parts.push(pv.options[pv.selectedIndex].text);
+  if (drillVf() >= 0) parts.push('gegen ' + POS[drillVf()]);
   if (icmOn()) return icmUI();
   $('#d-sel-sum').textContent = 'Spots: ' + parts.filter(Boolean).join(' · ');
+  flopUI();
 }
 /* Drill-Auswahl (Streets, Spot-Arten, Pot-Art, Board-Textur, Position) speichern und beim Start wiederherstellen */
 function dselSave() {
@@ -45,7 +48,7 @@ function dselSave() {
     const b = c.querySelector('[aria-pressed="true"]');
     if (b) tex[c.dataset.g] = b.dataset.k;
   });
-  SET.dsel = {streets: on('#d-streets'), types: on('#d-types'), pot: on('#d-pot'), tex, pos: $('#d-pos').value};
+  SET.dsel = {streets: on('#d-streets'), types: on('#d-types'), pot: on('#d-pot'), tex, pos: $('#d-pos').value, vpos: $('#d-vpos').value};
   saveSet();
   setTimeout(prefetchFill, 300);
   libCount();
@@ -69,6 +72,8 @@ function dselLoad() {
         c.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
     });
   if (D.pos != null && [...$('#d-pos').options].some(o => o.value === D.pos)) $('#d-pos').value = D.pos;
+  /* ältere Einstellungen und Trainings aus der Statistik kennen keinen Gegner: dann „Alle“ */
+  $('#d-vpos').value = D.vpos != null && +D.vpos < N ? D.vpos : '-1';
   drillUI();
   texUI();
   drillSelSum();
@@ -99,4 +104,59 @@ $('#d-types').onclick = e => {
   b.setAttribute('aria-pressed', on ? 'false' : 'true');
   newDrill();
 };
-$('#d-pos').onchange = () => newDrill();
+$('#d-pos').onchange = $('#d-vpos').onchange = () => newDrill();
+/* ---------- Position des Gegners (Chip-EV) ---------- */
+/* gewählte Position des Gegners, -1 = alle */
+function drillVf() {
+  return +$('#d-vpos').value;
+}
+/* Preflop-Spots [Art, deine Position] zur Auswahl. Beim Eröffnen gibt es noch keinen Gegner, außer im Small Blind (nur noch der Big Blind) */
+function preCands(ts, pf, vf) {
+  const c = [];
+  for (const t of ts)
+    for (let p = 0; p < N; p++) {
+      const hinten = t === 'open' || t === '4bet';
+      if (pf >= 0 && pf !== p) continue;
+      if (hinten ? p < 1 : p > N - 2) continue;
+      if (vf >= 0 && (t === 'rfi' ? p !== N - 2 || vf !== N - 1 : hinten ? vf >= p : vf <= p)) continue;
+      c.push([t, p]);
+    }
+  return c;
+}
+/* gewählte Preflop-Spot-Arten, die es mit diesen Stacks gibt */
+function preTypes(L) {
+  return [...document.querySelectorAll('#d-types [aria-pressed="true"]')]
+    .map(b => b.dataset.t)
+    .filter(t => L.rand || (t === '3bet' ? L.stack >= PF : t === '4bet' ? L.stack >= 40 : true));
+}
+const drillStreets = () => [...document.querySelectorAll('#d-streets [aria-pressed="true"]')].map(b => b.dataset.s);
+/* Gibt es mit diesen Positionen (-1 = egal) Spots vor bzw. ab dem Flop? */
+const preFits = (pf, vf) =>
+  SET.L.d.real ? pf < 0 || pf !== vf : preCands(preTypes(SET.L.d), pf, vf).length > 0;
+const postFits = (pf, vf) => pf < 0 || pf !== vf;
+const drillFits = (pf, vf) => {
+  const st = drillStreets();
+  return (st.includes('pre') && preFits(pf, vf)) || (st.some(x => x !== 'pre') && postFits(pf, vf));
+};
+/* Unmögliche Positionen sperren; passt der gewählte Gegner nicht mehr zur Auswahl, gilt wieder „Alle“ */
+function vposUI() {
+  const pf = +$('#d-pos').value;
+  let vf = drillVf();
+  if (vf >= 0 && !drillFits(pf, vf)) {
+    $('#d-vpos').value = '-1';
+    vf = -1;
+    setTimeout(() => {
+      drillSelSum();
+      dselSave();
+    }, 0);
+  }
+  for (const o of $('#d-vpos').options) o.disabled = +o.value >= 0 && !drillFits(pf, +o.value);
+  for (const o of $('#d-pos').options) o.disabled = +o.value >= 0 && vf >= 0 && !drillFits(+o.value, vf);
+  const rfi =
+      drillStreets().includes('pre') && !SET.L.d.real && !!document.querySelector('#d-types [data-t="rfi"][aria-pressed="true"]'),
+    note = $('#d-vpos-note');
+  note.hidden = !rfi;
+  note.textContent = rfi
+    ? 'Beim Open-Raise gibt es noch keinen Gegner. Mit gewähltem Gegner kommen solche Spots nur im Small Blind gegen den Big Blind.'
+    : '';
+}

@@ -91,6 +91,71 @@ void openWindow() {
 #endif
 }
 
+// ---------------- Symbol in der Taskleiste ----------------
+// Das Fenster gehört Edge oder Chrome. Der Browser macht sein Symbol aus dem 16-px-Bild der Seite, vergrößert wirkt es unscharf.
+// Deshalb setzt das Programm das Symbol aus der Exe in passender Größe. Der Browser setzt seins bei jedem Titelwechsel neu
+// (auch beim Fensterwechsel, siehe web/js/app/titel.js), darum hier auf jede Titeländerung antworten und kurz danach noch zweimal prüfen.
+#ifdef _WIN32
+static HWND g_iconWnd = nullptr;
+static int g_iconTry = 0;
+static bool isOurWindow(HWND w) {
+  wchar_t c[32] = L"", t[1024] = L"", p[MAX_PATH] = L"";
+  if (!GetClassNameW(w, c, 32) || wcsncmp(c, L"Chrome_WidgetWin_", 17)) return false;
+  GetWindowTextW(w, t, 1024);
+  std::wstring name;   // Titel ohne die Leerzeichen, mit denen die Seite ihn in die Mitte rückt
+  for (const wchar_t* q = t; *q; q++) if (*q != 0x200B && *q != 0x2003) name += *q;
+  if (name != L"Chip Compass") return false;
+  DWORD pid = 0, n = MAX_PATH;
+  GetWindowThreadProcessId(w, &pid);
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!h) return false;
+  const bool ok = QueryFullProcessImageNameW(h, 0, p, &n) != 0;
+  CloseHandle(h);
+  const wchar_t* f = wcsrchr(p, L'\\');
+  return ok && f && (!_wcsicmp(f, L"\\msedge.exe") || !_wcsicmp(f, L"\\chrome.exe"));
+}
+static void setIcons(HWND w) {
+  static int lastDpi = 0;
+  static HICON icon[2] = {nullptr, nullptr};   // ICON_SMALL, ICON_BIG
+  int dpi = 96;
+  if (auto f = reinterpret_cast<UINT(WINAPI*)(HWND)>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("user32.dll"), "GetDpiForWindow")))) dpi = int(f(w));
+  if (dpi <= 0) dpi = 96;
+  if (dpi != lastDpi) {   // alte Symbole nicht freigeben: Das Fenster zeigt sie vielleicht noch
+    for (int k = 0; k < 2; k++) {
+      const int px = MulDiv(k == ICON_BIG ? 32 : 16, dpi, 96);
+      icon[k] = HICON(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, px, px, 0));
+    }
+    lastDpi = dpi;
+  }
+  for (int k : {ICON_BIG, ICON_SMALL}) {
+    DWORD_PTR now = 0;
+    if (!icon[k] || !SendMessageTimeoutW(w, WM_GETICON, WPARAM(k), 0, SMTO_ABORTIFHUNG, 200, &now)) continue;
+    if (HICON(now) != icon[k]) SendMessageTimeoutW(w, WM_SETICON, WPARAM(k), LPARAM(icon[k]), SMTO_ABORTIFHUNG, 200, &now);
+  }
+}
+static void CALLBACK iconTimer(HWND, UINT, UINT_PTR id, DWORD) {
+  KillTimer(nullptr, id);
+  if (!isOurWindow(g_iconWnd)) return;
+  setIcons(g_iconWnd);
+  if (++g_iconTry < 3) SetTimer(nullptr, 0, g_iconTry == 1 ? 60 : 300, iconTimer);
+}
+static void CALLBACK onNameChange(HWINEVENTHOOK, DWORD, HWND w, LONG obj, LONG child, DWORD, DWORD) {
+  if (obj != OBJID_WINDOW || child != CHILDID_SELF || !w || !isOurWindow(w)) return;
+  g_iconWnd = w; g_iconTry = 0;
+  SetTimer(nullptr, 0, 10, iconTimer);
+}
+void taskbarIcon() {
+  if (getenv("POKER_NO_BROWSER")) return;
+  if (!SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, onNameChange, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)) return;
+  // schon offenes Fenster (Neustart durch den Wächter)
+  EnumWindows([](HWND w, LPARAM) -> BOOL { if (isOurWindow(w)) setIcons(w); return TRUE; }, 0);
+  MSG m;
+  while (GetMessageW(&m, nullptr, 0, 0) > 0) DispatchMessageW(&m);
+}
+#else
+void taskbarIcon() {}
+#endif
+
 // ---------------- Laufende ältere Version ----------------
 #ifdef _WIN32
 // alte Versionen kennen /api/quit noch nicht: Prozess am Port suchen und beenden, wenn es unser Programm ist (alter Name poker-trainer.exe oder chip-compass.exe)

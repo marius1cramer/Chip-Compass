@@ -1,4 +1,4 @@
-# Übergabe an ein anderes LLM: Chip Compass (Stand 26.12.2026, Version 143)
+# Übergabe an ein anderes LLM: Chip Compass (Stand 27.12.2026, Version 158)
 
 Dieses Dokument ist der Einstieg. Es sagt, was das Projekt ist, wie der Nutzer arbeitet, wie man in einer frischen
 Umgebung baut und ausliefert, und was offen ist. **Seit Version 137 ist der Code neu geordnet.** Aufbau, Bau, Tests und eine Tabelle
@@ -20,7 +20,7 @@ Bereiche der Oberfläche (Reiter oben):
   „GTO + Population-Exploits“, „Preflop realistisch“ (Hände so oft wie im echten Spiel).
 - **Charts**: Preflop-Charts (RFI, gegen Open, gegen 3-Bet, Cold-4-Bet), Raise/Call/Fold/All-in, 3–200 bb.
 - **Review**: importierte Handhistorien (GGPoker-Textdateien) und eigene Hände nachrechnen.
-- **Statistik**: Trefferquote, Ø bb verloren je Entscheidung (Preflop/Flop/Turn/River), HUD-Werte aus eigenen Händen.
+- **Statistik** (neu in 147): Übersicht, Leaks mit Training, Hand-Matrix, Fortschritt, Streets, Hände. Trainer/Import und Chip-EV/ICM sind streng getrennt. Aufbau: UEBERGABE.md, Teil B, Version 147.
 
 Drei Auslieferungen aus einer Quelle:
 1. **PC-Programm** (Windows): `chip-compass.exe`, statisch mit MinGW gebaut, HTTP-Server auf 127.0.0.1:8377, öffnet den
@@ -51,7 +51,7 @@ Drei Auslieferungen aus einer Quelle:
 
 ## 3. Wo was liegt
 
-GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 143.
+GitHub: **https://github.com/marius1cramer/chip-compass** (öffentlich, Branch `main`), dort liegt der neue Aufbau (seit Version 137), Stand Version 169 (APK dort noch Version 143).
 Neuester Stand: `chip-compass-quellcode.zip` im neuesten Ordner `version-N/` der Projektdateien. Aufbau (genauer in `UEBERGABE.md` A.1):
 
 ```
@@ -100,7 +100,7 @@ die Windows-Fassung lässt sich nur bauen, nicht starten.
 
 ## 5. GitHub aktualisieren
 
-Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt), am 26.12.2026 Version 139 bis 143. Ablauf:
+Am 25.12.2026 auf Wunsch des Nutzers geschehen (Version 137 und 138, alter Aufbau ersetzt), am 26.12.2026 Version 139 bis 143, am 28.12.2026 Version 169. Ablauf:
 ```bash
 cd <Klon von marius1cramer/chip-compass>
 git rm -rq web native && cp -a <quellcode>/{build.py,web,native,werkzeuge,tests,UEBERGABE.md} .
@@ -188,6 +188,15 @@ Vor dem Commit prüfen: `git diff --cached --name-only | grep -i "keystore\|\.db
 | 135 | Drill ab dem Flop blieb manchmal bei „Solver prüft den Spot …“ hängen (Rechnung von einer anderen verdrängt), jetzt wird neu gerechnet. |
 | 142 | ICM-Kopf: verbleibende Spieler groß, Farbe nach Abstand zur Bubble im Verhältnis zum Feld (rot bis grün); Rückblick zeigt die richtige Auszahlungstabelle. |
 | 143 | ICM preflop mit gemessenen Pot-Anteilen statt Schätzwerten, alle 258 Situationen neu gelöst (auf dem PC des Nutzers); ab dem Flop mit Grafikkarte 2- bis 3-mal genauer; Tische gleichmäßig besetzt (10 übrig = 5 und 5); Chart ohne Überschrift über der Auszahlung; Tests per Doppelklick (`chip-compass-test.zip`). |
+| 144 | „Eigenes Turnier“ (Preise, Starter, Stacks eingeben, Preflop in der App rechnen, Ergebnisdatei laden), das Turnier des Nutzers ist fertig gerechnet dabei; Charts auch für alle Turnier-Situationen; Häufigkeit je Aktion und Anteil gespielter Hände über jedem Chart; Logo überall rund und als Vektorgrafik; Fenstertitel nur „Chip Compass“, mittig; `chip-compass-turnier-rechnen.zip` zum Rechnen per Doppelklick. |
+| 145 | Knopf „Drill/ICM einstellen“ überall gleich groß, zeigt die vier Streets statt abgeschnittenem Text; scharfes Symbol in der Windows-Taskleiste (das Programm setzt es selbst, weil Edge nur ein grobes liefert); Logo-Fassung für kleine Größen überarbeitet |
+| 146 | Option „Alle Hände zufällig“ (Standard aus) für ICM, ICM-Drill und Cash-Drill: Hände so oft wie beim echten Austeilen, auch klare Folds; Statistik-Filter „Nur zufällig ausgeteilte“; HUD auch für den ICM-Drill |
+| 147 | Neue Statistik-Seite (`web/js/app/statistik/`), Verlauf wird nie mehr gekürzt, Push/Fold SB gegen BB selbst gerechnet, Lösungs-Import CSV/JSON. Offen: Quelle für Preflop-Lösungen (Entscheidung des Nutzers), Auszahlung für importierte Turniere eingeben. |
+| 160 | Fehler-Export: Hände von vor Version 156 werden aus den gespeicherten Angaben Schritt für Schritt nachgestellt (`feAlt`), Board und Farben fehlen dort. Leere Statistik-Auswahl führt per Knopf zu den vorhandenen Händen. |
+| 158 | „Eigenes Turnier“: Werte während der Rechnung geändert = Hinweis und „Neu rechnen“; Tische des alten Stands verfallen überall (`T.v` in der Kennung der Situation). |
+| 157 | „Eigenes Turnier“ überarbeitet: Knopf fest oben rechts, Fenster schließt nicht mehr durch Klick daneben, Eingaben sofort als Entwurf gespeichert (`pokertrainer-turnier-entwurf`), ein Preisfeld je Platz, Vorlagen. Enthält 156 (Statistik und Fehler exportieren). |
+| 156 | Export in der Statistik: Excel, CSV (`statistik/export.js`) und alle Fehler mit ganzer Hand History als Textdatei (`statistik/fehler-export.js`). `handverlauf.js` schreibt Trainer-Hände mit Fehler mit (`pokertrainer-hh1` …), erst ab 156. Farben und Handy-Hinweise der Statistik verbessert. |
+| 151 | 1.000 Turnier-Flops werden auf dem PC im Hintergrund vorgerechnet (`web/js/app/icm/flops.js`), Lösung je Flop für alle Hände, Anhalten und Stand unter „Drill einstellen“; das 208-Tische-Turnier des Nutzers ist fest enthalten. |
 | 141 | Tab „ICM“: Chart „Was du machen sollst“ und Range des Gegners, auf Wunsch schon vor der Entscheidung; Zahnrad-Knöpfe am PC oben neben „Einstellungen“; Drill ICM nach Positionen (z. B. BTN gegen BB). |
 | 140 | ICM: neue Phase „Pre-Bubble“ (bis zum Geld müssen noch 10 % der gestarteten Spieler raus), 40 neue Situationen, jetzt 258. |
 | 139 | „Warum?“ nach jeder Turnier-Entscheidung (Tab „ICM“ und Drill): Vergleich mit Chips, nötige Equity, Folds, Wert des Stacks. Ersetzt „So wird bewertet“ im Tab „ICM“. Quelle `web/js/app/icm/erklaerung.js`. |

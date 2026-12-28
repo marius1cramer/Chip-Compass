@@ -96,9 +96,41 @@ function preDepth() {
   for (const d of PRE_D) if (Math.abs(d - s) < Math.abs(b - s)) b = d;
   return b;
 }
+/* Größe des Open-Raise im Tab „Charts“ (Version 154): 0 = Standard (2,5 bb, unter 40 bb 2 bb). Nur mitOpen() setzt sie, für die Dauer eines Aufrufs;
+   Drill, Spielen und Review rechnen immer mit dem Standard. Der Small Blind raist 0,5 bb mehr, 3-Bet und 4-Bet wachsen im selben Verhältnis. */
+let OPENZ = 0;
+const openStd = () => (STACK < 40 ? 2 : 2.5);
+/* wählbare Größen beim aktuellen Stack */
+const openWahl = () => (STACK < PF ? [] : STACK < 40 ? [2, 2.2, 2.5, 3] : [2, 2.2, 2.5, 3, 4]);
+function mitOpen(s, f) {
+  const o = OPENZ;
+  OPENZ = s && s !== openStd() && openWahl().includes(s) ? s : 0;
+  try {
+    return f();
+  } finally {
+    OPENZ = o;
+  }
+}
+/* Verhältnis zur Größe, für die die mitgelieferten 3-Bet- und 4-Bet-Größen gelten */
+const openFaktor = o => (OPENZ && STACK >= 40 ? (o === N - 2 ? (OPENZ + 0.5) / 3 : OPENZ / 2.5) : 1);
+/* Charts für andere Größen (PRE_OPEN): nur für 9 Spieler gerechnet, kleinere Tische sind die hinteren Positionen davon.
+   Unter 40 bb braucht es nur die Open-Range, den Rest löst solveReshove. */
+function preGetOpen(d) {
+  const kurz = STACK < 40,
+    key = [N, d, OPENZ, kurz].join('|');
+  let o = _pre.get(key);
+  if (!o) {
+    const raw = kurz ? {f: PRE_OPEN.kurz[OPENZ]} : PRE_OPEN.tief[OPENZ][d],
+      ab = 9 - N;
+    o = {d, f: raw.f.slice(ab).map(preDec), p: {}, raw, ab};
+    _pre.set(key, o);
+  }
+  return o;
+}
 function preGet() {
   const d = preDepth(),
     key = N + '|' + d;
+  if (OPENZ) return preGetOpen(d);
   let o = _pre.get(key);
   if (!o) {
     const raw = PRE[key];
@@ -112,9 +144,8 @@ function prePair(o, k) {
     id = o + '-' + k;
   let x = P.p[id];
   if (x) return x;
-  const a = P.raw.p[id].split(',').map(preDec),
-    tb = k >= N - 2 ? 10 : 7.5,
-    fb = tb >= 10 ? 23 : 18;
+  const a = P.raw.p[P.ab == null ? id : `${o + P.ab}-${k + P.ab}`].split(',').map(preDec),
+    fb = (k >= N - 2 ? 23 : 18) * openFaktor(o);
   const j4 = fb >= 0.45 * P.d;
   /* Bindet die 4-Bet ohnehin den Stack, hat der Solver sie als All-in gerechnet: dann ist gegen die 4-Bet All-in die Hauptaktion und Call gleichwertig */
   x = {
@@ -152,7 +183,7 @@ const RV_TRAP = (() => {
 const _mix = new Map();
 function rfiMix(p) {
   if (STACK < PF || STACK >= PUSHMIX) return null;
-  const key = N + '|' + STACK + '|' + p;
+  const key = [N, STACK, p, OPENZ].join('|');
   if (_mix.has(key)) return _mix.get(key);
   const ws = Math.max(0, Math.min(1, (PUSHMIX - STACK) / (PUSHMIX - PF))),
     push = solvePush(p).push.r,
@@ -210,8 +241,24 @@ const at = (x, f) => {
   }
 };
 /* Stack-Bereiche: ab 40 bb normale Charts, 15 bis 30 bb Raise mit All-in als 3-Bet, unter 15 bb Push-or-Fold */
-const openSize = p => (STACK < PF ? STACK : STACK < 40 ? (p === N - 2 ? 2.5 : 2) : p === N - 2 ? 3 : 2.5),
-  threeBetSize = p => (STACK < 40 ? STACK : p >= N - 2 ? 10 : 7.5);
+const openSize = p => (STACK < PF ? STACK : (OPENZ || openStd()) + (p === N - 2 ? 0.5 : 0)),
+  /* o = Eröffner, nur im Tab „Charts“ nötig */
+  threeBetSize = (p, o) => (STACK < 40 ? STACK : (p >= N - 2 ? 10 : 7.5) * openFaktor(o));
+/* Kleiner Raise unter 15 bb: neben dem All-in immer wählbar, solange danach noch mindestens so viel übrig ist wie der Raise selbst; 0 = nur All-in */
+const kleinOpen = (p, e) => {
+  const os = p === N - 2 ? 2.5 : 2;
+  return e < PF && e >= 2 * os ? os : 0;
+};
+/* 3-Bet neben dem All-in bei 15 bis 39 bb: 3-fach, aus den Blinds 3,5-fach, höchstens der halbe Stack; 0 = wäre kein erlaubter Raise, also nur All-in */
+const klein3 = (p, os, e) => {
+  const z = Math.min(Math.round(os * (p >= N - 2 ? 3.5 : 3) * 2) / 2, Math.floor(e) / 2);
+  return z >= 2 * os ? z : 0;
+};
+/* 5-Bet gegen eine 4-Bet auf fb (deine 3-Bet war tb): 2,2-fach, höchstens der halbe Stack; 0 = wäre kein erlaubter Raise, also nur All-in */
+const klein5 = (tb, fb, e) => {
+  const z = Math.min(Math.round(fb * 2.2), Math.floor(e) / 2);
+  return z >= 2 * fb - tb ? z : 0;
+};
 /* knappe Hände: gemischt gespielt oder direkt an der Grenze der Range */
 const _cl = new WeakMap();
 function closeSet(sp) {

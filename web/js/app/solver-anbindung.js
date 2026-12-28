@@ -48,9 +48,9 @@ function startSolveNative(q) {
     }
     return out;
   };
-  const H0 = pick(q.hC, [ha, hb]),
+  const H0 = pick(q.hC, q.all ? null : [ha, hb]),
     H1 = pick(q.vC, null);
-  if (H1.length < 2) return null;
+  if (H1.length < 2 || !H0.length) return null;
   const st = q.street,
     body = {
       board: q.board,
@@ -67,6 +67,11 @@ function startSolveNative(q) {
       budgetMs: q.budgetMs || NBUDGET[st] * (SET.solverT || 1),
       quality: SET.solverQ || 'normal'
     };
+  /* für alle Hände: die Anfrage hängt nicht an deiner Hand, feste Rechenzeit und Genauigkeit, damit die Lösung wiedergefunden wird */
+  if (q.all) {
+    delete body.hero;
+    Object.assign(body, {all: true, budgetMs: NBUDGET[st] * (q.all.t || 1), quality: q.all.q || 'normal'});
+  }
   if (q.icm) body.icm = q.icm;
   if (q.prefetch) body.prefetch = true;
   if (SET.gpu === false) body.gpu = false; /* Einstellung „Prozessor“; gehört nicht zum Cache-Schlüssel */
@@ -74,6 +79,13 @@ function startSolveNative(q) {
   const H = {'Content-Type': 'application/json'},
     job = {done: false, native: true};
   let id = null;
+  job.hands = H0;
+  const own = H0.findIndex(c => c.a === ha && c.b === hb),
+    mine = r => {
+      if (!q.all || own < 0 || !r.evA) return r;
+      const col = z => z && z.map(x => x[own]);
+      return Object.assign({}, r, {freq: col(r.strat), ev: col(r.evA)}, r.evGA && {evG: col(r.evGA), freqG: col(r.strat)}, r.evCA && {evC: col(r.evCA), fold: col(r.foldA), eqC: col(r.eqCA)});
+    };
   const p = fetch('/api/solve', {method: 'POST', headers: H, body: JSON.stringify(body)})
     .then(r => r.json())
     .then(d => {
@@ -92,7 +104,7 @@ function startSolveNative(q) {
         /* von einer anderen Rechnung verdrängt: leer oder unfertig, der Aufrufer rechnet dann neu */
         if (!r.ev || (r.pr && mode === 'final')) throw new Error('Rechnung abgebrochen');
         if (r.done) job.done = true;
-        return popRes(r);
+        return popRes(mine(r));
       });
   /* Gegner-Rechnungen (eigenes Zeitbudget): gleich das fertige Ergebnis, damit er nicht nach einer unfertigen Lösung handelt */
   job.ready = q.budgetMs ? () => get('final') : ms => new Promise(r => setTimeout(r, ms || 0)).then(() => get('now'));

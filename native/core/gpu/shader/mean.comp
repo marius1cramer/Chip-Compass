@@ -1,0 +1,16 @@
+#version 450
+#include "common.glsl"
+// Abstand zu GTO im Turnier, eigener Zug: Wert der eigenen Durchschnittsstrategie (Gewichte wie in avg.comp)
+void main() {
+  Item n = item(); uint A = n.num;
+  if (alive[n.rs] == 0u) return;
+  float fr = scale[2 * n.pid] / 32767.0, fs = scale[2 * n.pid + 1] / 32767.0, thr = 8.0 * fs;
+  for (uint i = ID; i < nT; i += WG) {
+    float sum = 0, ps = 0, br = -1e38, vs = 0, vr = 0, vb = 0;
+    for (uint a = 0; a < A; a++) {
+      uint k = n.mem + a * nT + i; float r = float(int(Rq[k])) * fr, q = float(int(Sq[k])) * fs, v = val[(n.cvs + a) * nT + i];
+      sum += q; vs += q * v; ps += max(r, 0.0); vr += max(r, 0.0) * v; if (r > br) { br = r; vb = v; }
+    }
+    val[n.vs * nT + i] = sum > thr ? vs / sum : ps > 0 ? vr / ps : vb;
+  }
+}

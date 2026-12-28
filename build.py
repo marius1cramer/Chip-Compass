@@ -21,7 +21,7 @@ import bundle   # noqa: E402
 
 FONTS = {'barlow': ('Barlow', (400, 500, 600)), 'barlow-condensed': ('Barlow Condensed', (500, 600, 700))}
 PC_UI = NATIVE / 'build' / 'index.html'
-NOT_IN_SOURCE = {'.git', 'build', 'out', 'node_modules', 'assets', '__pycache__'}
+NOT_IN_SOURCE = {'.git', 'build', 'out', 'node_modules', 'assets', '__pycache__', 'zwischenstand'}
 
 
 def run(*cmd, cwd=ROOT):
@@ -34,11 +34,6 @@ def version():
 
 def b64(path):
     return base64.b64encode(path.read_bytes()).decode()
-
-
-def icon(size, target):
-    run('rsvg-convert', '-w', size, '-h', size, WEB / 'logo' / 'icon.svg', '-o', target)
-    return target
 
 
 def font_css():
@@ -72,9 +67,8 @@ def zip_files(name, files):
 def ui():
     bundle.write(OUT / 'chip-compass.html')
     PC_UI.parent.mkdir(exist_ok=True)
-    fav = b64(icon(192, PC_UI.parent / 'icon-192.png'))
     start = (WEB / 'js' / 'pc-start.js').read_text(encoding='utf8')
-    html = offline_page(f'<link rel="icon" href="data:image/png;base64,{fav}">', f'\n<script>\n{start}</script>')
+    html = offline_page('', f'\n<script>\n{start}</script>')
     if not PC_UI.exists() or PC_UI.read_text(encoding='utf8') != html:   # unverändert: nichts neu übersetzen
         PC_UI.write_text(html, encoding='utf8')
 
@@ -113,8 +107,9 @@ def pwa():
     (d / 'index.html').write_text(offline_page(head, footer=sw), encoding='utf8')
     for name in ('manifest.webmanifest', 'sw.js', 'LIESMICH.txt'):
         shutil.copy(WEB / 'pwa' / name, d)
-    for size in (192, 512):
-        icon(size, d / f'icon-{size}.png')
+    shutil.copy(WEB / 'logo' / 'logo.svg', d)
+    for name, size in (('logo', 192), ('logo', 512), ('maske', 192), ('maske', 512)):   # Bilder für Geräte ohne SVG-Symbole
+        run('rsvg-convert', '-w', size, '-h', size, WEB / 'logo' / f'{name}.svg', '-o', d / f'{name}-{size}.png')
     zip_files('chip-compass-app.zip', [(p, p.name) for p in sorted(d.iterdir())])
 
 

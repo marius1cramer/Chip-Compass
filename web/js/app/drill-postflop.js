@@ -87,27 +87,65 @@ function seededRandom(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/* Pot zu zweit am Flop: wer mit welcher Range und Größe dort ankommt. pt: srp, 3b, 4b; pf: gewählte Position (-1 = egal) */
-function potSpot(pt, e, pf) {
-  let h, v, agg, hR, vR, put, line, seq;
+/* Wer gegen wen: du h, Gegner v, Eröffner o. Zieht nur Zufallszahlen und rechnet nichts; die Reihenfolge der Ziehungen muss für pf ohne vf
+   gleich bleiben, sonst passen die Spots der Bibliothek nicht mehr zu ihren Lösungen */
+function potPair(pt, pf) {
+  let h, v;
   if (pt === 'srp') {
     /* einfach geraister Pot: du eröffnest und einer callt, oder du verteidigst den Big Blind */
-    let op;
     if ((pf === N - 1 || (pf < 0 && Math.random() < 0.4)) && N > 2) {
-      h = N - 1;
       v = rnd(N - 2);
-      op = v;
+      return {h: N - 1, v, o: v};
+    }
+    h = pf >= 0 && pf < N - 1 ? pf : rnd(N - 1);
+    v = h < N - 3 && Math.random() < 0.3 ? N - 3 : N - 1;
+    return {h, v, o: h};
+  }
+  /* 3-Bet- und 4-Bet-Pots: entweder hast du eröffnet (A) oder der Gegner (B) */
+  const A = pf === N - 1 ? false : pf === 0 ? true : Math.random() < 0.5;
+  if (A) {
+    h = pf >= 0 ? pf : rnd(N - 1);
+    v = h + 1 + rnd(N - 1 - h);
+  } else {
+    h = pf >= 0 ? pf : 1 + rnd(N - 1);
+    v = rnd(h);
+  }
+  return {h, v, o: A ? h : v};
+}
+/* Paar mit gewähltem Gegner vf: wer zuerst dran ist, hat eröffnet. Ohne eigene Position alle anderen gleich oft */
+function potPairVs(pf, vf) {
+  const h = pf >= 0 ? pf : (vf + 1 + rnd(N - 1)) % N;
+  return {h, v: vf, o: Math.min(h, vf)};
+}
+/* Bei kurzen Stacks callt z. B. der Small Blind gegen CO und BTN gar nicht: für so eine gewählte Paarung den Stack anheben, bis es Calls gibt */
+function srpStack(e0, pf, vf) {
+  if (pf < 0 || vf < 0) return e0;
+  const o = Math.min(pf, vf),
+    c = Math.max(pf, vf);
+  return [e0, 25, 30, 40, 50].find(e => e >= e0 && at(e, () => baseOpen(c, o)).c.some(x => x > 0)) ?? e0;
+}
+/* Pot zu zweit am Flop: wer mit welcher Range und Größe dort ankommt. pt: srp, 3b, 4b; pf, vf: gewählte Positionen (-1 = egal) */
+function potSpot(pt, e, pf, vf = -1) {
+  const pair = vf >= 0 ? potPairVs(pf, vf) : potPair(pt, pf),
+    h = pair.h;
+  let v = pair.v,
+    agg,
+    hR,
+    vR,
+    put,
+    line,
+    seq;
+  if (pt === 'srp') {
+    const op = pair.o;
+    if (op === v) {
       agg = 'vill';
       hR = at(e, () => baseOpen(h, v)).c;
       vR = at(e, () => baseRfi(v)).r;
     } else {
-      h = pf >= 0 && pf < N - 1 ? pf : rnd(N - 1);
-      v = h < N - 3 && Math.random() < 0.3 ? N - 3 : N - 1;
-      op = h;
       agg = 'hero';
       hR = at(e, () => baseRfi(h)).r;
       vR = at(e, () => baseOpen(v, h)).c;
-      if (!vR.some(x => x > 0)) {
+      if (vf < 0 && !vR.some(x => x > 0)) {
         v = N - 1;
         vR = at(e, () => baseOpen(v, h)).c;
       }
@@ -119,15 +157,7 @@ function potSpot(pt, e, pf) {
       {p: op === h ? v : h, to: put, text: `${POS[op === h ? v : h]} callt.`}
     ];
   } else {
-    /* 3-Bet- und 4-Bet-Pots: entweder hast du eröffnet (A) oder der Gegner (B) */
-    const A = pf === N - 1 ? false : pf === 0 ? true : Math.random() < 0.5;
-    if (A) {
-      h = pf >= 0 ? pf : rnd(N - 1);
-      v = h + 1 + rnd(N - 1 - h);
-    } else {
-      h = pf >= 0 ? pf : 1 + rnd(N - 1);
-      v = rnd(h);
-    }
+    const A = pair.o === h;
     const o = A ? h : v,
       t3 = A ? v : h,
       os = o === N - 2 ? 3 : 2.5,
@@ -204,6 +234,8 @@ const liveCtx = (my, street, hist, skip) => ({
       : t;
   }
 });
+/* opt.linie: Züge vor der Entscheidung vorgeben, opt.meta bekommt Austeilung (D) und Züge (linie) eines Probelaufs (konzept-drill.js)
+   opt.fest: gespeicherter Flop mit allen Karten (flops-rechnen.js), opt.alle: Lösung für alle Hände */
 async function drillPost(my, street, e0, opt) {
   opt = opt || {};
   const dry = !!opt.dry;
@@ -213,23 +245,25 @@ async function drillPost(my, street, e0, opt) {
     seedOff = () => {
       Math.random = RANDOM0;
     };
-  const full = SET.L.d.full,
+  const X = opt.fest,
+    full = SET.L.d.full,
     env = dry ? null : drillEnv(my);
   /* opt.filters: feste Erzeugungs-Filter (Spot-Bibliothek), sonst die aktuelle Auswahl */
   const F = opt.filters,
     sel = F ? F.sel : texSel(),
-    pf = F ? F.pf : +$('#d-pos').value;
+    pf = F ? F.pf : +$('#d-pos').value,
+    vf = F ? (F.vf ?? -1) : drillVf();
   const pots = F ? F.pots : [...document.querySelectorAll('#d-pot [aria-pressed="true"]')].map(b => b.dataset.s);
   if (!dry) {
     Dv.fb.className = 'fb';
     Dv.fb.innerHTML = '';
     Dv.chart.innerHTML = '';
   }
-  for (let tr = 0; tr < 60; tr++) {
+  for (let tr = 0; tr < (X ? 1 : 60); tr++) {
     seedOn(tr);
     if (!dry) histReset('d');
-    const pt = pots[rnd(pots.length)] || 'srp',
-      e = pt === 'srp' ? e0 : Math.max(40, e0);
+    const pt = X ? X.pt : pots[rnd(pots.length)] || 'srp',
+      e = X ? X.e : pt === 'srp' ? srpStack(e0, pf, vf) : Math.max(40, e0);
     if (pt === 'mw') {
       if (!window.ptNative || !SET.solver) {
         seedOff();
@@ -247,9 +281,9 @@ async function drillPost(my, street, e0, opt) {
       if (r3 && r3.r === 'done') return drillNext(my, r3.label);
       continue;
     }
-    const {h, v, agg, hR, vR, put, line, seq} = potSpot(pt, e, pf);
+    const {h, v, agg, hR, vR, put, line, seq} = potSpot(pt, e, X ? X.h : pf, X ? X.v : vf);
     const used = new Uint8Array(52),
-      flop = genFlop(sel, used);
+      flop = X ? X.b.slice(0, 3) : genFlop(sel, used);
     if (!flop) continue;
     flop.forEach(c => (used[c] = 1));
     if (opt.meta) {
@@ -257,14 +291,14 @@ async function drillPost(my, street, e0, opt) {
       opt.meta.h = h;
       opt.meta.flop = flop;
     }
-    const hh = pickCombo(hR, used);
+    const hh = X ? X.hh : pickCombo(hR, used);
     if (!hh) continue;
     used[hh[0]] = used[hh[1]] = 1;
     if (!dry) {
       drillMeta = {hand: shortHand(hh), pos: POS[h], post: true};
       drillG = null;
     }
-    const vh = pickCombo(vR, used);
+    const vh = X ? X.vh : pickCombo(vR, used);
     if (!vh) continue;
     used[vh[0]] = used[vh[1]] = 1;
     const d = [],
@@ -273,13 +307,14 @@ async function drillPost(my, street, e0, opt) {
     hands[v] = vh;
     flop.forEach((c, i) => (d[2 * N + i] = c));
     for (let i = 3; i < 5;) {
-      const c = rnd(52);
-      if (!used[c]) {
+      const c = X ? X.b[i] : rnd(52);
+      if (X || !used[c]) {
         used[c] = 1;
         d[2 * N + i] = c;
         i++;
       }
     }
+    if (opt.meta) Object.assign(opt.meta, {linie: [], D: {pt, h, v, e, b: [0, 1, 2, 3, 4].map(i => d[2 * N + i]), hh, vh}});
     const stk = POS.map(() => e),
       T = newTable(h, stk),
       inv = blindInv();
@@ -301,7 +336,10 @@ async function drillPost(my, street, e0, opt) {
         seq.map(x => (x.p === h ? {...x, text: toYou(x.text, POS[h])} : x)),
         true
       );
-    const base = {T, d, hi: h, v, hands, inv, hR, vR, agg, eff: e, stk, pt, drill: {street, full}, onDecision: seedOff};
+    const base = {T, d, hi: h, v, hands, inv, hR, vR, agg, eff: e, stk, pt, drill: {street, full}, onDecision: seedOff, altMenue: opt.altMenue, probe: opt.probe, linie: opt.linie, alle: opt.alle};
+    /* Bibliothek mit gewähltem Gegner: der Gegner ist dort nur aus dem Startwert geschätzt, am Spot selbst prüfen */
+    if (opt.libVf >= 0) base.passt = () => v === opt.libVf;
+    if (X) seedOn(0); /* derselbe Zufall ab dem Flop, egal was davor gezogen wurde */
     const r = dry
       ? await postflop({...base, ...dryCtx(), meta: opt.meta, finish: async () => 'abort'}).finally(seedOff)
       : await postflop({
@@ -317,13 +355,7 @@ async function drillPost(my, street, e0, opt) {
           },
           draw: () => renderTable(Dv.table, T),
           onRange: (cs, bd, st) => {
-            if (my === drillId)
-              Dv.chart.innerHTML = oppRangeHTML(
-                POS[v],
-                cs,
-                bd,
-                `So spielt ${POS[v]} an deiner Entscheidung am ${STREETS[st]}: seine Range nach dem Preflop und seinen bisherigen Aktionen laut Solver.`
-              );
+            if (my === drillId) Dv.chart.innerHTML = oppPostHTML(v, cs, bd, st);
           },
           record: (g, title, html) => {
             /* Bibliotheks-Spot: Bewertung der ersten Entscheidung melden; dreimal hintereinander sehr gut = Spot wird ersetzt */
@@ -342,6 +374,8 @@ async function drillPost(my, street, e0, opt) {
       continue;
     }
     if (my !== drillId) return;
+    if (X && (r === 'skip' || r === 'abort')) return r;
+    if (r === 'andere') return newDrill();
     if (r !== 'done' && r !== 'abort' && r !== 'skip') return;
     /* Bibliotheks-Spot ohne echten Fehler: aus der Bibliothek nehmen und den nächsten holen */
     if (r === 'skip' && opt.libId) {
@@ -358,7 +392,7 @@ async function drillPost(my, street, e0, opt) {
   seedOff();
   if (dry) return 'none';
   Dv.info.textContent =
-    'Für diese Auswahl habe ich keinen passenden Spot gefunden. Wähle eine andere Textur oder Position.';
+    'Für diese Auswahl habe ich keinen passenden Spot gefunden. Wähle eine andere Textur, Pot-Art oder Position.';
   Dv.acts.innerHTML = '';
   Dv.table.innerHTML = '';
 }

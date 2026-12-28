@@ -32,7 +32,8 @@ let drillG = null,
   drillMeta = null;
 const gWorse = (a, b) =>
   !a ? b : !b ? a : ['best', 'ok', 'bad'][Math.max(['best', 'ok', 'bad'].indexOf(a), ['best', 'ok', 'bad'].indexOf(b))];
-/* aktuellen Spot mit Bewertung in den Verlauf legen */
+/* aktuellen Spot mit Bewertung in den Verlauf legen. Eine Hand, die vor dem Flop beginnt und ab dem Flop weitergeht, bekommt
+   zwei Felder: Preflop und Postflop, jedes mit der Bewertung seiner eigenen Entscheidungen (Wunsch des Nutzers) */
 function drillArchive(label) {
   if (icmOn()) hbOf('i').h++;
   else {
@@ -43,21 +44,45 @@ function drillArchive(label) {
   const H = HIST.d;
   if (!H || !H.snaps.length) return;
   histLeaveArch('d');
+  bwZu(Dv.chart);
+  bwZu(Dv.fb);
   if (!drillG) return;
   const m = drillMeta || {hand: '?', pos: ''};
-  ARCH.push({
-    snaps: H.snaps.slice(),
-    label: label || `${m.hand} am ${m.pos}`,
-    fb: Dv.fb.innerHTML,
-    cls: Dv.fb.className,
-    chart: Dv.chart.innerHTML,
-    pay: Dv.pay.innerHTML,
-    g: drillG,
-    hand: m.hand,
-    pos: m.pos,
-    post: !!m.post
-  });
-  if (ARCH.length > ARCHMAX_D) ARCH.shift();
+  decGrab();
+  const snaps = H.snaps.slice(),
+    t = decTeile(snaps),
+    icm = icmOn(),
+    lege = (post, ds, x) => {
+      const g = x.g,
+        /* Klick springt zu deiner Entscheidung, bei mehreren zur schlechtesten */
+        z = ds.find(y => y.d.g === g) || ds[0];
+      ARCH.push({snaps, pay: Dv.pay.innerHTML, hand: m.hand, pos: m.pos, post, icm, start: z ? z.i : null, ...x});
+      /* je Spielart und Street-Gruppe die letzten 16 behalten, damit die eine Liste die andere nicht verdrängt */
+      const gl = ARCH.filter(A => A.icm === icm && A.post === post);
+      if (gl.length > STRIP_N) ARCH.splice(ARCH.indexOf(gl[0]), 1);
+    };
+  if (t.pre.length && t.post.length)
+    for (const [post, ds, wo] of [
+      [false, t.pre, 'Preflop'],
+      [true, t.post, 'ab dem Flop']
+    ]) {
+      const label = `${m.hand} am ${m.pos}, ${wo}`;
+      if (ds.length === 1) {
+        const y = ds[0].d;
+        lege(post, ds, {label, g: y.g, cls: 'fb ' + y.g, fb: y.html, chart: y.chart});
+      } else {
+        const A = auswertung(ds.map(({d: y}) => ({g: y.g, html: y.html, chart: y.chart, at: y.lage})), post ? 'Ab dem Flop' : 'Preflop');
+        lege(post, ds, {label, g: A.g, cls: 'fb ' + A.g, fb: A.html, chart: A.chart});
+      }
+    }
+  else
+    lege(!!m.post, m.post ? t.post : t.pre, {
+      label: label || `${m.hand} am ${m.pos}`,
+      g: drillG,
+      cls: Dv.fb.className,
+      fb: Dv.fb.innerHTML,
+      chart: Dv.chart.innerHTML
+    });
   stripUI('d');
 }
 /* Spielen: jede fertige Hand in die Leiste „Letzte Hände“ (Farbe = schlechteste Entscheidung der Hand) */
@@ -217,6 +242,9 @@ function drillRecord(g, title, html) {
   drillShow(g, title, html);
 }
 function drillShow(g, title, html) {
+  html += kzNach();
+  setTimeout(() => trBild(g, title, html), 0);
+  if (lastDec.d) lastDec.d.html = `<strong>${title}</strong>${html}`;
   Dv.chart.innerHTML = '';
   Dv.fb.className = 'fb ' + g;
   Dv.fb.innerHTML = `<strong>${title}</strong>${html}`;
@@ -224,12 +252,18 @@ function drillShow(g, title, html) {
 /* Nächster Spot im Drill: Street aus der Auswahl ziehen, dann Turnier-, Postflop- oder Preflop-Spot */
 async function newDrill(tries) {
   const my = ++drillId;
+  neueHand();
   blindSet(false);
   histReset('d');
   drillG = null;
   drillMeta = null;
+  vposUI();
+  if (kzAn()) return kzDrill(my);
   if (icmOn()) return icmDrill(my);
-  const sts = [...document.querySelectorAll('#d-streets [aria-pressed="true"]')].map(b => b.dataset.s),
+  const pf = +$('#d-pos').value,
+    vf = drillVf(),
+    /* mit gewähltem Gegner nur Streets, auf denen es diese Paarung gibt */
+    sts = drillStreets().filter(s => vf < 0 || (s === 'pre' ? preFits(pf, vf) : postFits(pf, vf))),
     street = sts[rnd(sts.length)] || 'pre';
   return street === 'pre' ? drillPre(my, tries || 0) : drillPostNext(my, +street);
 }
@@ -240,37 +274,34 @@ async function drillPostNext(my, street) {
       drillPost(
         my,
         street,
-        Math.max(20, L.rand ? Math.min(heroStack(L), STACKS_R[rnd(STACKS_R.length)]) : L.stack),
+        postStack(L),
         Object.assign({seed: (RANDOM0() * 2147483647) | 0}, filters && {filters})
       );
   if (window.ptNative) prefLoad();
   /* 3-Wege-Pots kommen nicht aus der Bibliothek: bei gemischter Auswahl anteilig direkt erzeugen */
   const potSel = [...document.querySelectorAll('#d-pot [aria-pressed="true"]')].map(b => b.dataset.s);
-  if (
-    potSel.includes('mw') &&
-    window.ptNative &&
-    SET.solver &&
-    !PREF.q.some(x => x.pt === 'mw') &&
-    Math.random() < 1 / potSel.length
-  )
-    return fresh({sel: texSel(), pf: +$('#d-pos').value, pots: ['mw']});
+  const mw = potSel.includes('mw') && window.ptNative && SET.solver && Math.random() < 1 / potSel.length;
+  /* zuerst die Flops, die du selbst hast rechnen lassen */
+  if (street === 0 && !mw && (await flopDrill(my)) !== 'leer') return;
+  if (mw && !PREF.q.some(x => x.pt === 'mw'))
+    return fresh({sel: texSel(), pf: +$('#d-pos').value, vf: drillVf(), pots: ['mw']});
   const pq = PREF.key === prefKey() ? PREF.q.shift() : null;
   if (pq) prefSave();
   if (pq) return drillPost(my, pq.street, pq.e0, {seed: pq.seed});
   if (libOn()) {
     try {
-      const e = await libApi('pick', libFilter());
+      const e = await libPick();
       if (my !== drillId) return;
       LIB.total = e.total || LIB.total;
       LIB.match = e.match || 0;
       libUI();
-      if (e && e.id) return drillPost(my, e.street, e.e0, {seed: e.seed, filters: e.gen, libId: e.id});
+      if (e && e.id) return drillPost(my, e.street, e.e0, {seed: e.seed, filters: e.gen, altMenue: (e.gen || {}).menue !== RAISEMENU, libId: e.id, libVf: drillVf()});
     } catch (e) {}
   }
   return fresh();
 }
-/* Preflop-Spot der Art t (rfi, open, 3bet, 4bet) für den Spieler h: Gegner, Größen, Strategie und Beschreibung. null = passt nicht zu diesen Stacks */
-function preSpot(t, h, stk) {
+/* Preflop-Spot der Art t (rfi, open, 3bet, 4bet) für den Spieler h: Gegner (vf: gewählte Position, -1 = egal), Größen, Strategie und Beschreibung. null = passt nicht zu diesen Stacks */
+function preSpot(t, h, stk, vf = -1) {
   let v = -1,
     sp0 = null,
     rl,
@@ -285,10 +316,7 @@ function preSpot(t, h, stk) {
     iso = false,
     isz = 0,
     commit = false,
-    isoB = false,
-    t3 = 0,
-    s3 = false,
-    s3eq = false;
+    t3 = 0;
   if (t === 'rfi') {
     eff = behindStack(stk, h);
     os = openTo(stk, h);
@@ -297,31 +325,22 @@ function preSpot(t, h, stk) {
     canR = true;
     desc = h === 0 ? 'Du bist als Erster dran.' : `Alle vor dir folden. Du bist am ${POS[h]}.`;
   } else if (t === 'open') {
-    v = rnd(h);
+    v = vf >= 0 ? vf : rnd(h);
     const e1 = behindStack(stk, v);
     os = openTo(stk, v);
     eff = Math.min(stk[h], stk[v]);
     vRange = at(e1, () => baseRfi(v)).r;
     if (e1 < PF) {
-      sp0 = at(eff, () => solvePush(v).call[h === N - 2 ? 1 : h === N - 1 ? 2 : 0]);
-      rl = 'All-in';
-      canR = false;
-      iso = stk[h] > os && stk.some((x, q) => q > h && x > 0);
-      if (iso) {
-        isz = isoSize(os, stk[h]);
-        commit = isoCommit(os, stk[h]) || Math.max(...stk.filter((x, q) => q > h && x > 0)) <= isz;
-        isoB = !commit && isoBigOK(os, stk[h]);
-        sp0 = isoSpot(sp0, !commit && !isoB);
-        rl = commit ? 'All-in' : 'Raise';
-        canR = true;
-      }
+      const J = jamSpot(v, h, stk, os);
+      sp0 = J.sp;
+      ({iso, commit, isz} = J);
+      canR = iso;
+      rl = iso && !commit ? 'Raise' : 'All-in';
     } else if (eff < 40) {
-      sp0 = at(eff, () => solveReshove(v, h, os).open);
       rl = 'All-in';
       canR = eff > os;
-      t3 = Math.round(os * (h >= N - 2 ? 3.5 : 3) * 2) / 2;
-      s3eq = stk[h] > eff + 0.01 && t3 < eff - 0.5 && stk.some((x, q) => q > h && x > eff);
-      s3 = canR && (t3 < eff * 0.4 || s3eq);
+      t3 = klein3(h, os, eff);
+      sp0 = at(eff, () => offenKurz(v, h, os, t3));
     } else {
       sp0 = at(eff, () => vsOpenSpot(h, v));
       rl = '3-Bet';
@@ -330,7 +349,7 @@ function preSpot(t, h, stk) {
     desc = `${POS[v]} ${e1 < PF ? `geht mit ${fmt(os)} bb All-in` : `raist auf ${fmt(os)} bb`}. Du bist am ${POS[h]}.`;
   } else if (t === '4bet') {
     /* Gegner eröffnet, du 3-bettest, er 4-bettet */
-    v = rnd(h);
+    v = vf >= 0 ? vf : rnd(h);
     if (behindStack(stk, v) < PF) return null;
     eff = Math.min(stk[h], stk[v]);
     if (eff < 40) return null;
@@ -340,14 +359,15 @@ function preSpot(t, h, stk) {
     vRange = at(eff, () => vs3betSpot(v, h)).r;
     const o3 = at(eff, () => vsOpenSpot(h, v));
     mask = o3.r;
-    sp0 = at(eff, () => vs4Spot(h, v));
+    const z5 = klein5(hb4, vb, eff);
+    sp0 = at(eff, () => (z5 ? fuenfSpot(v, h, z5) : vs4Spot(h, v)));
     rl = 'All-in';
     canR = true;
     desc = `${POS[v]} raist auf ${fmt(os)} bb, du 3-bettest am ${POS[h]} auf ${fmt(hb4)} bb, ${POS[v]} 4-bettet auf ${fmt(vb)} bb.`;
   } else {
     const e1 = behindStack(stk, h);
     if (e1 < PF) return null;
-    v = h + 1 + rnd(N - 1 - h);
+    v = vf >= 0 ? vf : h + 1 + rnd(N - 1 - h);
     os = openTo(stk, h);
     eff = Math.min(stk[h], stk[v]);
     mask = at(e1, () => spRfi(h)).r;
@@ -366,7 +386,7 @@ function preSpot(t, h, stk) {
       desc = `Du raist am ${POS[h]} auf ${fmt(os)} bb, ${POS[v]} 3-bettet auf ${fmt(vb)} bb.`;
     }
   }
-  return {t, h, v, stk, sp: sp0, rl, desc, eff, canR, os, vb, mask, hb4, vRange, iso, isz, commit, isoB, t3, s3, s3eq};
+  return {t, h, v, stk, sp: sp0, rl, desc, eff, canR, os, vb, mask, hb4, vRange, iso, isz, commit, t3};
 }
 /* Tisch zu diesem Spot: Einsätze gesetzt, Unbeteiligte gefoldet */
 function preSpotTable({t, h, v, stk, os, vb, hb4}) {
@@ -395,10 +415,18 @@ function preSpotTable({t, h, v, stk, os, vb, hb4}) {
   T.pot = inv.reduce((a, b) => a + b, 0);
   return T;
 }
-/* Hand für den Spot: nur Hände, mit denen du dort sein kannst, auf Wunsch nur knappe Entscheidungen */
-function preSpotHand({sp, mask}, close) {
+/* Hand für den Spot: nur Hände, mit denen du dort sein kannst, auf Wunsch nur knappe Entscheidungen.
+   all = „Alle Hände zufällig“: jede Hand so oft wie beim echten Austeilen (AKo wie 72o), auch klare Folds; gegen 3-Bet und 4-Bet so oft,
+   wie du mit ihr nach Chart dorthin kommst */
+function preSpotHand({sp, mask}, close, all) {
   const cs = closeSet(sp);
   let hand, idx;
+  for (let k = 0; all && k < 5000; k++) {
+    const d = deck();
+    hand = [d[0], d[1]];
+    idx = cls(hand);
+    if (!mask || Math.random() < mask[idx]) return {hand, idx, close: !!cs[idx]};
+  }
   for (let k = 0; k < 500; k++) {
     const d = deck();
     hand = [d[0], d[1]];
@@ -446,9 +474,11 @@ function drillPlayOut(my, {t, h, v, stk, vRange}, hand) {
   );
 }
 /* Knöpfe zum Spot und Name deines Raises (hat der Gegner weniger Chips, ist dein All-in nur ein Raise auf seinen Stack) */
-function preSpotOptions({t, v, h, stk, rl, eff, canR, iso, isz, commit, t3, s3}) {
+function preSpotOptions({t, v, h, stk, rl, eff, canR, iso, isz, commit, t3, hb4, vb}) {
   const opts = [{k: 'fold', a: 'fold', label: 'Fold'}];
-  if (t === 'rfi') opts.push({k: 'call', a: 'limp', label: 'Limp'});
+  /* kein Limp: die Charts spielen auch im Small Blind nur Raise oder Fold (Wunsch des Nutzers, Version 149) */
+  const k2 = t === 'rfi' ? kleinOpen(h, eff) : 0;
+  if (k2) opts.push({k: 'raise', a: 'raise2', label: 'Raise', sub: fmt(k2) + ' bb'});
   if (t !== 'rfi') opts.push({k: 'call', a: 'call', label: 'Call'});
   if (canR)
     opts.push({
@@ -458,11 +488,18 @@ function preSpotOptions({t, v, h, stk, rl, eff, canR, iso, isz, commit, t3, s3})
       sub: iso && !commit ? fmt(isz) + ' bb' : undefined
     });
   if (canR && rl !== 'All-in') opts.push({k: 'raise allin', a: 'allin', label: 'All-in'});
-  if (s3)
+  if (t3)
     opts.splice(
       opts.findIndex(o => o.a === 'raise'),
       0,
       {k: 'raise', a: 'raise3', label: '3-Bet', sub: fmt(t3) + ' bb'}
+    );
+  const k5 = t === '4bet' ? klein5(hb4, vb, eff) : 0;
+  if (k5)
+    opts.splice(
+      opts.findIndex(o => o.a === 'raise'),
+      0,
+      {k: 'raise', a: 'raise5', label: '5-Bet', sub: fmt(k5) + ' bb'}
     );
   if (t !== 'rfi' && !iso && v >= 0 && stk[h] > eff + 0.01)
     for (const o of opts)
@@ -476,20 +513,25 @@ function preSpotOptions({t, v, h, stk, rl, eff, canR, iso, isz, commit, t3, s3})
       : rl;
   return {opts, rlShow};
 }
+/* Beim Eröffnen mit 15 bis 24 bb mischen sich Raise und All-in: Anteil des All-ins und das Chart dazu */
+const mixExt = (e, p, idx) => {
+  const mix = at(e, () => rfiMix(p));
+  return mix ? {mix, pushA: mix.a[idx]} : {};
+};
+/* Chart zur Bewertung, wie es unter der Hand steht: gegen die Population, mit All-in-Anteil beim Eröffnen oder die Lösung selbst */
+const zeigSpot = (sp, res, ext) => res.popSp || (ext && ext.mix) || sp;
 /* Zusatzangaben für die Bewertung */
-function preSpotExt({t, h, v, sp, rl, eff, os, iso, commit, isoB, isz, t3, s3, s3eq}, idx) {
+function preSpotExt({t, h, v, sp, rl, eff, os, iso, commit, hb4, vb}, idx) {
   return {
     D: true,
     S: eff,
-    r3: s3 && t === 'open' ? {h, v, os, t3, S: eff} : null,
-    small3: s3 && !s3eq ? Math.max(sp.r[idx], at(eff, () => vsOpenSpot(h, v)).r[idx]) : null,
-    s3eq: s3 && s3eq,
     iso,
     commit,
-    isoBig: iso && isoB ? isz : 0,
-    sbLimp: t === 'rfi' && h === N - 2,
+    jam: sp.weiter,
+    k5: t === '4bet' && SET.L.d.pop && klein5(hb4, vb, eff) ? {o: v, k: h, z: klein5(hb4, vb, eff)} : null,
+    k2: t === 'rfi' && kleinOpen(h, eff) ? {p: h, os: kleinOpen(h, eff)} : null,
     pushOK: t === 'rfi' && rl !== 'All-in' && eff < 40 && at(eff, () => solvePush(h).push).r[idx] >= 0.5,
-    pushA: t === 'rfi' && eff >= PF && eff < PUSHMIX ? at(eff, () => rfiMix(h)).a[idx] : null
+    ...(t === 'rfi' ? mixExt(eff, h, idx) : {})
   };
 }
 /* Erklärung, was der Gegner mit der gezeigten Range tut */
@@ -504,32 +546,23 @@ function preRangeText({t, v, stk, vb, os, eff}) {
         ? 'geht gegen deinen Raise mit diesen Händen All-in'
         : '3-bettet gegen deinen Raise mit diesen Händen';
 }
-/* Ein Preflop-Spot: austeilen, fragen, bewerten */
-async function drillPre(my, tries) {
+/* Ein Preflop-Spot: austeilen, fragen, bewerten. vor: fertiger Spot {S, hand, idx, close} (konzept-drill.js) */
+async function drillPre(my, tries, vor) {
   const L = SET.L.d;
   setTimeout(prefetchFill, 300);
   /* Realistisch: eine ganze Preflop-Runde wie am Tisch (zufällige Karten und Position, die anderen spielen nach den Charts) */
-  if (L.real) return playHand(Object.assign(drillEnv(my), {real: true}));
+  if (L.real && !vor) return playHand(Object.assign(drillEnv(my), {real: true}));
   const pf = +$('#d-pos').value;
-  let types = [...document.querySelectorAll('#d-types [aria-pressed="true"]')]
-    .map(b => b.dataset.t)
-    .filter(t => L.rand || (t === '3bet' ? L.stack >= PF : t === '4bet' ? L.stack >= 40 : true));
-  const cands = ts => {
-    const c = [];
-    for (const t of ts)
-      for (let p = 0; p < N; p++)
-        if ((pf < 0 || pf === p) && (t === 'open' || t === '4bet' ? p >= 1 : p <= N - 2)) c.push([t, p]);
-    return c;
-  };
-  let cand = cands(types);
-  if (!cand.length) cand = cands(L.rand || L.stack >= PF ? ['rfi', 'open', '3bet'] : ['rfi', 'open']);
+  const vf = drillVf();
+  let cand = preCands(preTypes(L), pf, vf);
+  if (!cand.length) cand = preCands(L.rand || L.stack >= PF ? ['rfi', 'open', '3bet'] : ['rfi', 'open'], pf, vf);
   /* jeder Spieler hat seinen eigenen Stack; es zählt der effektive Stack wie in „Spielen“ */
-  let S = null;
-  for (let tr = 0; tr < 300 && !S; tr++) {
+  let S = vor ? vor.S : null;
+  for (let tr = 0; tr < 300 && !S && cand.length; tr++) {
     const [t, h] = cand[rnd(cand.length)],
-      stk = POS.map(() => (L.rand ? STACKS_R[rnd(STACKS_R.length)] : L.stack));
-    if (L.rand) stk[h] = heroStack(L);
-    S = preSpot(t, h, stk);
+      heroS = L.rand ? heroStack(L) : L.stack,
+      stk = POS.map((_, p) => (!L.rand || p === h ? heroS : oppStack(heroS)));
+    S = preSpot(t, h, stk, t === 'rfi' ? -1 : vf);
   }
   if (!S) {
     Dv.info.textContent =
@@ -540,9 +573,9 @@ async function drillPre(my, tries) {
   }
   const {t, h, v, stk, sp, rl, desc, eff, os, hb4, vRange} = S,
     T = preSpotTable(S),
-    {hand, idx, close} = preSpotHand(S, L.close);
+    {hand, idx, close} = vor || preSpotHand(S, L.close, L.all);
   drillMeta = {hand: clsName(idx).replace(/o$/, ''), pos: POS[h], post: false};
-  if (L.full) return drillPlayOut(my, S, hand);
+  if (L.full && !vor) return drillPlayOut(my, S, hand);
   const seq = [];
   if (t === '3bet') seq.push({p: h, to: os, text: `Du raist am ${POS[h]} auf ${fmt(os)} bb.`});
   if (t === '4bet') {
@@ -558,12 +591,12 @@ async function drillPre(my, tries) {
   Dv.chart.innerHTML = '';
   const {opts, rlShow} = preSpotOptions(S),
     ext = preSpotExt(S, idx);
-  if (tries < 40 && opts.every(x => gradeMine(sp, idx, x.a, ext).q <= 1)) return newDrill(tries + 1);
+  if (!vor && !L.all && tries < 40 && opts.every(x => gradeMine(sp, idx, x.a, ext).q <= 1)) return newDrill(tries + 1);
   const o = await ask(Dv.acts, opts);
   if (my !== drillId) return;
   const res = gradeMine(sp, idx, o.a, ext),
     {g, fr, q} = res;
-  logPre(t, POS[h], idx, o.a, q, fr, close, eff, 'd', res.loss);
+  logPre(t, POS[h], idx, o.a, q, fr, close, eff, 'd', res.loss, L.all, {v: v >= 0 ? POS[v] : '', pop: !!res.popSp});
   stAdd('d', 0, g, res.loss, null);
   if (res.loss != null) {
     ST.dfn = (ST.dfn || 0) + 1;
@@ -573,12 +606,12 @@ async function drillPre(my, tries) {
     g,
     QN[q],
     `<p>Lösung${res.popSp ? ' gegen die Population' : ''} für ${clsName(idx)}:</p>` +
-      mixHTML(fr, rlShow) +
+      mixHTML(fr, rlShow, sp.kl) +
       evLine(res, rl) +
       (res.popSp ? popNote(res.popSp, idx, rlShow) : '') +
       extraNote(o.a, q, ext)
   );
-  Dv.chart.innerHTML = `<div class="grid">${chartHTML(res.popSp || sp, idx, rl)}</div>`;
+  Dv.chart.innerHTML = `${chartKeySp(zeigSpot(sp, res, ext), rlShow, at(eff, () => chartWeg(t, h, v)))}<div class="grid"${bwCash({sp, opts, act: o.a, ext, rl: rlShow, h, weg: S.mask})}>${chartHTML(zeigSpot(sp, res, ext), idx, rl)}</div>${bwHinweis}`;
   if (v >= 0 && vRange)
     Dv.chart.insertAdjacentHTML('beforeend', oppRangeHTML(POS[v], vRange, [], `${POS[v]} ${preRangeText(S)}.`));
   return drillNext(my, `${clsName(idx)} am ${POS[h]}, ${o.label}`);

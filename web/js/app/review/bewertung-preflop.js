@@ -52,7 +52,7 @@ function rvGradePre0(H, S, d) {
       S: e,
       sbLimp: hi === Nr - 2,
       pushOK: !short && e < 40 && at(e, () => solvePush(hi).push).r[hc] >= 0.5,
-      pushA: !short && e >= PF && e < PUSHMIX ? at(e, () => rfiMix(hi)).a[hc] : null
+      ...mixExt(e, hi, hc)
     };
     act = ty === 'f' ? 'fold' : ty === 'c' ? 'limp' : ty === 'r' ? (short ? 'raise' : ai ? 'allin' : 'raise') : null;
   } else if (!mine.length && raises.length === 1) {
@@ -65,20 +65,20 @@ function rvGradePre0(H, S, d) {
     ext = {S: e};
     ty2 = 'open';
     if (e1 < PF || (raises[0][4] && e < 40)) {
-      sp = at(e, () => solvePush(v).call[hi === Nr - 2 ? 1 : hi === Nr - 1 ? 2 : 0]);
-      rl = 'All-in';
-      if (ty === 'r') {
-        sp = isoSpot(sp);
-        act = 'raise';
-        ext.iso = true;
-        ext.commit = true;
-      } else act = ty === 'f' ? 'fold' : ty === 'c' ? 'call' : null;
+      /* dein echter Raise, wenn du danach noch Chips hast */
+      const klein = ty === 'r' && !ai ? r1(amt) : 0;
+      sp = gegenJam(v, hi, stk, klein);
+      rl = klein && sp.k ? 'Raise' : 'All-in';
+      ext.jam = sp.weiter;
+      ext.commit = !sp.k;
+      /* hinten hat niemand mehr als der All-in: Raise und Call sind dasselbe */
+      act = ty === 'f' ? 'fold' : ty === 'c' || (ty === 'r' && !sp.ev.raise) ? 'call' : ty === 'r' ? (ai && sp.k ? 'allin' : 'raise') : null;
     } else if (raises[0][4]) return no('Open-Shove mit tiefem Stack: nicht in den Charts.');
     else if (e < 40) {
-      sp = at(e, () => solveReshove(v, hi, os).open);
       rl = 'All-in';
       act = ty === 'f' ? 'fold' : ty === 'c' ? 'call' : ty === 'r' ? (ai || amt >= e * 0.8 ? 'raise' : 'raise3') : null;
-      if (act === 'raise3') ext.r3 = {h: hi, v, os, t3: amt, S: e};
+      /* deine echte 3-Bet-Größe, sonst die übliche */
+      sp = at(e, () => offenKurz(v, hi, os, act === 'raise3' ? r1(amt) : klein3(hi, os, e)));
     } else {
       sp = at(e, () => vsOpenSpot(hi, v));
       rl = '3-Bet';
@@ -138,10 +138,10 @@ function rvGradePre0(H, S, d) {
     {g, q, fr} = res;
   const html =
     `<p>Lösung für ${hn} am ${POS[hi]}, effektiv ${fmt(r1(e))} bb (Charts ohne Antes):</p>` +
-    mixHTML(fr, rl) +
+    mixHTML(fr, rl, sp.kl) +
     evLine(res, rl) +
     extraNote(act, q, ext) +
-    `<p style="margin-top:12px">Chart für diesen Spot:</p><div class="key">${sp.r.some(x => x > 0) ? `<span style="--c:var(--raise)">${rl}</span>` : ''}${sp.c.some(x => x > 0) ? '<span style="--c:var(--call)">Call</span>' : ''}<span style="--c:var(--fold)">Fold</span></div><div class="grid">${chartHTML(sp, hc, rl)}</div>`;
+    `<p style="margin-top:12px">Chart für diesen Spot:</p>${chartKeySp(zeigSpot(sp, res, ext), rl, at(e, () => chartWeg(ty2, hi, raises.length ? posOf(raises[0][1]) : -1)))}<div class="grid"${bwCash({sp, act, ext, rl, h: hi, opts: [{a: 'fold', label: 'Fold'}, ...(ty2 !== 'rfi' ? [{a: 'call', label: 'Call'}] : []), ...(sp.kl ? [{a: sp.kl, label: klName(rl, sp.kl)}] : []), ...(sp.r.some(y => y > 0) ? [{a: 'raise', label: rl}] : [])]})}>${chartHTML(zeigSpot(sp, res, ext), hc, rl)}</div>${bwHinweis}`;
   return {
     g,
     q,

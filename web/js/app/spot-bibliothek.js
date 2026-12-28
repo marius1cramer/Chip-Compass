@@ -39,7 +39,7 @@ function libFilter() {
     .filter(x => x !== 'pre')
     .map(Number);
   const pts = [...document.querySelectorAll('#d-pot [aria-pressed="true"]')].map(b => b.dataset.s);
-  return {sett: libSett(), streets, pts, pos: +$('#d-pos').value, tex: texReq(texSel())};
+  return {sett: libSett(), streets, pts, pos: +$('#d-pos').value, tex: texReq(texSel()), e0: postRanges(SET.L.d)};
 }
 async function libApi(path, body) {
   const r = await fetch('/api/lib/' + path, {
@@ -49,6 +49,41 @@ async function libApi(path, body) {
   });
   if (!r.ok) throw new Error('lib ' + r.status);
   return r.json();
+}
+/* Position des Gegners zu einem Bibliotheks-Spot: steht nicht in der Datenbank, ergibt sich aber aus dem Startwert
+   (dieselben Ziehungen wie in drillPost). Mehrdeutige Fälle fängt „passt“ in drillPost ab. */
+const LIBV_ = new Map();
+function libGegner([id, pt, pos, seed]) {
+  const k = `${N}|${id}|${seed}`;
+  if (LIBV_.has(k)) return LIBV_.get(k);
+  const pots = ['srp', '3b', '4b'],
+    R = Math.random;
+  let v = -1;
+  try {
+    for (let tr = 0; tr < 60 && v < 0; tr++) {
+      Math.random = seededRandom((seed + tr * 7919) >>> 0);
+      const p = pots[rnd(3)],
+        z = potPair(p, -1);
+      if (p === pt && z.h === pos) v = z.v;
+    }
+  } finally {
+    Math.random = R;
+  }
+  LIBV_.set(k, v);
+  return v;
+}
+/* passende Spots gegen den gewählten Gegner, selten gespielte zuerst */
+async function libListe(vf) {
+  const o = await libApi('list', libFilter());
+  return {total: o.total || 0, l: (o.spots || []).filter(x => libGegner(x) === vf)};
+}
+/* Spot aus der Bibliothek holen; {} mit Anzahlen, wenn keiner passt */
+async function libPick() {
+  const vf = drillVf();
+  if (vf < 0) return libApi('pick', libFilter());
+  const {total, l} = await libListe(vf),
+    e = l.length ? await libApi('pick', {...libFilter(), id: l[0][0]}) : {};
+  return {...e, total, match: l.length};
 }
 const fmtN = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function libUI() {
@@ -67,9 +102,10 @@ function libUI() {
 async function libCount() {
   if (libOn()) {
     try {
-      const o = await libApi('count', libFilter());
+      const vf = drillVf(),
+        o = vf < 0 ? await libApi('count', libFilter()) : await libListe(vf);
       LIB.total = o.total || 0;
-      LIB.match = o.match || 0;
+      LIB.match = (vf < 0 ? o.match : o.l.length) || 0;
     } catch (e) {}
   }
   libUI();
@@ -77,13 +113,13 @@ async function libCount() {
 /* n Spots für die Bibliothek erzeugen (breit gestreut, keine Auswahl-Filter) */
 async function libFill(key, n) {
   const L = SET.L.d,
-    gen = {sel: {hi: 'any', suit: 'any', struct: 'any'}, pf: -1, pots: ['srp', '3b', '4b']};
+    gen = {sel: {hi: 'any', suit: 'any', struct: 'any'}, pf: -1, pots: ['srp', '3b', '4b'], menue: RAISEMENU};
   for (let k = 0; k < n; k++) {
     if (PREF.key !== prefKey() || !libOn() || LIB.total >= (SET.libMax ?? 50000)) return;
     const sett = libSett(),
       street = (RANDOM0() * 3) | 0,
       seed = (RANDOM0() * 2147483647) | 0;
-    const e0 = Math.max(20, L.rand ? Math.min(heroStack(L), STACKS_R[(RANDOM0() * STACKS_R.length) | 0]) : L.stack),
+    const e0 = postStack(L),
       meta = {};
     const r = await drillPost(null, street, e0, {seed, dry: true, filters: gen, meta});
     Math.random = RANDOM0;
@@ -97,6 +133,7 @@ async function libFill(key, n) {
   }
 }
 async function prefetchFill() {
+  if (kzAn()) return kzFuellen();
   if (!window.ptNative || !SET.solver || icmOn()) return;
   /* Auswahl geändert, während noch ein alter Spot vorausgerechnet wird: abbrechen statt zu Ende rechnen */
   if (PREF.busy) {
@@ -125,10 +162,10 @@ async function prefetchFill() {
       const L = SET.L.d,
         sts = [...document.querySelectorAll('#d-streets [aria-pressed="true"]')]
           .map(b => b.dataset.s)
-          .filter(x => x !== 'pre');
+          .filter(x => x !== 'pre' && !(x === '0' && flopGenug()));
       if (!sts.length) break;
       const street = +sts[(RANDOM0() * sts.length) | 0],
-        e0 = Math.max(20, L.rand ? Math.min(heroStack(L), STACKS_R[(RANDOM0() * STACKS_R.length) | 0]) : L.stack),
+        e0 = postStack(L),
         seed = (RANDOM0() * 2147483647) | 0;
       const meta = {},
         r = await drillPost(null, street, e0, {seed, dry: true, meta});
@@ -140,7 +177,7 @@ async function prefetchFill() {
     }
     /* Warteschlange voll (oder keine Postflop-Street gewählt): Bibliothek weiter aufbauen */
     const post = [...document.querySelectorAll('#d-streets [aria-pressed="true"]')].some(b => b.dataset.s !== 'pre');
-    if ((PREF.q.length >= PREF_N || !post) && PREF.key === key && libOn()) await libFill(key, 3);
+    if ((PREF.q.length >= PREF_N || !post) && PREF.key === key && libOn() && !icmFlopLaeuft()) await libFill(key, 3);
   } catch (e) {
   } finally {
     PREF.busy = false;

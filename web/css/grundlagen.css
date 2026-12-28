@@ -1054,6 +1054,9 @@ input[type='range'] {
   min-width: 0;
   font-weight: 500;
 }
+.gearbar .gvis {
+  display: none;
+}
 .gearbar .gsum span + span {
   font-weight: 400;
   color: var(--muted);
@@ -1535,15 +1538,15 @@ input[type='range'] {
   display: none;
 }
 /* v119: Bewertung erst am Ende der Hand (Drill) */
-#v-drill.blind #d-fb,
-#v-drill.blind #d-chart,
-#v-drill.blind .fbpeek {
+#v-drill.blind:not(.rueck) #d-fb,
+#v-drill.blind:not(.rueck) #d-chart,
+#v-drill.blind:not(.rueck) .fbpeek {
   display: none;
 }
-#v-drill.blind .act.picked {
+#v-drill.blind:not(.rueck) .act.picked {
   --gc: var(--ink);
 }
-#v-drill.blind .pside::before {
+#v-drill.blind:not(.rueck) .pside::before {
   content: 'Bewertung und Lösung kommen am Ende der Hand.';
   display: block;
   padding: 10px 12px;
@@ -1592,9 +1595,7 @@ input[type='range'] {
   margin: 6px 0 0;
   box-shadow: none;
 }
-.bchart > summary {
-  cursor: pointer;
-  font-size: 14px;
+.oppalle .opprng {
   margin-top: 6px;
 }
 .fbpeek b {
@@ -1701,6 +1702,9 @@ input[type='range'] {
   border-radius: 2px;
   margin-right: 5px;
   background: var(--c);
+}
+.key b {
+  font-weight: 600;
 }
 
 details {

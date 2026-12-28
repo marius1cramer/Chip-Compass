@@ -133,21 +133,25 @@ function icmShare(T, M, E, me, op) {
 }
 /* ICM-Druck ab dem Flop: Der gemessene Anteil gilt für Chips. Wer viel zu verlieren hat, foldet ab dem Flop öfter und holt weniger heraus, der
    Gegner blufft mehr. Gemessen mit dem Solver in Chips und in Preisgeld auf denselben Flops (tabelle_icm.py, ICM_ANT.druck).
-   Druck eines Spielers = nötige Equity für ein All-in − ½ (0 = Chips). Ergebnis: Anteil = f[0] + f[1] × Anteil in Chips, ip = in Position. */
+   Druck eines Spielers = nötige Equity für ein All-in − ½ (0 = Chips). Ergebnis: Anteil = f[0] + f[1] × Anteil in Chips, ip = in Position.
+   rolle: nur bei gecallten Raises und Limps, −1 = Eröffner, 1 = Antwortender. Diese Pots haben seit Version 153 eigene Werte (D.call), weil der
+   Eröffner sonst im Schnitt zu wenig und der Antwortende zu viel bekam. Ohne rolle (3-Bet- und 4-Bet-Pots) gelten die gemeinsamen. */
 const icmNeed = (F, p, win, lose) => (F.a[p] + F.b[p] / 2 - lose[p]) / (win[p] - lose[p]) - 0.5;
-function icmPress(ip, me, op, spr) {
+function icmPress(ip, me, op, spr, rolle) {
   const D = ICM_ANT.druck,
+    W = rolle ? D.call : D,
+    R = rolle ? W.rolle : [0, 0],
     y = Math.max(D.spr[0], Math.min(D.spr[1], spr)),
     x = Math.log(y / 3.3),
     h = Math.min(1, spr / 3),
     q = h * Math.max(0, Math.min(0.35, me)),
     r = h * Math.max(0, Math.min(0.35, op)),
-    m = D.ich,
-    v = D.gegner,
+    m = W.ich,
+    v = W.gegner,
     z = ip ? 1 : -1,
     /* Steigung nie unter 0,15 (gemessen bei höchstem Druck im Satellite: 0,13), sonst wären schlechtere Hände mehr wert als bessere */
     k = Math.max(-0.85, q * (m[1] + x * m[3] + z * m[5]) + r * (v[1] + x * v[3] + z * v[5]));
-  return [q * (m[0] + x * m[2] + z * m[4]) + r * (v[0] + x * v[2] + z * v[4]) - k / 2, 1 + k];
+  return [q * (m[0] + x * m[2] + z * m[4]) + r * (v[0] + x * v[2] + z * v[4]) + (rolle || 0) * (q * R[0] + r * R[1]) - k / 2, 1 + k];
 }
 let ICM_WE = null,
   ICM_WF = null,
@@ -200,7 +204,7 @@ function icmTree(sc) {
     s[win] += pot;
     return V(s);
   };
-  const tr = {sc, n, V, V0: V(S), walk: null, opens: []};
+  const tr = {sc, n, V, V0: V(S), walk: null, opens: [], res: null, flat: null};
   {
     const s = base.slice();
     s[n - 1] += dead0;
@@ -229,6 +233,7 @@ function icmTree(sc) {
     }
     return {a, b, P, spr: eb / P};
   }; /* Wert für p = a + b × Potanteil des Eröffners */
+  Object.assign(tr, {res, flat});
   for (let o = 0; o < n - 1; o++) {
     let e1 = 0;
     for (let q = o + 1; q < n; q++) e1 = Math.max(e1, av(q));
@@ -241,21 +246,23 @@ function icmTree(sc) {
     if (sb && e1 >= 8) O.acts.push({a: 'L', os: 1});
     if (e1 >= 8) O.acts.push({a: 'R', os: rs});
     if (e1 <= 25) O.acts.push({a: 'J', os: e1, jam: true});
-    for (const A of O.acts) {
+    /* rs auch für Raises, die erst icmZusatz() ergänzt */
+    O.rs = rs;
+    O.bau = A => {
       A.steal = res(o, -1, A.os, 0, o);
       A.k = [];
       for (let k = o + 1; k < n; k++) {
         const eff = Math.min(av(o), av(k)),
           kIP = !hu && (k < n - 2 || sb),
           nb = n - 1 - k,
-          x = {k, eff, nb, wake: 1 - Math.pow(1 - ICM_WAKE, nb), sq: 1 - Math.pow(1 - ICM_SQ, nb)};
+          x = {k, eff, nb, kIP, wake: 0, sq: 0};
         A.k[k] = x;
         x.AO = res(o, k, eff, eff, o);
         x.AK = res(o, k, eff, eff, k);
         /* Aufwachen dahinter: All-in gegen m, die Chips von o liegen tot im Pot */
         if (nb) {
-          let w = 0,
-            l = 0;
+          x.auf = [];
+          x.oft = [];
           const co = A.jam ? eff : A.os;
           for (let m = k + 1; m < n; m++) {
             const c = Math.min(av(k), av(m)),
@@ -267,11 +274,9 @@ function icmTree(sc) {
                 s[win] += dead0 - live(o) - live(k) - live(m) + co + 2 * c;
                 return V(s)[k];
               };
-            w += mk(k);
-            l += mk(m);
+            x.auf[m] = [mk(k), mk(m)];
           }
-          x.ww = w / nb;
-          x.wl = l / nb;
+          icmWach(x, n);
         }
         if (A.jam) {
           x.acts = ['F', 'C'];
@@ -280,19 +285,21 @@ function icmTree(sc) {
         const tb = A.a === 'L' ? 3.5 : r5(A.os * (k === n - 1 ? (hu ? 3.2 : sb ? 3 : 4) : k === n - 2 ? 3.8 : 3));
         x.tb = tb;
         x.acts = ['F', 'C'];
-        if (tb <= 0.4 * eff && eff >= 20) x.acts.push('T');
+        const mitT = tb <= 0.4 * eff && eff >= 20;
+        if (mitT) x.acts.push('T');
         if (eff <= 40) x.acts.push('J');
         x.KW = res(o, k, A.os, live(k), k);
         x.C = flat(o, k, A.os);
         x.Sk = icmAnt('CK', kIP, x.C.spr);
         x.So = icmAnt('CO', !kIP, x.C.spr);
-        const press = F => {
+        const press = (F, call) => {
           const po = icmNeed(F, o, x.AO, x.AK),
             pk = icmNeed(F, k, x.AK, x.AO);
-          F.fo = icmPress(!kIP, po, pk, F.spr);
-          F.fk = icmPress(kIP, pk, po, F.spr);
+          F.fo = icmPress(!kIP, po, pk, F.spr, call && -1);
+          F.fk = icmPress(kIP, pk, po, F.spr, call && 1);
         };
-        press(x.C);
+        press(x.C, true);
+        x.press = press;
         if (nb) {
           const lo = c => {
             const s = base.slice();
@@ -302,22 +309,387 @@ function icmTree(sc) {
             return V(s)[k];
           };
           x.wC = lo(A.os);
-          if (x.acts.includes('T')) x.wT = lo(tb);
+          x.lo = lo;
         }
-        if (x.acts.includes('T')) {
-          x.OT = res(o, k, A.os, tb, o);
-          x.T = flat(o, k, tb);
+        /* 3-Bet auf t: eigene Funktion, weil icmZusatzDrei sie auch nachträglich braucht */
+        x.bauT = t => {
+          x.tb = t;
+          if (nb) x.wT = x.lo(t);
+          x.OT = res(o, k, A.os, t, o);
+          x.T = flat(o, k, t);
           press(x.T);
           x.Sk3 = icmAnt('TK', kIP, x.T.spr);
           x.So3 = icmAnt('TO', !kIP, x.T.spr);
-        }
+        };
+        if (mitT) x.bauT(tb);
       }
-    }
+      return A;
+    };
+    O.acts.forEach(O.bau);
   }
   return tr;
 }
+/* ---------- Aktionen, die nicht in der Lösung stehen, aber als Knopf angeboten werden (Version 149) ----------
+   All-in über 25 bb beim Eröffnen und über 40 bb gegen einen Raise, kleiner Raise unter 8 bb. Häufigkeit 0. Für den EV stellen sich die Gegner
+   auf die Hände ein, für die diese Aktion besser wäre als die beste Aktion der Lösung (kleines Gleichgewicht, der Rest der Lösung bleibt fest).
+   Geprüft an Situationen, in denen das All-in in der Lösung steht: Abweichung im Median 0,003 bb, bei 90 % der knappen Hände unter 0,04 bb. */
+/* Was fehlt? Beim Eröffnen J oder R, gegen einen Raise J. Ein Raise unter zwei Raise-Größen Stack wäre praktisch schon das All-in. */
+function icmFehlt(tr, S) {
+  if (S.t === 'rfi') {
+    const O = tr.opens[S.o],
+      da = q => O.acts.some(z => z.a === q);
+    return ['R', 'J'].filter(q => !da(q) && (q === 'J' || O.e1 >= 2 * O.rs));
+  }
+  if (S.t === 'open' && S.a.jam) return Object.keys(icmIsoGr(tr, S.a, S.k)).filter(q => !S.x.acts.includes(q));
+  if (S.t === 'open') return ['T', 'J'].filter(q => !S.x.acts.includes(q) && (q === 'J' || icmDreiGr(S.a, S.x)));
+  return S.key[0] === 'T' && S.t === '3bet' && !S.acts.includes('Q') && icmVierGr(S.a, S.x) ? ['Q'] : [];
+}
+/* Größe einer ergänzten 3-Bet bzw. 4-Bet: höchstens der halbe Stack, mindestens der kleinste erlaubte Raise; 0 = geht nur als All-in */
+const icmHalb = e => Math.floor(e) / 2,
+  icmDreiGr = (a, x) => {
+    const t = Math.min(x.tb, icmHalb(x.eff));
+    return t >= 2 * a.os ? t : 0;
+  },
+  icmVierGr = (a, x) => {
+    const t = Math.min(Math.round(2.3 * x.tb * 2) / 2, icmHalb(x.eff));
+    return t >= 2 * x.tb - a.os ? t : 0;
+  };
+/* Eröffnen mit q (R oder J) in den Baum setzen; Rückgabe: die Aktion */
+function icmZusatzAst(tr, o, q) {
+  const O = tr.opens[o],
+    A = O.bau(q === 'J' ? {a: 'J', os: O.e1, jam: true} : {a: 'R', os: O.rs});
+  O.acts.push(A);
+  return A;
+}
+/* Antworten auf diese Eröffnung: {Entscheidung: {acts, s}}, dazu unter A+o die Range, die so eröffnen würde.
+   statt = Wert je Hand, wenn der Eröffner etwas anderes tut */
+function icmZusatzOpen(tr, o, A, statt, bis) {
+  const L = icmLoeser(
+    Object.assign({}, tr, {
+      statt,
+      opens: tr.opens.map(O => ({o: O.o, e1: O.e1, acts: O.o === o ? [A] : []}))
+    })
+  );
+  L.lauf(bis || 150);
+  return L.loesung();
+}
+/* Spieler k 3-bettet gegen die Eröffnung r von o, wo die Lösung das nicht vorsieht: {T, D, B} = Antwort von o [F, C, J], von k auf das
+   4-Bet-All-in [F, C] und Range von k [F, C, T]. statt = Wert der besten anderen Aktion je Hand */
+function icmZusatzDrei(tr, A, k, o, r, statt) {
+  const x = Object.assign({}, A.k[k], {acts: ['F', 'C', 'T'], statt}),
+    ks = [];
+  ks[k] = x;
+  const A2 = Object.assign({}, A, {k: ks}),
+    t2 = Object.assign({}, tr, {opens: tr.opens.map(O => ({o: O.o, e1: O.e1, acts: O.o === o ? [A2] : []}))}),
+    L = icmLoeser(t2, {['A' + o]: [r.map(y => 1 - y), r]}, {o, k});
+  L.lauf(400); /* 150 sind zu wenig: 0,29 bb Abweichung im Median, mit 600 noch 0,04 */
+  const s = L.loesung(),
+    key = o + A.a + k;
+  return {T: s['T' + key].s, D: s['D' + key].s, B: s['B' + key].s};
+}
+/* Kleine 4-Bet von o auf z gegen die 3-Bet-Range t von k (die Lösung kennt dort nur Fold, Call und All-in).
+   R = {q: Range von o, k: Antwort von k [F, C, J], c: Call von o gegen dessen All-in}. Ohne R wird es gelöst (statt = Wert der besten
+   anderen Aktion von o je Hand), mit R nur bewertet, z. B. in Chips. Der Call wird mit den Anteilen aus 3-Bet-Pots gerechnet.
+   Rückgabe: R, u = Wert der 4-Bet je Hand, w = Wert von [Fold, Call] gegen das All-in, rj = All-in-Range von k */
+function icmZusatzVier(tr, x, o, k, z, t, R, statt) {
+  const Vz = () => new Float64Array(169),
+    mv = v => [icmMV(ICM_WF, v, Vz()), icmMV(ICM_WE, v, Vz())],
+    rt = Float64Array.from(t, y => y + ICM_TREM),
+    [Mt] = mv(rt),
+    F = tr.flat(o, k, z),
+    So = icmAnt('TO', !x.kIP, F.spr),
+    Sk = icmAnt('TK', x.kIP, F.spr),
+    los = tr.res(o, k, z, x.eff, k),
+    neu = !R;
+  x.press(F);
+  if (neu) R = {q: Vz().fill(0.3), k: [Vz().fill(0.4), Vz().fill(0.3), Vz().fill(0.3)], c: Vz().fill(0.5)};
+  const u = Vz(),
+    w = [Vz(), Vz()];
+  let rj;
+  const T = neu ? 150 : 0;
+  for (let n = 0; n <= T; n++) {
+    const g = 2 / (n + 2),
+      rq = R.q.map(y => y + ICM_TREM),
+      rc = rt.map((y, j) => y * R.k[1][j]);
+    rj = rt.map((y, j) => y * R.k[2][j] + 1e-7);
+    const [Mq, Eq] = mv(rq),
+      [Mc, Ec] = mv(rc),
+      [Mj, Ej] = mv(rj),
+      [M2, E2] = mv(rq.map((y, i) => y * R.c[i])),
+      qo = icmMoments(rq, Mc, Ec),
+      qk = icmMoments(rc, Mq, Eq),
+      so = icmShare(So, Mc, Ec, qo, qk),
+      sk = icmShare(Sk, Mq, Eq, qk, qo);
+    let a = 0,
+      b = 0;
+    for (let i = 0; i < 169; i++) {
+      a += ICM_NC[i] * rq[i] * so[i];
+      b += ICM_NC[i] * rc[i] * sk[i];
+    }
+    const rest = qo[0] > 1e-12 ? (qo[0] - a - b) / qo[0] : 0,
+      dO = rest * icmRest(qo, qk),
+      dk = rest - dO,
+      {fo, fk} = F;
+    for (let i = 0; i < 169; i++) {
+      w[0][i] = Mj[i] * los[o];
+      w[1][i] = Mj[i] * x.AK[o] + Ej[i] * (x.AO[o] - x.AK[o]);
+      u[i] =
+        (Mt[i] - Mc[i] - Mj[i]) * x.OT[o] +
+        Mc[i] * (F.a[o] + (fo[0] + fo[1] * dO) * F.b[o]) +
+        fo[1] * so[i] * F.b[o] +
+        (1 - R.c[i]) * w[0][i] +
+        R.c[i] * w[1][i];
+    }
+    if (n === T) break;
+    for (let j = 0; j < 169; j++) {
+      const e = [
+          Mq[j] * x.OT[k],
+          Mq[j] * (F.a[k] + F.b[k] - (fk[0] + fk[1] * dk) * F.b[k]) - fk[1] * sk[j] * F.b[k],
+          (Mq[j] - M2[j]) * los[k] + M2[j] * x.AO[k] + E2[j] * (x.AK[k] - x.AO[k])
+        ],
+        m = e.indexOf(Math.max(...e));
+      for (let y = 0; y < 3; y++) R.k[y][j] += g * ((y === m ? 1 : 0) - R.k[y][j]);
+    }
+    for (let i = 0; i < 169; i++) {
+      R.q[i] += g * ((u[i] > Mt[i] * statt[i] ? 1 : 0) - R.q[i]);
+      R.c[i] += g * ((w[1][i] > w[0][i] ? 1 : 0) - R.c[i]);
+    }
+  }
+  const nj = icmMV(ICM_WF, rj, Vz());
+  return {R, z, rj, u: u.map((v, i) => v / Mt[i]), w: w.map(v => v.map((y, i) => y / nj[i]))};
+}
+/* Spieler k geht über die Eröffnung r von o All-in: Antwort von o [Fold, Call]. statt = Wert der besten anderen Aktion je Hand */
+function icmZusatzJam(x, k, o, r, statt) {
+  const Vz = () => new Float64Array(169),
+    mv = v => [icmMV(ICM_WF, v, Vz()), icmMV(ICM_WE, v, Vz())],
+    rr = Float64Array.from(r, y => y + ICM_TREM),
+    [M0, E0] = mv(rr),
+    rj = Vz().fill(0.2),
+    c = Vz().fill(0.5);
+  for (let t = 0; t < 150; t++) {
+    const w = 2 / (t + 2),
+      [M2, E2] = mv(rr.map((y, i) => y * c[i])),
+      [Mj, Ej] = mv(rj.map(y => y + ICM_TREM));
+    for (let i = 0; i < 169; i++) {
+      let v = (M0[i] - M2[i]) * x.KW[k] + M2[i] * x.AO[k] + E2[i] * (x.AK[k] - x.AO[k]);
+      if (x.nb) v = (1 - x.wake) * v + x.wake * M0[i] * (x.wl + ICM_EW[i] * (x.ww - x.wl));
+      const call = Mj[i] * x.AK[o] + Ej[i] * (x.AO[o] - x.AK[o]);
+      rj[i] += w * ((v > M0[i] * statt[i] ? 1 : 0) - rj[i]);
+      c[i] += w * ((call > Mj[i] * x.KW[o] ? 1 : 0) - c[i]);
+    }
+  }
+  return [c.map(y => 1 - y), c];
+}
+/* ---------- Gegen ein All-in selbst raisen oder All-in gehen, während noch Spieler hinter k sind (Version 152) ----------
+   Die Lösung kennt dort nur Fold und Call. icmIso bewertet den Einsatz z von k in einem kleinen Spiel: Jeder Spieler m dahinter foldet, callt
+   mit (C) oder geht All-in (J), k antwortet darauf mit Fold oder Call. Auf den Call der Lösung angewendet (z = All-in des Eröffners) kommt der
+   Vergleichswert heraus: Als EV zählt der Call der Lösung plus der Unterschied zwischen beiden. */
+/* Größen, die zur Wahl stehen: I = Raise, höchstens der halbe Stack; J = All-in */
+function icmIsoGr(tr, A, k) {
+  const {n, sc} = tr,
+    av = p => sc.st[p] - (p === n - 1 ? (sc.ante == null ? 1 : sc.ante) : 0),
+    os = A.os,
+    e = Math.min(av(k), Math.max(0, ...Array.from({length: n - 1 - k}, (_, i) => av(k + 1 + i)))),
+    z = Math.max(2 * os - 1, Math.round(2.2 * os * 2) / 2),
+    o = {};
+  if (e > os + 1e-9) {
+    if (z <= e / 2) o.I = z;
+    o.J = e;
+  }
+  return o;
+}
+/* Wer hat von dreien die beste Hand? Aus den Equitys zu zweit: [a, b, c] */
+const icmDrei = (ab, ac, bc) => {
+  const x = ab * ac,
+    y = (1 - ab) * bc,
+    z = (1 - ac) * (1 - bc),
+    s = x + y + z || 1;
+  return [x / s, y / s, z / s];
+};
+/* Wahrscheinlichkeiten der Ausgänge [k vorn, o vor k, o vor m, m vor k, m vor o] aus den Equitys zu zweit */
+const icmAus = (ko, km, om) => {
+  const [k, o, m] = icmDrei(ko, km, om),
+    a = o > 1e-9 ? Math.max(0, Math.min(1, (km - k) / o)) : 0,
+    b = m > 1e-9 ? Math.max(0, Math.min(1, (ko - k) / m)) : 0;
+  return [k, o * a, o * (1 - a), m * b, m * (1 - b)];
+};
+/* r = All-in-Range von o, t = Range von k mit diesem Einsatz (null: wird gesucht, gut = Wert der besten anderen Aktion je Hand).
+   R = fertige Strategien, dann wird nur bewertet. Rückgabe: {R, u = Wert je Hand, fold = Anteil, zu dem alle dahinter folden} */
+function icmIso(tr, o, A, k, r, z, t, gut, R) {
+  const {n, sc, V} = tr,
+    ante = sc.ante == null ? 1 : sc.ante,
+    live = p => (p === n - 2 ? 0.5 : p === n - 1 ? 1 : 0),
+    av = p => sc.st[p] - (p === n - 1 ? ante : 0),
+    base = sc.st.map((s, p) => s - live(p) - (p === n - 1 ? ante : 0)),
+    Vz = () => new Float64Array(169),
+    /* Equity je Hand gegen eine Range: [Gewicht, Equity] */
+    ge = v => {
+      const M = icmMV(ICM_WF, v, Vz()),
+        E = icmMV(ICM_WE, v, Vz());
+      return [M, E.map((x, i) => (M[i] > 1e-12 ? x / M[i] : 0.5))];
+    },
+    mean = (v, M, x) => {
+      let a = 0,
+        b = 0;
+      for (let i = 0; i < 169; i++) {
+        const w = ICM_NC[i] * v[i] * M[i];
+        a += w * x[i];
+        b += w;
+      }
+      return b > 1e-12 ? a / b : 0.5;
+    },
+    /* Endstände: c = Einsätze [[Spieler, Betrag], …], rang = Reihenfolge am Showdown (wer gefoldet hat, fehlt) */
+    ende = (c, rang) => {
+      const s = base.slice();
+      let dead = ante + 1.5;
+      for (const [p, x] of c) {
+        s[p] = av(p) - x;
+        dead -= live(p);
+      }
+      let vor = 0;
+      for (const l of [...new Set(c.map(x => x[1]))].sort((x, y) => x - y)) {
+        const topf = c.reduce((w, x) => w + Math.max(0, Math.min(x[1], l) - vor), dead),
+          g = rang.find(p => c.find(x => x[0] === p)[1] >= l - 1e-9);
+        s[g === undefined ? c.find(x => x[1] >= l - 1e-9)[0] : g] += topf;
+        dead = 0;
+        vor = l;
+      }
+      return V(s);
+    },
+    os = A.os,
+    bb = icmBB(tr, k),
+    allin = z >= av(k) - 1e-9 || z >= Math.max(...Array.from({length: n - 1 - k}, (_, i) => av(k + 1 + i))) - 1e-9,
+    drei = (zk, m, zm) => {
+      const c = [
+        [o, os],
+        [k, zk],
+        [m, zm]
+      ];
+      return [[k, o, m], [o, k, m], [o, m, k], [m, k, o], [m, o, k]].map(x => ende(c, x));
+    },
+    zu2 = [ende([[o, os], [k, z]], [k, o]), ende([[o, os], [k, z]], [o, k])],
+    ms = [];
+  for (let m = k + 1; m < n; m++) {
+    const x = {m, C: drei(z, m, Math.min(z, av(m)))};
+    if (!allin && av(m) > z + 1e-9) {
+      const e = Math.min(av(k), av(m));
+      x.J = drei(e, m, e);
+      x.F = [[m, o], [o, m]].map(g => ende([[o, os], [k, z], [m, av(m)]], g));
+    }
+    ms.push(x);
+  }
+  const rr = Float64Array.from(r, y => y + ICM_TREM),
+    [M0, e0] = ge(rr) /* jede Hand gegen die Range von o */,
+    neu = !R,
+    u = Vz(),
+    T = neu ? 80 : 0;
+  let fold = 1;
+  if (neu)
+    R = {
+      t: t ? Float64Array.from(t) : Vz().fill(0.3),
+      m: ms.map(x => ({C: Vz().fill(0.1), J: Vz().fill(x.J ? 0.05 : 0), c: Vz().fill(0.5)}))
+    };
+  for (let it = 0; it <= T; it++) {
+    const g = 2 / (it + 2),
+      rt = R.t.map(y => y + ICM_TREM),
+      [Mt, et] = ge(rt),
+      ko = mean(rt, M0, e0),
+      none = Vz().fill(1),
+      neuM = [];
+    u.fill(0);
+    fold = 1;
+    ms.forEach((x, y) => {
+      const s = R.m[y],
+        m = x.m,
+        [Mc, ec] = ge(s.C),
+        omC = 1 - mean(s.C, M0, e0),
+        J = x.J && ge(s.J),
+        omJ = J ? 1 - mean(s.J, M0, e0) : 0,
+        best = J && Vz();
+      for (let i = 0; i < 169; i++) {
+        const w = icmAus(e0[i], ec[i], omC);
+        let v = 0;
+        for (let q = 0; q < 5; q++) v += w[q] * x.C[q][k];
+        v *= Mc[i];
+        if (J) {
+          const p = icmAus(e0[i], J[1][i], omJ),
+            f = (1 - omJ) * x.F[0][k] + omJ * x.F[1][k];
+          let c = 0;
+          for (let q = 0; q < 5; q++) c += p[q] * x.J[q][k];
+          best[i] = c > f ? 1 : 0;
+          v += J[0][i] * (s.c[i] * c + (1 - s.c[i]) * f);
+        }
+        u[i] += none[i] * v;
+        none[i] *= Math.max(0, 1 - Mc[i] - (J ? J[0][i] : 0));
+      }
+      if (it === T) {
+        fold *= 1 - icmFreq169(s.C) - icmFreq169(s.J);
+        return;
+      }
+      /* Antwort von m */
+      const rc = J && rt.map((v, i) => v * s.c[i]),
+        [Mr, er] = J ? ge(rc) : [],
+        koJ = J ? mean(rc, M0, e0) : 0,
+        a = [Vz(), Vz(), Vz()],
+        vf = ko * zu2[0][m] + (1 - ko) * zu2[1][m];
+      for (let j = 0; j < 169; j++) {
+        const w = icmAus(ko, 1 - et[j], 1 - e0[j]);
+        let c = 0,
+          v = -1e9;
+        for (let q = 0; q < 5; q++) c += w[q] * x.C[q][m];
+        if (J) {
+          const pc = Mt[j] > 1e-12 ? Mr[j] / Mt[j] : 0,
+            p = icmAus(koJ, 1 - er[j], 1 - e0[j]);
+          v = 0;
+          for (let q = 0; q < 5; q++) v += p[q] * x.J[q][m];
+          v = pc * v + (1 - pc) * (e0[j] * x.F[0][m] + (1 - e0[j]) * x.F[1][m]);
+        }
+        a[v > c && v > vf ? 2 : c > vf ? 1 : 0][j] = 1;
+      }
+      neuM.push([a[1], a[2], best]);
+    });
+    for (let i = 0; i < 169; i++) u[i] += none[i] * (e0[i] * zu2[0][k] + (1 - e0[i]) * zu2[1][k]);
+    if (it === T) break;
+    neuM.forEach(([c, j, b], y) => {
+      const s = R.m[y];
+      for (let i = 0; i < 169; i++) {
+        s.C[i] += g * (c[i] - s.C[i]);
+        s.J[i] += g * (j[i] - s.J[i]);
+        if (b) s.c[i] += g * (b[i] - s.c[i]);
+      }
+    });
+    /* weiche Grenze (0,15 bb): Auch wenn der Einsatz nie der beste Zug ist, rechnen die anderen mit den Händen, die am wenigsten verlieren */
+    if (!t) for (let i = 0; i < 169; i++) R.t[i] += g * (Math.min(1, Math.exp((u[i] - gut[i]) / bb / 0.15)) - R.t[i]);
+  }
+  return {R, z, u, fold};
+}
+const icmFreq169 = v => v.reduce((s, x, i) => s + x * ICM_NC[i], 0) / 1326;
 /* Heads-up (n=2): der SB ist der Dealer, eröffnet preflop und ist ab dem Flop in Position. */
 /* Strategien: s.A[o][a], s.B[o|a|k][F,C,T,J], s.T (o gegen 3-Bet) [F,C,J], s.J (o gegen All-in) [F,C], s.D (k gegen 4-Bet-All-in) [F,C] */
+/* Risiko, dass hinter x.k noch jemand aufwacht: höchstens ICM_WAKE je Spieler (gegen Raise und Call ICM_SQ), aber nie öfter, als er in der
+   Lösung selbst gegen den Eröffner callt oder raist (oft(m); seit Version 153). Kurz vor den Tickets eines Satellites folden Spieler dahinter fast
+   alles, mit festen 3 % callten Short Stacks dort zu selten. Setzt wake, sq und die Werte ww/wl (gewonnen/verloren), je Durchgang neu. */
+function icmWach(x, n, oft) {
+  let a = 1,
+    b = 1,
+    z = 0,
+    w = 0,
+    l = 0;
+  for (let m = x.k + 1; m < n; m++) {
+    const f = oft ? oft(m) : 1,
+      /* nie ganz 0, damit ww/wl bestimmt sind */
+      p = Math.max(1e-6, Math.min(ICM_WAKE, f));
+    a *= 1 - p;
+    b *= 1 - Math.min(ICM_SQ, f);
+    z += p;
+    w += p * x.auf[m][0];
+    l += p * x.auf[m][1];
+  }
+  x.wake = 1 - a;
+  x.sq = 1 - b;
+  x.ww = w / z;
+  x.wl = l / z;
+}
 const icmMV = (M, r, out) => {
   out.fill(0);
   for (let j = 0; j < 169; j++) {
@@ -354,7 +726,7 @@ function icmPass(tr, get, visit, only) {
       uA = acts.map(() => Vz());
     {
       const v = Y[o];
-      for (let i = 0; i < 169; i++) uA[0][i] = v;
+      for (let i = 0; i < 169; i++) uA[0][i] = tr.statt ? tr.statt[i] : v; /* statt: siehe icmZusatzOpen */
     }
     const Yn = new Float64Array(n);
     let pf = 0;
@@ -371,18 +743,31 @@ function icmPass(tr, get, visit, only) {
         stk = [];
       /* von hinten: X = Wert je Zuschauer, wenn bis hinter k alle folden */
       for (let k = n - 1; k > o; k--) {
+        if (only && only.k > 0 && k !== only.k) continue;
         const x = A.k[k],
           key = o + A.a + k,
           sB = get('B' + key, x.acts),
           uB = x.acts.map(() => Vz()),
-          by = new Float64Array(n),
-          wk = x.wake;
+          by = new Float64Array(n);
+        /* im Teilbaum nur mit k (icmZusatzDrei) bleiben die Werte aus dem letzten ganzen Durchgang */
+        if (x.nb && A.k[k + 1])
+          icmWach(x, n, m => {
+            const sm = get('B' + o + A.a + m, A.k[m].acts);
+            if (!sm) return 1;
+            /* gegen ein All-in zählen Calls, gegen Raise und Limp nur 3-Bets und All-ins */
+            let f = 0;
+            for (let a = A.jam ? 1 : 2; a < sm.length; a++) f += icmFreq169(sm[a]);
+            /* beim Lösen das Mittel über die Durchgänge (tr.mittel = Gewicht des neuen), sonst pendeln manche Satellites */
+            if (tr.mittel) f = x.oft[m] = (x.oft[m] || 0) * (1 - tr.mittel) + f * tr.mittel;
+            return f;
+          });
+        const wk = x.wake;
         let pin = 0;
         const io = Vz(),
           pi = Vz();
         {
           const v = X[k];
-          for (let j = 0; j < 169; j++) uB[0][j] = M0[j] * v;
+          for (let j = 0; j < 169; j++) uB[0][j] = M0[j] * (x.statt ? x.statt[j] : v);
         }
         const EV = (M, E, a, b, m) => {
           for (let i = 0; i < 169; i++) m[i] += M[i] * a + E[i] * b;
@@ -529,6 +914,7 @@ function icmPass(tr, get, visit, only) {
       /* Eröffner: der Reihe nach, bis jemand antwortet */
       const none = new Float64Array(169).fill(1);
       for (let k = o + 1; k < n; k++) {
+        if (!stk[k]) continue;
         const [io, pi] = stk[k];
         for (let i = 0; i < 169; i++) {
           U[i] += none[i] * io[i];

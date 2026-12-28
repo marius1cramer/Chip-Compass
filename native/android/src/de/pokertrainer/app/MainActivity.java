@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,13 +20,14 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.OutputStream;
 
 /*
  * Chip Compass (früher Poker-Trainer) für Android.
  * Diese Klasse zeigt die Oberfläche in einem WebView und hält den Solver (SolverProcess) am Laufen, solange die App sichtbar ist.
  */
 public class MainActivity extends Activity {
-  private static final int PICK_FILES = 7, PICK_PACK = 8;
+  private static final int PICK_FILES = 7, PICK_PACK = 8, SAVE_FILE = 9;
   private static final String STARTING = "Chip Compass startet …";
 
   private WebView web;
@@ -34,6 +36,7 @@ public class MainActivity extends Activity {
   private ValueCallback<Uri[]> fileCb;
   private volatile boolean resumed, loaded;
   private SolverProcess solver;
+  private byte[] toSave;   // wartet auf den Speicherort
 
   /* Wird vom Oberflächen-Code abgefragt (window.PTAndroid): blendet "Programm beenden" aus */
   public class Bridge {
@@ -41,6 +44,18 @@ public class MainActivity extends Activity {
     /* Spot-Paket (vom PC-Programm gespeichert) auswählen und einlesen */
     @JavascriptInterface public void importPack() {
       ui.post(new Runnable() { public void run() { pickPack(); } });
+    }
+    /* Datei (Base64) speichern, der Nutzer wählt den Ort: das WebView selbst kennt keine Downloads */
+    @JavascriptInterface public void saveFile(final String name, final String mime, String base64) {
+      final byte[] data = Base64.decode(base64, Base64.DEFAULT);
+      ui.post(new Runnable() { public void run() {
+        toSave = data;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime);
+        i.putExtra(Intent.EXTRA_TITLE, name);
+        try { startActivityForResult(i, SAVE_FILE); } catch (Exception e) { toSave = null; toast("Speichern geht auf diesem Gerät nicht: " + e); }
+      } });
     }
   }
 
@@ -130,6 +145,9 @@ public class MainActivity extends Activity {
     Intent ok = res == RESULT_OK ? data : null;
     if (req == PICK_PACK) {
       if (ok != null && ok.getData() != null) importPack(ok.getData());
+    } else if (req == SAVE_FILE) {
+      if (ok != null && ok.getData() != null) saveTo(ok.getData());
+      toSave = null;
     } else if (req == PICK_FILES && fileCb != null) {
       fileCb.onReceiveValue(pickedFiles(ok));
       fileCb = null;
@@ -141,6 +159,19 @@ public class MainActivity extends Activity {
     Uri[] files = new Uri[data.getClipData().getItemCount()];
     for (int k = 0; k < files.length; k++) files[k] = data.getClipData().getItemAt(k).getUri();
     return files;
+  }
+  private void saveTo(final Uri u) {
+    final byte[] data = toSave;
+    if (data == null) { toast("Bitte noch einmal exportieren."); return; }
+    inBackground("pt-save", new Runnable() { public void run() {
+      try {
+        OutputStream o = getContentResolver().openOutputStream(u);
+        try { o.write(data); } finally { o.close(); }
+        toast("Gespeichert.");
+      } catch (Exception e) {
+        toast("Fehler beim Speichern: " + e);
+      }
+    } });
   }
   /* Das Paket kommt in den Datenordner, der Solver liest es beim Neustart ein */
   private void importPack(final Uri u) {

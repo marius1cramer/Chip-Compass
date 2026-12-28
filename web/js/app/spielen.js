@@ -33,6 +33,14 @@ function behindStack(stk, p) {
   for (let q = p + 1; q < N; q++) m = Math.max(m, stk[q]);
   return Math.min(stk[p], m);
 }
+/* Position des Spielers mit dem höchsten Einsatz gegen dich (nicht die Blinds) */
+const gegnerPos = (inv, h) => {
+  let v = -1;
+  inv.forEach((x, p) => {
+    if (p !== h && x > 1 && (v < 0 || x > inv[v])) v = p;
+  });
+  return v < 0 ? '' : POS[v];
+};
 /* So hoch eröffnet p mit diesen Stacks (unter PF bb: All-in) */
 function openTo(stk, p) {
   const e = behindStack(stk, p);
@@ -44,13 +52,17 @@ async function playHand(env) {
   const D = !!(env && env.mode === 'd'),
     FC = D ? env.force : null;
   if (!D) {
+    neueHand();
     playId++;
     histReset('p');
     handG = null;
   }
   const RL0 = D && env.real,
     L = D ? SET.L.d : SET.L.s,
-    want = +$(RL0 ? '#d-pos' : '#p-pos').value,
+    /* realistischer Preflop-Drill mit gewähltem Gegner: nur Hände gegen vf, alle anderen folden */
+    vf = RL0 ? drillVf() : -1,
+    want0 = +$(RL0 ? '#d-pos' : '#p-pos').value,
+    want = vf >= 0 && want0 < 0 ? (vf + 1 + rnd(N - 1)) % N : want0,
     EL = D ? Dv : P,
     plog = D ? t => histNote('d', t) : plogMain,
     REC = D ? env.record : record;
@@ -62,17 +74,20 @@ async function playHand(env) {
     firstAuto = null;
   if (!AUTO) autoSkips = 0;
   const zz = D ? env.nap : ms => (AUTO && !reached ? Promise.resolve() : sleep(ms));
-  const base = FC ? FC.stk : POS.map(() => (L.rand ? STACKS_R[rnd(STACKS_R.length)] : L.stack)),
-    heroS = L.rand ? heroStack(L) : L.stack;
+  const heroS = L.rand ? heroStack(L) : L.stack,
+    base = FC ? FC.stk : POS.map(() => (L.rand ? oppStack(heroS) : L.stack));
   let stk = base;
   const E1 = p => behindStack(stk, p),
     oSize = p => openTo(stk, p);
-  /* Antwort von q auf die Eröffnung von p */
+  /* Antwort von q auf die Eröffnung von p; klein = dein kleiner Raise unter 15 bb, sonst 0 */
+  let klein = 0;
   const resp = (q, p) => {
     const e = Math.min(stk[p], stk[q]),
-      os = oSize(p);
-    if (E1(p) < PF) return {kind: 'call', e, sp: at(e, () => solvePush(p).call[q === N - 2 ? 1 : q === N - 1 ? 2 : 0])};
-    if (e < 40) return {kind: 'resh', e, sp: at(e, () => solveReshove(p, q, os).open)};
+      os = klein || oSize(p);
+    if (E1(p) < PF && !klein && q === hi) return {kind: 'call', e, sp: jamSpot(p, q, stk, os).sp};
+    if (E1(p) < PF && !klein)
+      return {kind: 'call', e, sp: at(e, () => solvePush(p).call[q === N - 2 ? 1 : q === N - 1 ? 2 : 0])};
+    if (e < 40) return {kind: 'resh', e, sp: at(e, () => (q === hi ? offenKurz(p, q, os, klein3(q, os, e)) : solveReshove(p, q, os).open))};
     return {kind: 'deep', e, sp: at(e, () => vsOpenSpot(q, p))};
   };
   let d,
@@ -100,6 +115,7 @@ async function playHand(env) {
         break;
       }
     if (opener < 0 && hi === N - 1) continue;
+    if (vf >= 0 && opener !== (vf < hi ? vf : -1)) continue;
     if (AUTO) {
       const sp0 = opener < 0 ? at(E1(hi), () => spRfi(hi)) : resp(hi, opener).sp,
         c0 = cls(hands[hi]),
@@ -110,6 +126,7 @@ async function playHand(env) {
     }
     if (
       L.close &&
+      !L.all &&
       !RL0 &&
       tries++ < 600 &&
       !closeSet(opener < 0 ? at(E1(hi), () => spRfi(hi)) : resp(hi, opener).sp)[cls(hands[hi])]
@@ -130,9 +147,12 @@ async function playHand(env) {
   } /* für die HUD-Werte: freiwillig gespielt, preflop geraist, Flop gesehen */
   const hhAct = a => {
     if (a && a !== 'fold' && a !== 'check') HH.vp = 1;
-    if (a === 'raise' || a === 'allin' || a === 'raise3') HH.pr = 1;
+    if (a === 'raise' || a === 'allin' || a === 'raise3' || a === 'raise2' || a === 'raise5') HH.pr = 1;
   };
-  if (!D) P.log.innerHTML = '';
+  if (!D) {
+    P.log.innerHTML = '';
+    P.chart.innerHTML = '';
+  }
   EL.fb.className = 'fb';
   EL.fb.innerHTML = '';
   let pref = '';
@@ -153,6 +173,8 @@ async function playHand(env) {
     T.seats[p].stack = stk[p] - to;
     T.pot = inv.reduce((a, b) => a + b, 0);
   };
+  /* Range r des Gegners v zu einer Preflop-Entscheidung, t = was er damit tut; pre() zeigt sie nach der Bewertung */
+  const opp = (v, r, t) => ({opp: {v, r, t}});
   let eNow = 0;
   const pre = async (sp, opts, rl, ty, ext) => {
     if (rl === 'Iso') rl = 'Raise';
@@ -176,14 +198,15 @@ async function playHand(env) {
       }
       const o =
         k === 'raise'
-          ? opts.find(x => x.a === 'raise') || opts.find(x => x.a === 'allin') || opts.find(x => x.a === 'raise3')
+          ? (sp.k && Math.random() * sp.r[hc] < sp.k[hc] && opts.find(x => x.a === sp.kl)) ||
+            opts.find(x => x.a === 'raise') || opts.find(x => x.a === 'allin') || opts.find(x => x.a === 'raise3')
           : k === 'call'
-            ? opts.find(x => x.a === 'call') || opts.find(x => x.a === 'limp')
+            ? opts.find(x => x.a === 'call')
             : null;
       if (!o) return 'fold';
       hhAct(o.a);
       draw();
-      const t = `Du ${o.a === 'call' || o.a === 'limp' ? 'callst' : o.label === 'All-in' ? 'gehst All-in' : 'raist'} am ${POS[hi]} (automatisch nach Chart).`;
+      const t = `Du ${o.a === 'call' ? 'callst' : o.label === 'All-in' ? 'gehst All-in' : 'raist'} am ${POS[hi]} (automatisch nach Chart).`;
       pref = t + ' ';
       plog(t);
       return o.a;
@@ -194,7 +217,20 @@ async function playHand(env) {
     ext = Object.assign({S: eNow, D: !!D}, ext);
     const res = gradeMine(sp, hc, o.a, ext),
       {g, fr, q} = res;
-    logPre(ty, POS[hi], hc, o.a, q, fr, !!closeSet(sp)[hc], eNow, D ? 'd' : 's', res.loss);
+    logPre(
+      ty,
+      POS[hi],
+      hc,
+      o.a,
+      q,
+      fr,
+      !!closeSet(sp)[hc],
+      eNow,
+      D ? 'd' : 's',
+      res.loss,
+      RL0 || L.all || (!D && !L.close),
+      {v: gegnerPos(inv, hi), pop: !!res.popSp}
+    );
     stAdd(D ? 'd' : 'p', 0, g, res.loss, null);
     if (res.loss != null) {
       if (D) {
@@ -211,15 +247,22 @@ async function playHand(env) {
       g,
       QN[q],
       `<p>Lösung für ${hn} am ${POS[hi]}${L.rand ? `, effektiv ${fmt(eNow)} bb` : ''}:</p>` +
-        mixHTML(fr, rl) +
+        mixHTML(fr, rl, sp.kl) +
         evLine(res, rl) +
         (res.popSp ? popNote(res.popSp, hc, rl) : '') +
         extraNote(o.a, q, ext) +
         (g === 'bad' || D
-          ? `<p style="margin-top:12px">${res.popSp ? 'Exploit-Chart gegen die Population' : 'Chart'} für diesen Spot:</p><div class="key">${(res.popSp || sp).r.some(x => x > 0) ? `<span style="--c:var(--raise)">${rl}</span>` : ''}${(res.popSp || sp).c.some(x => x > 0) ? '<span style="--c:var(--call)">Call</span>' : ''}<span style="--c:var(--fold)">Fold</span></div><div class="grid">${chartHTML(res.popSp || sp, hc, rl)}</div>`
+          ? `<p style="margin-top:12px">${res.popSp ? 'Exploit-Chart gegen die Population' : 'Chart'} für diesen Spot:</p>${chartKeySp(zeigSpot(sp, res, ext), rl, ty === '3bet' ? at(eNow, () => chartWeg(ty, hi)) : ty === '4bet' ? ext.weg || false : null)}<div class="grid"${bwCash({sp, opts, act: o.a, ext, rl, h: hi, weg: ty === '3bet' ? at(eNow, () => chartWeg(ty, hi)) : ext.weg})}>${chartHTML(zeigSpot(sp, res, ext), hc, rl)}</div>${bwHinweis}`
           : ''),
       `Du mit ${hn}: ${o.label}${o.sub ? ' ' + o.sub : ''}`
     );
+    if (ext.opp)
+      EL.chart.innerHTML = oppRangeHTML(
+        POS[ext.opp.v],
+        ext.opp.r,
+        [],
+        `${POS[ext.opp.v]} ${ext.opp.t} mit diesen Händen.`
+      );
     return o.a;
   };
   const finish = async (net, msg, reveal) => {
@@ -228,7 +271,7 @@ async function playHand(env) {
       setTimeout(() => playHand(), 0);
       return;
     } /* Hand endete vor dem Flop: neu austeilen */
-    if (reveal) T.seats[reveal.p].cards = reveal.h;
+    if (reveal) for (const x of [].concat(reveal)) T.seats[x.p].cards = x.h;
     draw();
     countHand(POS[hi], hn, stk[hi], net, D ? 'd' : 's', Object.assign({sd: reveal ? 1 : 0}, HH));
     if (D) {
@@ -250,6 +293,14 @@ async function playHand(env) {
     put(v, e);
     return runout(T, d, hi, v, hands, finish, draw, say, e, zz);
   };
+  /* Spieler hinter dir bei All-ins, siehe mitgehen.js; mit gewähltem Gegner (vf) folden sie immer */
+  const {goViele, mitgeher, evViele, kette} = mitspieler({
+    T, d, hands, inv, stk, hi, put, fold, plog, finish, draw, zu2: go, nm: POS, nap: zz, nie: () => vf >= 0
+  });
+  const spotViele = geg => {
+    const ev = evViele(geg);
+    return {r: ZERO, c: ev.map(y => (y > 0 ? 1 : 0)), ev: {fold: ZERO, call: ev}};
+  };
   const post = (v, e, hR, vR, agg, pt) => {
     pref = '';
     HH.sf = 1;
@@ -266,7 +317,27 @@ async function playHand(env) {
       return env.end();
     }
     return postflop(
-      Object.assign({T, d, hi, v, hands, inv, hR, vR, agg, pt, finish, draw, say, eff: e, stk}, D ? env.ctx : null)
+      Object.assign(
+        {
+          T,
+          d,
+          hi,
+          v,
+          hands,
+          inv,
+          hR,
+          vR,
+          agg,
+          pt,
+          finish,
+          draw,
+          say,
+          eff: e,
+          stk,
+          onRange: (cs, bd, st) => (EL.chart.innerHTML = oppPostHTML(v, cs, bd, st))
+        },
+        D ? env.ctx : null
+      )
     );
   };
   const win = v => {
@@ -296,24 +367,15 @@ async function playHand(env) {
     plog(t);
   };
 
-  /* Limp, vereinfacht: alle folden, der Big Blind checkt, dann geht es zum Flop */
-  const heroLimps = async e1 => {
-    put(hi, 1);
-    for (let q = 0; q < N - 1; q++) if (q !== hi) fold(q);
-    const v = N - 1,
-      e = Math.min(stk[hi], stk[v]);
-    T.seats[v].cards = 'back';
-    eNow = e;
-    plog(`${POS[v]} checkt.`);
-    draw();
-    await zz(450);
-    return post(v, e, at(e1, () => baseRfi(hi)).r, new Float32Array(169).fill(1), 'none', 'srp');
-  };
   /* Open-Shove: jeder dahinter callt mit seiner Call-Range gegen einen Push dieser Größe */
   const heroOpenShoves = async () => {
     await heroPuts(stk[hi]);
     let v = -1;
     for (let q = hi + 1; q < N; q++) {
+      if (vf >= 0 && q !== vf) {
+        fold(q);
+        continue;
+      }
       const eq = Math.min(stk[hi], stk[q]),
         cr = at(eq, () => solvePush(hi).call[q === N - 2 ? 1 : q === N - 1 ? 2 : 0]).c;
       if (Math.random() < cr[cls(hands[q])]) {
@@ -323,12 +385,17 @@ async function playHand(env) {
       fold(q);
     }
     if (v < 0) return finish(T.pot - inv[hi], 'Alle folden. Du gewinnst die Blinds.');
-    foldBehind(v);
-    const e = Math.min(stk[hi], stk[v]);
+    const e = Math.min(stk[hi], stk[v]),
+      k = v === N - 2 ? 1 : v === N - 1 ? 2 : 0;
     T.seats[v].cards = 'back';
+    put(v, e);
     plog(`${POS[v]} callt.`);
     eNow = e;
-    return go(v, e);
+    const L = mitgeher(v + 1, [
+      {p: hi, r: at(e, () => solvePush(hi).push).r, z: stk[hi]},
+      {p: v, r: at(e, () => solvePush(hi).call[k]).c, z: e}
+    ]);
+    return L.length ? goViele([hi, v, ...L]) : go(v, e);
   };
   /* Wer hinter dir antwortet auf deine Eröffnung? v = -1: alle folden. Im Drill ist der Antwortende vorgegeben (FC.resp). */
   const answerToOpen = () => {
@@ -345,6 +412,10 @@ async function playHand(env) {
         v = q;
         act = 'raise';
         break;
+      }
+      if (vf >= 0 && q !== vf) {
+        fold(q);
+        continue;
       }
       r = resp(q, hi);
       const c = cls(hands[q]),
@@ -378,7 +449,7 @@ async function playHand(env) {
       {k: 'raise', a: 'raise', label: '4-Bet', sub: bb(fb)}
     ];
     if (e > fb) o3.push(AIo(e, v, {k: 'raise allin', a: 'allin', label: 'All-in', sub: bb(e)}));
-    const b = await pre(b3, o3, '4-Bet', '3bet');
+    const b = await pre(b3, o3, '4-Bet', '3bet', opp(v, r.sp.r, '3-bettet gegen deinen Raise'));
     if (b === 'fold') return lost();
     if (b === 'allin') {
       await heroPuts(e);
@@ -397,7 +468,8 @@ async function playHand(env) {
         at(e, () => vs5Spot(hi, v)),
         [F, {k: 'call', a: 'call', label: 'Call', sub: 'All-in'}],
         'Raise',
-        '4bet'
+        '4bet',
+        {weg: b3.r, ...opp(v, vmul(r.sp.r, v4.r), 'geht gegen deine 4-Bet All-in')}
       );
       return ev === 'fold' ? lost() : go(v, e);
     }
@@ -420,38 +492,42 @@ async function playHand(env) {
     for (let p = 0; p < hi; p++) fold(p);
     const e1 = E1(hi),
       short = e1 < PF,
-      os = oSize(hi),
+      kl = kleinOpen(hi, e1),
       myOpen = at(e1, () => spRfi(hi));
     eNow = e1;
     say(hi === 0 ? 'Du bist als Erster dran.' : 'Alle vor dir folden.');
     if (hi > 0) plog('Alle vor dir folden.');
     const ext = {
-      sbLimp: hi === N - 2,
+      k2: kl ? {p: hi, os: kl} : null,
       pushOK: !short && e1 < 40 && at(e1, () => solvePush(hi).push).r[hc] >= 0.5,
-      pushA: !short && e1 >= PF && e1 < PUSHMIX ? at(e1, () => rfiMix(hi)).a[hc] : null
+      ...mixExt(e1, hi, hc)
     };
     const oo = [
       F,
-      {k: 'call', a: 'limp', label: 'Limp', sub: 'Call ' + bb(hi === N - 2 ? 0.5 : 1)},
-      {k: 'raise' + (short ? ' allin' : ''), a: 'raise', label: short ? 'All-in' : 'Raise', sub: bb(os)}
+      ...(kl ? [{k: 'raise', a: 'raise2', label: 'Raise', sub: bb(kl)}] : []),
+      {k: 'raise' + (short ? ' allin' : ''), a: 'raise', label: short ? 'All-in' : 'Raise', sub: bb(oSize(hi))}
     ];
     if (!short) oo.push({k: 'raise allin', a: 'allin', label: 'All-in', sub: bb(stk[hi])});
     const a = await pre(myOpen, oo, short ? 'All-in' : 'Raise', 'rfi', ext);
     if (a === 'fold') return lost();
-    if (a === 'limp') return heroLimps(e1);
     if (a === 'allin') return heroOpenShoves();
+    if (a === 'raise2') klein = kl;
+    const os = klein || oSize(hi);
     await heroPuts(os);
     const {v, act, r} = answerToOpen();
     if (v < 0) return finish(T.pot - inv[hi], 'Alle folden. Du gewinnst die Blinds.');
-    foldBehind(v);
+    const jamV = (short && !klein) || (act === 'raise' && r.kind === 'resh');
+    if (!jamV) foldBehind(v);
     T.seats[v].cards = 'back';
     const e = r.e,
       c = cls(hands[v]),
       baseO = at(e1, () => baseRfi(hi)).r;
     eNow = e;
-    if (short) {
+    if (short && !klein) {
+      put(v, e);
       plog(`${POS[v]} callt.`);
-      return go(v, e);
+      const L = mitgeher(v + 1, [{p: hi, r: baseO, z: os}, {p: v, r: r.sp.c, z: e}]);
+      return L.length ? goViele([hi, v, ...L]) : go(v, e);
     }
     if (act === 'call') {
       put(v, os);
@@ -461,26 +537,26 @@ async function playHand(env) {
     if (r.kind === 'resh') {
       put(v, e);
       says(`${POS[v]} geht mit ${bb(e)} All-in.`);
+      const ich = at(e, () => solveReshove(hi, v, os).call),
+        geg = [{p: v, r: r.sp.r, z: e}, {p: hi, r: baseO, z: e, mit: ich.c}],
+        L = mitgeher(v + 1, geg);
       const b = await pre(
-        at(e, () => solveReshove(hi, v, os).call),
-        [F, {k: 'call', a: 'call', label: 'Call', sub: bb(e)}],
+        L.length ? spotViele(geg) : ich,
+        [F, {k: 'call', a: 'call', label: 'Call', sub: bb(Math.min(stk[hi], Math.max(e, ...L.map(q => inv[q]))))}],
         'All-in',
-        '3bet'
+        '3bet',
+        opp(v, r.sp.r, 'geht gegen deinen Raise All-in')
       );
-      return b === 'fold' ? lost() : go(v, e);
+      if (b === 'fold') return lost();
+      if (!L.length) return go(v, e);
+      put(hi, Math.min(stk[hi], Math.max(e, ...L.map(q => inv[q]))));
+      return goViele([hi, v, ...L]);
     }
     return heroVs3bet({v, e, r, c});
   };
-  /* Du gegen einen Open-All-in. Ein eigener All-in isoliert gegen die Spieler dahinter (vereinfacht: sie folden danach, wie nach einem Call) */
-  const heroVsShove = async ({v, e, os, sp}) => {
-    const live = [];
-    for (let q = hi + 1; q < N; q++) if (stk[q] > 0) live.push(q);
-    const iso = stk[hi] > os && live.length > 0,
-      isz = isoSize(os, stk[hi]),
-      /* können die Spieler dahinter höchstens den Raise bezahlen, ist All-in dasselbe wie der Raise: nur All-in anbieten */
-      commit = iso && (isoCommit(os, stk[hi]) || Math.max(...live.map(q => stk[q])) <= isz);
-    const big = iso && !commit && isoBigOK(os, stk[hi]),
-      spI = iso ? isoSpot(sp, !commit && !big) : sp,
+  /* Du gegen einen Open-All-in. Die Spieler dahinter spielen danach mit den Ranges aus dieser Rechnung (jamSpot); gehen mehrere mit, rechnet jeder weitere mit mitEV */
+  const heroVsShove = async ({v, e, os, sp, vO}) => {
+    const {iso, commit, isz} = jamSpot(v, hi, stk, os),
       oo = [F, {k: 'call', a: 'call', label: 'Call', sub: bb(e)}];
     if (iso && commit) oo.push({k: 'raise allin', a: 'raise', label: 'All-in', sub: bb(stk[hi])});
     if (iso && !commit)
@@ -488,88 +564,130 @@ async function playHand(env) {
         {k: 'raise', a: 'raise', label: 'Raise', sub: bb(isz)},
         {k: 'raise allin', a: 'allin', label: 'All-in', sub: bb(stk[hi])}
       );
-    const a = await pre(spI, oo, iso ? (commit ? 'All-in' : 'Iso') : 'All-in', 'open', {
+    const a = await pre(sp, oo, iso ? (commit ? 'All-in' : 'Iso') : 'All-in', 'open', {
       iso,
       commit,
-      isoBig: big ? isz : 0
+      jam: sp.weiter,
+      ...opp(v, vO, 'geht All-in')
     });
     if (a === 'fold') return lost();
-    if (a === 'raise' || a === 'allin') {
-      await heroPuts(a === 'allin' || commit ? stk[hi] : isz);
-      for (const q of live) plog(`${POS[q]} foldet.`);
+    const x = sp.zug.find(y => y.a === (a === 'raise' && commit ? 'allin' : a)),
+      ziel = a === 'call' ? e : a === 'allin' || commit ? stk[hi] : isz,
+      /* ein Zug, den die Lösung nie wählt, hat keine Range: dann gilt für die anderen deine Call-Range */
+      meine = x.t.some(y => y > 0.01) ? x.t : sp.c,
+      geg = [{p: v, r: vO, z: os}, {p: hi, r: meine, z: ziel}];
+    await heroPuts(ziel);
+    if (vf >= 0) {
+      foldBehind(hi);
+      return go(v, e);
     }
-    foldBehind(hi);
-    return go(v, e);
+    const {dabei, g2} = kette(x.m, geg);
+    if (g2) {
+      const zu = Math.min(stk[hi], Math.max(...dabei.map(q => inv[q])));
+      eNow = zu;
+      say(`${POS[dabei[0]]} geht mit ${bb(inv[dabei[0]])} All-in.`);
+      const b = await pre(spotViele(g2), [F, {k: 'call', a: 'call', label: 'Call', sub: bb(zu)}], 'All-in', '4bet', {
+        weg: meine,
+        ...opp(dabei[0], g2[2].r, 'geht über dich All-in')
+      });
+      if (b === 'fold') return lost();
+      put(hi, zu);
+    }
+    return dabei.length ? goViele([hi, v, ...dabei]) : go(v, e);
   };
-  /* Kleine 3-Bet bei kurzen Stacks, vereinfacht: der Eröffner geht mit seinen Händen gegen einen All-in selbst All-in, sonst foldet er */
+  /* Kleine 3-Bet bei kurzen Stacks: der Eröffner foldet, callt oder geht All-in (kleinDrei) */
   const heroSmall3bet = async ({v, e, os, c}, t3) => {
+    const k3 = at(e, () => kleinDrei(v, hi, os, t3)),
+      x = Math.random();
     await heroPuts(t3);
-    const cr = s3Cont(hi, v, os, t3, e);
-    if (Math.random() >= cr[c]) return win(v);
-    put(v, e);
-    say(`${POS[v]} geht mit ${bb(e)} All-in.`);
-    plog(`${POS[v]} geht All-in.`);
-    const used = new Uint8Array(52);
-    hands[hi].forEach(x => (used[x] = 1));
-    const eqv = heroEquity(hands[hi], combosOf(cr, used), [], 1500),
-      toC = e - t3,
-      need = toC / (T.pot + toC),
-      fc = new Float32Array(169);
-    /* Chart für alle Hände: Equity jeder Hand gegen die All-in-Range (mit Blockern), deine Hand genau gerechnet */
-    const eqAll = eqVs(cr),
-      evC = new Float32Array(169);
-    for (let k = 0; k < 169; k++) {
-      const q = k === hc ? eqv : eqAll[k];
-      fc[k] = q >= need + 0.03 ? 1 : q >= need - 0.03 ? 0.5 : 0;
-      evC[k] = q * (T.pot + toC) - toC;
+    if (x < k3.f[c]) return win(v);
+    if (x < k3.f[c] + k3.c[c]) {
+      put(v, t3);
+      plog(`${POS[v]} callt die 3-Bet.`);
+      return post(v, e, k3.R, vmul(k3.O, k3.c), 'hero', '3b');
     }
+    put(v, e);
+    says(`${POS[v]} geht mit ${bb(e)} All-in.`);
     const b = await pre(
-      {r: new Float32Array(169), c: fc, ev: {fold: new Float32Array(169), call: evC}},
-      [F, {k: 'call', a: 'call', label: 'Call', sub: bb(toC)}],
+      {r: ZERO, c: k3.call.map(y => (y > 0.5 ? 1 : y > -0.5 ? 0.5 : 0)), ev: {fold: ZERO, call: k3.call}},
+      [F, {k: 'call', a: 'call', label: 'Call', sub: 'All-in'}],
       'All-in',
-      '4bet'
+      '4bet',
+      {weg: k3.R, ...opp(v, vmul(k3.O, k3.j), 'geht gegen deine 3-Bet All-in')}
     );
     return b === 'fold' ? lost() : go(v, e);
   };
   /* Du gegen eine Eröffnung bei kurzen Stacks (All-in oder Fold ist Standard) */
   const heroVsOpenShort = async ({v, e, os, c, r, sp, vO}) => {
     const opts = [F, {k: 'call', a: 'call', label: 'Call', sub: bb(Math.min(os, e))}];
-    const t3 = Math.round(os * (hi >= N - 2 ? 3.5 : 3) * 2) / 2,
-      s3eq = stk[hi] > e + 0.01 && t3 < e - 0.5 && stk.some((x, q) => q > hi && x > e),
-      s3ok = e > os && (t3 < e * 0.4 || s3eq);
-    if (s3ok) opts.push({k: 'raise', a: 'raise3', label: '3-Bet', sub: bb(t3)});
+    const t3 = klein3(hi, os, e);
+    if (t3) opts.push({k: 'raise', a: 'raise3', label: '3-Bet', sub: bb(t3)});
     if (e > os) opts.push(AIo(e, v, {k: 'raise allin', a: 'raise', label: 'All-in', sub: bb(e)}));
-    const a = await pre(sp, opts, AL(e, v), 'open', {
-      r3: s3ok ? {h: hi, v, os, t3, S: e} : null,
-      small3: s3ok && !s3eq ? Math.max(r.sp.r[hc], at(e, () => vsOpenSpot(hi, v)).r[hc]) : null,
-      s3eq: s3ok && s3eq
-    });
+    const a = await pre(sp, opts, AL(e, v), 'open', opp(v, vO, 'eröffnet von dieser Position'));
     if (a === 'fold') return lost();
-    foldBehind(hi);
+    if (a !== 'raise') foldBehind(hi);
     if (a === 'raise3') return heroSmall3bet({v, e, os, c}, t3);
     if (a === 'call') {
       put(hi, Math.min(os, e));
       return post(v, e, r.sp.c, vO, 'vill', 'srp');
     }
     await heroPuts(e);
-    return allinOr(v, e, at(e, () => solveReshove(v, hi, os).call).c[c]);
+    const jc = at(e, () => (t3 ? kleinDrei(v, hi, os, t3).jc : solveReshove(v, hi, os).call.c)),
+      geg = [{p: hi, r: sp.r, z: e}, {p: v, r: vO, z: e, mit: jc}],
+      L = mitgeher(hi + 1, geg);
+    if (!L.length) return allinOr(v, e, jc[c]);
+    /* v hat jetzt mehrere gegen sich und rechnet neu */
+    if (mitEV(v, hands[v], geg.filter(g => g.p !== v), stk, inv) > 0) {
+      put(v, e);
+      plog(`${POS[v]} callt.`);
+      return goViele([hi, v, ...L]);
+    }
+    fold(v);
+    plog(`${POS[v]} foldet.`);
+    return goViele([hi, ...L]);
+  };
+  /* Deine kleine 5-Bet: der Eröffner foldet, callt oder geht All-in (fuenfBet) */
+  const heroFuenf = async ({v, e, c, z}) => {
+    const r5 = fuenfBet(v, hi, z, e),
+      x = Math.random();
+    await heroPuts(z);
+    if (x < r5.f[c]) return win(v);
+    if (x < r5.f[c] + r5.c[c]) {
+      put(v, z);
+      plog(`${POS[v]} callt die 5-Bet.`);
+      return post(v, e, r5.R, vmul(r5.F4, r5.c), 'hero', '4b');
+    }
+    put(v, e);
+    says(`${POS[v]} geht mit ${bb(e)} All-in.`);
+    const b = await pre(
+      {r: ZERO, c: r5.call.map(y => (y > 0.5 ? 1 : y > -0.5 ? 0.5 : 0)), ev: {fold: ZERO, call: r5.call}},
+      [F, {k: 'call', a: 'call', label: 'Call', sub: 'All-in'}],
+      'All-in',
+      '4bet',
+      {weg: r5.R, ...opp(v, vmul(r5.F4, r5.j), 'geht gegen deine 5-Bet All-in')}
+    );
+    return b === 'fold' ? lost() : go(v, e);
   };
   /* Der Eröffner 4-bettet deine 3-Bet */
   const heroVs4bet = async ({v, e, c, tb, bO, v4h, s3}) => {
     const fb = Math.min(e, tb >= 10 ? 23 : 18);
     put(v, fb);
     says(`${POS[v]} 4-bettet auf ${bb(fb)}.`);
+    const z = klein5(tb, fb, e);
     const b = await pre(
-      v4h,
+      z ? at(e, () => fuenfSpot(v, hi, z)) : v4h,
       [
         F,
         {k: 'call', a: 'call', label: 'Call', sub: bb(fb)},
+        ...(z ? [{k: 'raise', a: 'raise5', label: '5-Bet', sub: bb(z)}] : []),
         AIo(e, v, {k: 'raise', a: 'raise', label: 'All-in', sub: bb(e)})
       ],
       AL(e, v),
-      '4bet'
+      '4bet',
+      {k5: z && D && SET.L.d.pop ? {o: v, k: hi, z} : null, ...opp(v, s3.r, '4-bettet gegen deine 3-Bet')}
     );
     if (b === 'fold') return lost();
+    if (b === 'raise5') return heroFuenf({v, e, c, z});
     if (b === 'call') {
       put(hi, fb);
       return post(
@@ -596,7 +714,7 @@ async function playHand(env) {
       {k: 'raise', a: 'raise', label: '3-Bet', sub: bb(tb)}
     ];
     if (e > tb) oo.push(AIo(e, v, {k: 'raise allin', a: 'allin', label: 'All-in', sub: bb(e)}));
-    const a = await pre(sp, oo, '3-Bet', 'open');
+    const a = await pre(sp, oo, '3-Bet', 'open', opp(v, vO, 'eröffnet von dieser Position'));
     if (a === 'fold') return lost();
     foldBehind(hi);
     if (a === 'allin') {

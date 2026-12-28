@@ -83,3 +83,66 @@
 .sytab tr[data-flop]:hover {
   background: color-mix(in srgb, var(--line) 40%, transparent);
 }
+/* Andere Hand im Chart angeklickt (Version 167) */
+.grid[data-bw] .cell {
+  cursor: pointer;
+}
+.cell.wahl {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+  position: relative;
+  z-index: 2;
+}
+.bw {
+  margin-top: 10px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.bwk {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.bwk b {
+  font-size: 18px;
+}
+.bw table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bw :is(th, td) {
+  padding: 5px 0 5px 10px;
+  text-align: right;
+}
+.bw :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.bw th {
+  font-weight: 400;
+  color: var(--muted);
+}
+.bw td small {
+  color: var(--muted);
+}
+.bw + .bwtext {
+  display: none;
+}
+.bw td.best {
+  color: var(--good);
+}
+.bw td.ok {
+  color: var(--brass);
+}
+.bw td.bad {
+  color: var(--bad);
+}
+.bw td + td {
+  white-space: nowrap;
+}

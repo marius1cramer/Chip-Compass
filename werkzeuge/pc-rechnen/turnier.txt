@@ -1,0 +1,20 @@
+# Dein Turnier für "Turnier rechnen.bat".
+# Hinter den Doppelpunkten ändern, speichern, dann "Turnier rechnen.bat" doppelklicken.
+
+Name: Mein Turnier
+
+# Preise in Buy-ins, vom 1. Platz an, mit Komma und Leerzeichen getrennt
+Preise: 100, 40, 20, 12, 8, 6, 5, 5, 4
+
+# Wie viele Spieler starten? (Rebuys nicht mitzählen)
+Starter: 144
+
+# Durchschnittlicher Stack in Big Blinds, wenn es ums Geld geht (geschätzt aus dem Zeitplan)
+Durchschnitt: 15
+
+# Wie viele Tische? normal = 26, ausführlich = 78, 200 = 208
+Umfang: 200
+
+# Eigene Tische, beliebig viele Zeilen: Spieler übrig, dann die Stacks von UTG bis BB in Big Blinds.
+# Das # davor wegnehmen, damit die Zeile gilt:
+# Tisch: 6 übrig: 40 25 18 33 12 52

@@ -108,6 +108,8 @@ int Solver::build(int street, uint64_t bmask, double pot0, const double* stackIn
       if (cfg.addAllin) tos.push_back(capTo);
       uniqueSizes(tos);
       for (double to : tos) if (to > betIn[op] + 1e-9) acts.push_back({4, to});
+    } else if (s_.raises >= 1 && street == int(s_.board.size()) - 3 && stackIn[me] > toCall + 1e-9 && stackIn[op] > 1e-9) {
+      acts.push_back({4, capTo});  // Wurzel steht schon gegen einen Raise: auf den Re-Raise bleibt dem anderen das All-in
     }
   } else {
     acts.push_back({1, 0});

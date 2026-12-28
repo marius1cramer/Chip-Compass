@@ -129,14 +129,19 @@ def druck_messen():
     return A
 
 
-def druck_zeilen(d):
+ist_call = lambda d: d['nm'].split('_')[1][0] != 'T'   # gecallter Raise oder Limp, sonst 3-Bet-Pot
+
+
+def druck_zeilen(d, rolle=False):
     c, s = d['C'] - .5, np.log(d['spr'] / 3.3); o = np.ones(169) * min(1, d['spr'] / 3); c = c * o   # kleiner Pot-Rest: weniger zu verlieren, Korrektur läuft aus
-    return np.stack([np.clip(d[w], 0, .35) * x for w in ('ich', 'gegner') for x in (o, c, o * s, c * s, o * d['ip'], c * d['ip'])], 1)
+    X = [np.clip(d[w], 0, .35) * x for w in ('ich', 'gegner') for x in (o, c, o * s, c * s, o * d['ip'], c * d['ip'])]
+    if rolle: X += [np.clip(d[w], 0, .35) * o * (1 if d['k'] else -1) for w in ('ich', 'gegner')]   # Antwortender 1, Eröffner −1
+    return np.stack(X, 1)
 
 
-def druck_loesen(A):
-    X, Y = np.diag(DRUCK_STRAFE), np.zeros(12)
-    for d in A: x = druck_zeilen(d); g = d['g'] * d['gew']; X = X + x.T @ (x * g[:, None]); Y += x.T @ (g * (d['S'] - d['C']))
+def druck_loesen(A, rolle=False):
+    n = 14 if rolle else 12; X, Y = np.diag((DRUCK_STRAFE + [.002] * 2)[:n]), np.zeros(n)
+    for d in A: x = druck_zeilen(d, rolle); g = d['g'] * d['gew']; X = X + x.T @ (x * g[:, None]); Y += x.T @ (g * (d['S'] - d['C']))
     return np.linalg.solve(X, Y)
 
 
@@ -146,9 +151,9 @@ DRUCK_STRAFE = [.002, .002, .01, .01, .01, .01] * 2
 def druck_pruefen(A):
     R = []
     for n in dict.fromkeys(d['n'] for d in A):
-        th = druck_loesen([d for d in A if d['n'] != n])
         for d in [d for d in A if d['n'] == n]:
-            x0, g = d['C'] - d['S'], d['g']; x = x0 + druck_zeilen(d) @ th; R.append(d['bb'] ** 2 * np.array((g @ x ** 2, g @ x0 ** 2, (g @ x) ** 2, (g @ x0) ** 2, (g @ np.abs(x)) ** 2, (g @ np.abs(x0)) ** 2)))
+            c = ist_call(d); th = druck_loesen([e for e in A if e['n'] != n and (ist_call(e) or not c)], c)
+            x0, g = d['C'] - d['S'], d['g']; x = x0 + druck_zeilen(d, c) @ th; R.append(d['bb'] ** 2 * np.array((g @ x ** 2, g @ x0 ** 2, (g @ x) ** 2, (g @ x0) ** 2, (g @ np.abs(x)) ** 2, (g @ np.abs(x0)) ** 2)))
             print(f"{d['nm']:11s} {'Antwort ' if d['k'] else 'Eröffner'} SPR {d['spr']:4.1f} Druck {d['ich']:.2f}/{d['gegner']:.2f}  Schnitt {(g @ x) * d['bb']:+.2f} bb, ohne Korrektur {(g @ x0) * d['bb']:+.2f} bb; Abweichung {np.sqrt(g @ x ** 2):.3f}, ohne {np.sqrt(g @ x0 ** 2):.3f}")
     print(f'{len(R) // 2} Spots mit ICM ab dem Flop, in bb: Abweichung {{:.2f}}, ohne Korrektur {{:.2f}}; Schnitt der Range {{:.2f}} statt {{:.2f}}'.format(*np.sqrt(np.mean(R, 0))[:4]))
     print('Median über die Spots: {:.2f} statt {:.2f} bb'.format(*np.sqrt(np.median(R, 0))[4:]))
@@ -160,7 +165,7 @@ if __name__ == '__main__':
     if '--pruefen' in sys.argv: pruefen(A)
     B = druck_messen()
     if '--pruefen' in sys.argv: druck_pruefen(B)
-    th = loesen(A); T = tabelle(A, th); d = [round(float(v), 3) for v in druck_loesen(B)]
-    T['druck'] = dict(spr=[round(min(b['spr'] for b in B), 2), round(max(b['spr'] for b in B), 2)], ich=d[:6], gegner=d[6:])
+    th = loesen(A); T = tabelle(A, th); d = [round(float(v), 3) for v in druck_loesen(B)]; c = [round(float(v), 3) for v in druck_loesen([b for b in B if ist_call(b)], True)]
+    T['druck'] = dict(spr=[round(min(b['spr'] for b in B), 2), round(max(b['spr'] for b in B), 2)], ich=d[:6], gegner=d[6:], call=dict(ich=c[:6], gegner=c[6:12], rolle=c[12:]))   # call: gecallte Raises und Limps, sonst alle Pots
     json.dump(T, open(ZIEL, 'w'), separators=(',', ':')); open(ZIEL, 'a').write('\n')
     print(len(A) // 2, 'Szenarien →', os.path.relpath(ZIEL))

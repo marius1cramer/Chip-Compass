@@ -26,7 +26,10 @@ function route() {
     fzUI();
     fzHand();
   }
-  if (cur === 'statistik') renderStats();
+  if (cur === 'statistik') {
+    STC.k = '';
+    renderStats();
+  }
   document.querySelectorAll('nav a').forEach(a => {
     if (a.getAttribute('href') === '#' + view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

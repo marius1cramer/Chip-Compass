@@ -87,6 +87,7 @@ int main(int argc, char** argv) {
   fflush(stdout);
   std::thread(idleWatch).detach();
   std::thread(solverThread).detach();
+  std::thread(taskbarIcon).detach();
   if (!restarted) std::thread([] { pause(300); openWindow(); }).detach();
   for (;;) {
     const sock_t c = acceptNext(ls);

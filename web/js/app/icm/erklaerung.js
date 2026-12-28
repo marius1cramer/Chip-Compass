@@ -50,6 +50,13 @@ function icmChips(X) {
   if (!X.chips) {
     const tr = icmTree({...X.tr.sc, chips: true}),
       val = {};
+    for (const z of X.zus)
+      if (z.key[0] === 'A') icmZusatzAst(tr, z.o, z.q);
+      else if (z.q !== 'Q') {
+        const x = tr.opens[z.o].acts.find(y => y.a === z.a).k[z.k];
+        if (z.q === 'T') x.bauT(X.tr.opens[z.o].acts.find(y => y.a === z.a).k[z.k].tb);
+        x.acts.push(z.q);
+      }
     icmPass(
       tr,
       k => X.str[k],
@@ -57,6 +64,32 @@ function icmChips(X) {
         val[k] = u.map(v => (den ? v.map((y, i) => (den[i] > 1e-12 ? y / den[i] : 0)) : Float64Array.from(v)));
       }
     );
+    /* kleine 4-Bets: dieselben Strategien, in Chips bewertet */
+    const vier = {};
+    for (const z of X.zus)
+      if (z.q === 'Q') {
+        const key = z.key.slice(1),
+          x = tr.opens[z.o].acts.find(y => y.a === z.a).k[z.k];
+        vier[key] = icmZusatzVier(tr, x, z.o, z.k, X.vier[key].z, X.str['B' + key][x.acts.indexOf('T')], X.vier[key].R);
+      }
+    icmVierWerte(
+      vier,
+      k => val[k],
+      (k, u) => (val[k] = u)
+    );
+    /* Raise und All-in gegen ein All-in: ebenfalls dieselben Strategien */
+    const iso = {};
+    for (const key in X.iso) {
+      const y = X.iso[key],
+        z = X.zus.find(q => q.key === 'B' + key),
+        A = tr.opens[z.o].acts.find(q => q.a === z.a),
+        r = icmEigen(X, z.o, X.tr.opens[z.o].acts.find(q => q.a === z.a)),
+        c = icmIso(tr, z.o, A, z.k, r, A.os, null, null, y.C).u;
+      iso[key] = {w: {}};
+      for (const q in y.w)
+        iso[key].w[q] = {j: y.w[q].j, d: icmIso(tr, z.o, A, z.k, r, y.w[q].z, null, null, y.w[q].R).u.map((v, i) => v - c[i])};
+    }
+    icmIsoWerte(iso, k => val[k]);
     X.chips = {tr, val};
   }
   return X.chips;
@@ -95,7 +128,7 @@ function whyReply(X, S, q, i) {
   }
   const r = icmVillRange(X, S),
     key = S.key.slice(1),
-    s = str[(S.t === 'open' ? q : 'D') + key],
+    s = q === 'Q' ? X.vier[key].R.k : str[(S.t === 'open' ? q : 'D') + key],
     [all] = whyVs(i, r),
     [f] = whyVs(i, icmMul(r, s[0]));
   if (!(all > 1e-9)) return null;
@@ -115,7 +148,7 @@ function icmWhyPre({X, S, h, idx, opts, e, f, ch, vil, allin, chipReq}) {
     hand = clsName(idx),
     L = opts.map(o => o.label),
     b = whyBest(
-      opts.map(o => e[o.qi]),
+      opts.map(o => (o.zus ? -1e9 : e[o.qi])),
       opts.map(o => f[o.qi])
     ),
     out = [];
@@ -172,10 +205,18 @@ function icmWhyPre({X, S, h, idx, opts, e, f, ch, vil, allin, chipReq}) {
       );
   }
   /* dein Raise oder All-in: gewählt, sonst die Lösung, sonst die beste Alternative */
-  const agg = o => 'RTJ'.includes(o.q),
-    alt = opts.filter(agg).sort((y, z) => e[z.qi] - e[y.qi])[0],
+  const agg = o => 'RTQIJ'.includes(o.q),
+    alt = opts.filter(o => agg(o) && !o.zus).sort((y, z) => e[z.qi] - e[y.qi])[0],
     A = agg(ch) ? ch : agg(opts[b]) ? opts[b] : alt;
-  if (A) {
+  if (S.t === 'open' && S.a.jam) {
+    /* Raise oder All-in gegen das All-in: Was machen die Spieler hinter dir? */
+    const y = X.iso[S.key.slice(1)],
+      z = y && (y.w[ch.q] || y.w.J);
+    if (z)
+      out.push(
+        `<b>${y.w[ch.q] ? ch.label : 'All-in'}</b>: Hinter dir ${x.nb > 1 ? 'folden alle' : 'foldet ' + PS[n - 1]} zu ${pct(z.fold)}, bei einem Call zu ${pct(y.fold)}. Dann geht es nur gegen ${PS[S.o]}.`
+      );
+  } else if (A) {
     const r = whyReply(X, S, A.q, idx),
       who = S.t === 'rfi' ? (n - 1 - h > 1 ? 'Alle hinter dir folden' : `${PS[vil]} foldet`) : `${PS[vil]} foldet`;
     /* So oft müssten sie folden, damit der Einsatz so viel wert ist wie ein Fold: aus dem EV der Aktion und dem Wert, wenn alle folden */

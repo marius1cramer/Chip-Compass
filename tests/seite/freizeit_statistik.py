@@ -25,9 +25,11 @@ async def main():
         await pg.click('[data-ovl="f-set"]'); await pg.wait_for_timeout(300); await pg.select_option('#f-fish','1'); await pg.wait_for_timeout(500)
         print('Kopf:',(await pg.inner_text('#f-loc-sum')))
         await pg.goto(cc.PAGE+'#statistik'); await pg.wait_for_timeout(800)
-        for v in ['pre','post']:
-            el=await pg.query_selector(f"#s-tab .chip[data-v='{v}']"); await el.click(); await pg.wait_for_timeout(300)
-            el=await pg.query_selector("#s-src .chip[data-v='f']"); await el.click(); await pg.wait_for_timeout(300)
-            print(v,(await pg.inner_text('#s-body'))[:160].replace('\n',' '))
-        print('Fehler',errs[:5])
+        # eigene Herkunft, nie gegen GTO gewertet
+        r=await pg.evaluate("(()=>{const d=stAuswahl().dec; return {n:d.length, f:d.every(x=>x.m==='f'), gto:d.filter(x=>x.gs||x.q!=null||x.g).length};})()")
+        print(r)
+        for v in ['ov','leaks','matrix','trend','street','hands']:
+            await pg.click(f"#s-tab .chip[data-v='{v}']"); await pg.wait_for_timeout(200)
+            print(v,(await pg.inner_text('#s-body'))[:120].replace('\n',' '))
+        assert r['n']>10 and r['f'] and r['gto']==0 and not errs, (r,errs[:5])
 asyncio.run(main())

@@ -14,7 +14,7 @@ async def main():
         await pg.evaluate("ICMS().ph=['pbub']; window.__fast=true; SET.solver=false; saveSet()"); await pg.reload(); await pg.wait_for_selector('#p-table .icmh')
         if await pg.evaluate("ICMS().ph")!=['pbub']: bad.append('Auswahl nicht gespeichert')
         # Spielerzahl, Lösungen vollständig (auf 5 % gerundet gespeichert), jede Preisverteilung vertreten
-        r=await pg.evaluate("""()=>{const o={n:0,pk:{},falsch:[]}; for(const [id,d] of Object.entries(ICMD.sc)){ if(d.ph!=='pbub') continue; o.n++; o.pk[d.pk]=(o.pk[d.pk]||0)+1; const X=icmLoad(id);
+        r=await pg.evaluate("""()=>{const o={n:0,pk:{},falsch:[]}; for(const [id,d] of Object.entries(ICMD.sc)){ if(d.ph!=='pbub'||d.pv&&d.pv.eigen) continue; o.n++; o.pk[d.pk]=(o.pk[d.pk]||0)+1; const X=icmLoad(id);
             if(d.left!==X.pay.length+Math.round(d.ent/10)||d.left!==d.st.length+d.field.length) o.falsch.push([id,'Spielerzahl']);
             if(X.pay.length>=d.left||(d.pv&&d.pv.ent!==d.ent)) o.falsch.push([id,'Plätze']);
             for(const k in X.val) for(const u of X.val[k].u) for(const v of u) if(!isFinite(v)){o.falsch.push([id,k]);break;}

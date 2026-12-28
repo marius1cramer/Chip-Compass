@@ -1,5 +1,6 @@
 // Rechnungen zu zweit: Anfrage der Oberfläche → Spot, Rechenschleife (Prozessor oder Grafikkarte), Ergebnis
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 #include "db.hpp"
@@ -13,7 +14,12 @@ static int comboId(int a, int b) { return std::min(a, b) * 52 + std::max(a, b); 
 
 // Baum aufbauen und die Hände der Anfrage den Händen im Solver zuordnen
 static void buildJob(Job& j) {
-  auto sv = std::make_unique<Solver>(j.spot);
+  std::unique_ptr<Solver> sv;
+  if (j.tree.valid()) {   // vom Neben-Thread vorbereitet
+    try { sv = j.tree.get(); }
+    catch (const std::bad_alloc&) {}   // da lag noch die vorige Rechnung im Speicher: noch einmal
+  }
+  if (!sv) sv = std::make_unique<Solver>(j.spot);
   sv->threads = j.threads;
   std::map<int, int> idx;
   const auto& H = sv->hands(j.spot.toAct);
@@ -28,6 +34,15 @@ static void buildJob(Job& j) {
   j.sv = std::move(sv);
 }
 
+// Solange die Karte rechnet, hat der Prozessor nichts zu tun: den Baum der nächsten Vorausrechnung schon aufbauen
+static void buildNext() {
+  const JobPtr jp = upcoming();
+  if (!jp) return;
+  auto task = std::make_shared<std::packaged_task<std::unique_ptr<Solver>()>>([jp] { return std::make_unique<Solver>(jp->spot); });
+  jp->tree = task->get_future();
+  aside([task] { (*task)(); });
+}
+
 // ---------------- Ergebnis ----------------
 // Zahlen für „Warum?“ im Turnier: EV in Chips gegen denselben Gegner, dazu je Bet/Raise seine Folds und deine Equity, wenn er weiterspielt
 static void addWhy(Solver& s, int h, json& r) {
@@ -40,6 +55,40 @@ static void addWhy(Solver& s, int h, json& r) {
     eq.push_back(x.eq < 0 ? json() : json(x.eq));
   }
   r["evC"] = chips; r["fold"] = fold; r["eqC"] = eq;
+}
+// Flop für alle Hände (gespeicherte Flops): EV, Folds und Equity je Aktion und Eingabe-Hand; welche Hand du bekommst, entscheidet erst der Drill
+
+// evG: EV gegen einen GTO-Gegner, nur wenn ev gegen die Population gilt
+static void addAllHands(Job& j, const std::vector<std::vector<float>>& ev, const std::vector<std::vector<float>>& evG, bool final, json& r) {
+  Solver& s = *j.sv;
+  auto cols = [&](auto value) {
+    json out = json::array();
+    for (size_t a = 0; a < ev.size(); a++) {
+      json col = json::array();
+      for (int k : j.mapIn) col.push_back(k >= 0 ? value(int(a), k) : json());
+      out.push_back(col);
+    }
+    return out;
+  };
+  r["evA"] = cols([&](int a, int k) { return json(r4(ev[a][k])); });
+  if (!evG.empty()) {
+    r["evGA"] = cols([&](int a, int k) { return json(r4(evG[a][k])); });
+    r["pop"] = true;
+  }
+  if (!final || !s.hasUtil()) return;
+  const auto chips = s.rootEVChips();
+  json fold = json::array(), eq = json::array();
+  for (size_t a = 0; a < ev.size(); a++) {
+    json f = json::array(), e = json::array();
+    for (int k : j.mapIn) {
+      const auto x = s.replyTo(int(a), k);
+      f.push_back(x.fold < 0 ? json() : json(r4(x.fold)));
+      e.push_back(x.eq < 0 ? json() : json(r4(x.eq)));
+    }
+    fold.push_back(f); eq.push_back(e);
+  }
+  r["evCA"] = cols([&](int a, int k) { return json(r4(chips[a][k])); });
+  r["foldA"] = fold; r["eqCA"] = eq;
 }
 static json makeResult(Job& j, bool final) {
   Solver& s = *j.sv;
@@ -56,15 +105,16 @@ static json makeResult(Job& j, bool final) {
   r["it"] = s.iterations();
   r["expl"] = j.expl;
   r["ms"] = msSince(j.t0);
-#ifdef CC_GPU
-  if (j.gpu) r["gpu"] = true;
-#endif
+  if (j.onCard) r["gpu"] = true;
   json freq = json::array(), evh = json::array(), strat = json::array();
   for (int a = 0; a < A; a++) {
     freq.push_back(h >= 0 ? st[a][h] : 0.f);
     evh.push_back(h >= 0 ? ev[a][h] : 0.f);
     json col = json::array();
-    for (int k : j.mapIn) col.push_back(k >= 0 ? st[a][k] : 1.f / A);
+    for (int k : j.mapIn) {
+      const float x = k >= 0 ? st[a][k] : 1.f / A;
+      col.push_back(j.allHands ? json(r4(x)) : json(x));
+    }
     strat.push_back(col);
   }
   if (j.pop == "h" && h >= 0) {
@@ -84,6 +134,7 @@ static json makeResult(Job& j, bool final) {
   if (j.pop == "v") r["pop"] = true;
   r["freq"] = freq; r["ev"] = evh; r["strat"] = strat;
   if (final && h >= 0 && s.hasUtil()) addWhy(s, h, r);
+  if (j.allHands) addAllHands(j, ev, evG, final, r);
   return r;
 }
 
@@ -150,22 +201,36 @@ static void discard(Job& j) {
   j.heroIdx = -1;
   j.started = false;
 }
-bool runHeadsUp(Job& j) {
-  if (j.cancelledBeforeStart()) return false;
+// Ergebnis berechnen, melden und speichern; die Karte wird dafür nicht mehr gebraucht
+static void finish(Job& j) {
+  const json r = makeResult(j, true);
+  bool keep;
+  {
+    std::lock_guard<std::mutex> lk(j.mx);
+    j.sv.reset();   // Speicher sofort freigeben, das Ergebnis steht in snap
+    j.publishLocked(r, true);
+    keep = !j.preempted && j.err.empty();
+  }
+  if (keep) cachePut(j.key, r.dump());
+}
+Run runHeadsUp(const JobPtr& jp) {
+  Job& j = *jp;
+  if (j.cancelledBeforeStart()) { j.tree = {}; return Run::done; }
   if (j.started) j.resume();
   else { buildJob(j); j.begin(10); }
   Solver& s = *j.sv;
   { std::lock_guard<std::mutex> lk(j.mx); if (j.preempted) s.stop = true; }
   Engine eng(j, s);
+  if (eng.gpu() && double(s.memoryBytes()) / 1e6 <= pauseMb()) buildNext();
 
   for (;;) {
     while (!s.stop && s.iterations() < j.maxIt) {
       if (j.prefetch && urgentWaiting()) {
-        if (double(s.memoryBytes()) / 1e6 > pauseMb()) { eng.release(); discard(j); return true; }
+        if (double(s.memoryBytes()) / 1e6 > pauseMb()) { eng.release(); discard(j); return Run::paused; }
         eng.fetch();
         eng.release();   // Karte für die dringende Rechnung frei machen
         j.suspend();
-        return true;
+        return Run::paused;
       }
       const double before = j.elapsedMs(), next = before + j.itMs * 3.2;
       // Zeitbudget; ist die Lösung dann noch weit weg (über 5 % vom Pot), bis zum doppelten Budget weiterrechnen
@@ -189,23 +254,21 @@ bool runHeadsUp(Job& j) {
       }
       if (j.snapWanted()) {
         if (!eng.fetch()) continue;
+        j.onCard = eng.gpu();
         j.publish(makeResult(j, false), false);
       }
     }
     if ((j.explAt == s.iterations() || eng.check()) && eng.fetch()) break;
     if (s.stop) { eng.check(); break; }
   }
-  const json r = makeResult(j, true);
+  j.onCard = eng.gpu();
   eng.release();
-  bool keep;
-  {
-    std::lock_guard<std::mutex> lk(j.mx);
-    j.sv.reset();   // Speicher sofort freigeben, das Ergebnis steht in snap
-    j.publishLocked(r, true);
-    keep = !j.preempted && j.err.empty();
+  if (j.onCard && j.prefetch) {   // die Karte kann gleich mit der nächsten Vorausrechnung weitermachen
+    finishAside(jp, finish);
+    return Run::aside;
   }
-  if (keep) cachePut(j.key, r.dump());
-  return false;
+  finish(j);
+  return Run::done;
 }
 
 // ---------------- Anfrage der Oberfläche ----------------
@@ -286,6 +349,7 @@ static JobPtr parseSolve(const json& q) {
   j.pop = q.value("pop", std::string());
   if (j.pop != "h" && j.pop != "v") j.pop.clear();
   j.noGpu = !q.value("gpu", true);
+  j.allHands = q.value("all", false);
   return jp;
 }
 json startSolve(const json& q) {
@@ -298,7 +362,12 @@ json startSolve(const json& q) {
   if (auto jp = reuseJob(key, pre)) return jobReply(*jp, "cached");
   // in der Datenbank gespeicherte Lösung (z. B. vor einem Neustart vorausgerechnet)
   std::string stored;
-  if (cacheGet(key, stored)) {
+  bool found = cacheGet(key, stored);
+  if (!found && q.value("all", false) && q.contains("icm")) {   // Turnier-Flops von der Grafikkarte gelten auch, wenn sie gerade nicht rechnet
+    qk["icmV"] = 2;
+    found = cacheGet(qk.dump(), stored);
+  }
+  if (found) {
     json snap = json::parse(stored, nullptr, false);
     if (!snap.is_discarded()) {
       auto jp = std::make_shared<Job>();

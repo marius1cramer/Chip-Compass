@@ -27,22 +27,18 @@ async def main():
         if any(k.endswith('undefined') for k in c): bad.append('Eintrag ohne Spielerzahl')
         # 3. Filter in der Oberfläche: Summe der Gruppen = Alle, jeder Tab zeichnet
         await pg.evaluate("location.hash='#statistik'; 0"); await pg.wait_for_timeout(400)
-        want=await pg.evaluate("(()=>{const o={all:0,9:0,8:0,5:0,2:0}; for(const r of LOG) if(r.s!=='h'){o.all++; o[r.n>=9?9:r.n>=6?8:r.n>=3?5:2]++;} return o;})()")
-        for v in ('all','9','8','5','2'):
-            await pg.click('#s-tab [data-v=ov]'); await pg.click(f'#s-sz [data-v="{v}"]')
-            got=await pg.evaluate("(()=>{const k=[...document.querySelectorAll('#s-body .kpi')].find(x=>x.querySelector('span').textContent==='Entscheidungen'); return k?+k.querySelector('b').textContent.replace(/\\D/g,'')||0:0;})()")
-            print(v,got,want[v])
-            if got!=want[v]: bad.append(('Anzahl',v,got,want[v]))
-            if v=='8': await pg.screenshot(path=cc.out('sz_ov.png'))
-            for t in ('pre','post','hud'):
-                await pg.click(f'#s-tab [data-v={t}]')
-                if t=='hud':
-                    for h in ('r','s','d'):
-                        await pg.click(f'#s-hsrc [data-v={h}]')
-                        if h=='s' and v in('9','8'):
-                            q=await pg.evaluate("[...document.querySelectorAll('#s-body .hudt tbody tr:first-child td')].reduce((a,x)=>a+(+x.textContent),0)"); w=await pg.evaluate("n=>LOG.filter(r=>r.m==='s'&&r.s!=='h'&&r.n===n).length",9 if v=='9' else 6)
-                            if q!=w: bad.append(('Je Street',v,q,w))
-                            if v=='8': await pg.screenshot(path=cc.out('sz_hud.png'))
+        for ev,quellen in (('chip',"['s','d','f']"),('icm',"['t','i']")):
+            await pg.click(f'#s-ev [data-v={ev}]')
+            want=await pg.evaluate("(q=>{const o={}; for(const r of LOG) if(r.s!=='h'&&q.includes(r.m)){const g=stNG(r.nz?0:r.n); o[g]=(o[g]||0)+1;} return o;})("+quellen+")")
+            got={}
+            for g in want:
+                await pg.evaluate("g=>{SV.ng=[g]; renderStats()}",g); got[g]=await pg.evaluate("stAuswahl().dec.length")
+                for t in ('leaks','matrix','trend','street','hands','ov'): await pg.click(f'#s-tab [data-v={t}]')
+                pos=await pg.evaluate("[...document.querySelectorAll('.sttisch [data-pos]')].length")
+                if g!='x' and pos!={'2':2,'5':5,'6':6,'9':9}[g]: bad.append(('Positionen',g,pos))
+            await pg.evaluate("()=>{SV.ng=[]; renderStats()}"); alle=await pg.evaluate("stAuswahl().dec.length")
+            print(ev,got,want,alle)
+            if got!=want or alle!=sum(want.values()): bad.append(('Anzahl',ev,got,want,alle))
         # 4. Review: echte Spielerzahl
         await pg.set_viewport_size({'width':390,'height':844}); await pg.click('#s-tab [data-v=ov]'); await pg.screenshot(path=cc.out('sz_phone.png'))
         if await pg.evaluate("document.documentElement.scrollWidth>innerWidth"): bad.append('Handy zu breit')

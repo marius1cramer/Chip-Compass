@@ -1,14 +1,16 @@
 /* ---------- „Spielen“ als Turnier (Version 127): ganze Hand an einem Turniertisch ----------
    Preflop spielen alle nach den ICM-Strategien, deine Züge werden damit bewertet. Ab dem Flop übernimmt postflop(), seit Version 133 mit ICM-Werten (icmUtil).
-   Wie in der Rechnung antwortet auf eine Eröffnung höchstens ein Spieler. */
+   Auf eine Eröffnung antwortet wie in der Rechnung ein Spieler; sobald jemand All-in ist, können auch weitere dahinter mitgehen (mitgehen.js),
+   sie rechnen dabei wie alle mit dem Wert ihrer Chips in Preisgeld. */
 async function icmPlay(keep) {
+  neueHand();
   playId++;
   histReset('p');
   handG = null;
   const I = ICMS(),
     L = SET.L.s,
     nk = keep ? keep.n : 0;
-  let X = keep && nk % 12 ? keep.X : null,
+  let X = keep && nk % 12 && ICMD.sc[keep.X.id] ? keep.X : null, /* Tisch weg = eigenes Turnier geändert */
     h,
     d,
     hands,
@@ -52,9 +54,9 @@ async function icmPlay(keep) {
       if (first === 'F') continue;
       break;
     }
-    if (!L.close) break;
+    if (!L.close || L.all) break;
     const c = cls(hands[h]),
-      u = X.val[S.key].u.map(v => v[c]).sort((x, y) => y - x);
+      u = icmWerte(X, S).map(v => v[c]).sort((x, y) => y - x);
     if ((u[0] - u[1]) / icmBB(X.tr, h) <= 0.45 || Math.max(...X.str[S.key].map(v => v[c])) <= 0.95) break;
   }
   if (!S) {
@@ -117,7 +119,7 @@ async function icmPlay(keep) {
       lg.add();
       icmLogSave();
     };
-  const finish = async (net0, msg, reveal) => {
+  const finish = async (net0, msg, reveal, W) => {
     if (AUTO) {
       const id = playId;
       setTimeout(() => {
@@ -127,7 +129,7 @@ async function icmPlay(keep) {
     }
     const net =
       Math.round((net0 - (h === n - 1 ? 1 : 0)) * 100) / 100; /* die Ante des Big Blinds gehört zum Ergebnis */
-    if (reveal) T.seats[reveal.p].cards = reveal.h;
+    if (reveal) for (const x of [].concat(reveal)) T.seats[x.p].cards = x.h;
     draw();
     /* Wert deines Stacks in Preisgeld vor und nach der Hand */
     const f = st.map((s, p) => s - inv[p] - (p === n - 1 ? 1 : 0)),
@@ -135,21 +137,24 @@ async function icmPlay(keep) {
     f[h] = st[h] + net;
     f[get] = 0;
     f[get] = st.reduce((a, b) => a + b, 0) - f.reduce((a, b) => a + b, 0);
+    /* mehrere Gegner: W = Gewinne je Platz */
+    if (W) for (let p = 0; p < n; p++) f[p] = Math.round((st[p] - inv[p] - (p === n - 1 ? 1 : 0) + W[p]) * 1e4) / 1e4;
     const out = f[h] < 0.01,
+      raus = f.filter((x, p) => p !== h && x < 0.01 && (!out || st[p] < st[h])).length /* scheiden vor dir aus */,
       v1 = X.tr.V(f.map(s => (s < 0.01 ? 0 : s)))[h],
-      won = X.d.left === 2 && f[get] < 0.01,
+      won = !out && X.d.left - raus === 1,
       sat = X.d.ph === 'sat',
       tk = x => pct(x / X.pay[0]),
       tx = sat
         ? out
           ? ' Du bist raus, ohne Ticket.'
-          : X.d.left === X.pay.length + 1 && f[get] < 0.01
+          : X.d.left - raus <= X.pay.length
             ? ' Alle Tickets sind vergeben: Du hast deins!'
             : ` Dein Ticket ist jetzt zu ${tk(v1)} sicher (vorher ${tk(X.tr.V0[h])}).`
         : won
           ? ` Du gewinnst das Turnier: ${icmX(X.pay[0])} Buy-in.`
           : out
-            ? ` Du bist raus auf Platz ${X.d.left}${v1 > 0 ? `: ${icmX(v1)} Buy-in` : ', ohne Preis'}.`
+            ? ` Du bist raus auf Platz ${X.d.left - raus}${v1 > 0 ? `: ${icmX(v1)} Buy-in` : ', ohne Preis'}.`
             : ` Dein Stack ist jetzt ${icmX(v1)} Buy-in wert (vorher ${icmX(X.tr.V0[h])}).`;
     lg.end = {net, msg, vil, sd: !!reveal, inv: icmR4(inv), fin: icmR4(f), v1: icmR4(v1), out};
     hbOf('t').h++;
@@ -157,7 +162,7 @@ async function icmPlay(keep) {
     ST.tbb = (ST.tbb || 0) + net;
     save();
     stats();
-    atN(n, () => logHandRow('t', PS[h], st[h], net, Object.assign({sd: reveal ? 1 : 0}, HH)));
+    atN(n, () => logHandRow('t', PS[h], st[h], net, Object.assign({sd: reveal ? 1 : 0, h: clsName(idx), sc: X.id}, HH)));
     say(`${msg} Ergebnis: ${signed(net)} bb.${tx}`);
     plog(`${msg} (${signed(net)} bb)${tx}`);
     lgS();
@@ -173,6 +178,57 @@ async function icmPlay(keep) {
     T.icmSit = null;
     draw();
     return runout(T, d, h, vil, hands, finish, draw, say, e);
+  };
+  /* Spieler hinter dir bei All-ins. Wert der Chips wie überall im Turnier: Preisgeld (ICM), je Ausgang nur einmal gerechnet */
+  const wertICM = q => {
+    const M = new Map();
+    return (I, W) => {
+      const f = st.map((s, p) => Math.max(0, s - I[p] - (p === n - 1 ? 1 : 0) + W[p])),
+        k = f.map(x => x.toFixed(2)).join();
+      let v = M.get(k);
+      if (v === undefined) M.set(k, (v = tr.V(f.map(x => (x < 0.01 ? 0 : x)))[q]));
+      return v;
+    };
+  };
+  const {goViele, mitgeher, evViele, kette} = mitspieler({
+    T, d, hands, inv, stk, hi: h, put, fold, plog, finish, draw, zu2: (_, e) => go(e), nm: PS, nap: zz, nie: () => AUTO, tot: 1, wert: wertICM
+  });
+  const showdown3 = act => {
+    HH.sf = 1;
+    T.icmSit = null;
+    return goViele(act);
+  };
+  /* Mehrere sind All-in: Call oder Fold, EV gegen alle in Preisgeld, umgerechnet in bb */
+  const decideViele = async (geg, L) => {
+    const zu = Math.min(stk[h], Math.max(...L.map(q => inv[q]))),
+      B = icmBB(tr, h),
+      ev = evViele(geg).map(x => x / B),
+      t = `${L.map(q => PS[q]).join(' und ')} ${L.length > 1 ? 'sind' : 'ist'} All-in oder gehen mit.`;
+    T.icmSit = null;
+    say(t);
+    draw();
+    P.chart.innerHTML = '';
+    const c = await ask(P.acts, [
+        {k: 'fold', a: 'fold', label: 'Fold'},
+        {k: 'call', a: 'call', label: 'Call', sub: bb(zu)}
+      ]),
+      e = ev[idx],
+      loss = Math.max(0, c.a === 'call' ? -e : e),
+      q = loss <= LOSSQ[0] ? (loss ? 1 : 0) : loss <= LOSSQ[1] ? 2 : loss <= LOSSQ[2] ? 3 : 4,
+      g = q <= 1 ? 'best' : q === 2 ? 'ok' : 'bad',
+      sp = {r: ZERO, c: ev.map(x => (x > 0 ? 1 : 0))};
+    stAdd('t', 0, g, loss, null);
+    save();
+    stats();
+    P.chart.innerHTML = `<div class="icmsol"><p class="sub solwo">${PS[h]} · Gegen mehrere All-ins</p><div class="grid">${chartHTML(sp, idx, 'Raise')}</div></div>`;
+    rec(
+      g,
+      QN[q],
+      `<p class="lbl"><b>EV-Verlust: ${dec2(loss)} bb</b> mit ICM</p><p class="lbl">EV gegenüber Fold: Call ${sign2(e)} bb</p>` +
+        `<p>Gerechnet gegen alle, die All-in sind oder mitgehen (simuliert, Näherung).</p>`,
+      `Du mit ${clsName(idx)}: ${c.label}${c.sub ? ' ' + c.sub : ''}`
+    );
+    return c.a === 'call' ? zu : 0;
   };
   const myPlay = playId,
     showOpp = (cs, bd, s) => {
@@ -235,7 +291,7 @@ async function icmPlay(keep) {
       first = null;
       if (q !== 'F') {
         if (!(q === 'C' && S.a && S.a.a === 'L')) HH.vp = 1;
-        if ('RTJ'.includes(q)) HH.pr = 1;
+        if ('RTQIJ'.includes(q)) HH.pr = 1;
         plog(
           `Du mit ${clsName(idx)}: ${S.a && S.a.a === 'L' && q !== 'J' ? (q === 'C' ? 'Check' : 'Raise') : ICM_NM[q]} (automatisch).`
         );
@@ -243,8 +299,8 @@ async function icmPlay(keep) {
       return q;
     }
     const nd = icmNode(X, S, h, T),
-      show = () => {
-        P.chart.innerHTML = icmSolHTML(nd, idx, PS[h]) + icmOppHTML(X, S, h === S.o ? S.k : S.o);
+      show = c => {
+        P.chart.innerHTML = icmSolHTML(nd, idx, PS[h], c) + icmOppHTML(X, S, h === S.o ? S.k : S.o);
       };
     T.icmSit = nd.sit;
     say(txt);
@@ -256,12 +312,12 @@ async function icmPlay(keep) {
     lg.dec.push(icmLogPre(S, nd, c, r, T, idx));
     setTimeout(lgS, 0);
     if (c.q !== 'F' && c.label !== 'Check') HH.vp = 1;
-    if ('RTJ'.includes(c.q)) HH.pr = 1;
-    atN(n, () => logPre(S.t, PS[h], idx, c.a, r.q, r.fr, r.close, nd.eff, 't', r.loss));
+    if ('RTQIJ'.includes(c.q)) HH.pr = 1;
+    atN(n, () => logPre(S.t, PS[h], idx, c.a, r.q, r.fr, r.close, nd.eff, 't', r.loss, !L.close || L.all, icmPlus(X, S, h, r)));
     stAdd('t', 0, r.g, r.loss, null);
     save();
     stats();
-    show();
+    show(c);
     rec(
       r.g,
       r.html.slice(8, r.html.indexOf('</strong>')),
@@ -276,7 +332,7 @@ async function icmPlay(keep) {
     const q = await decide(S, h === 0 ? 'Du bist als Erster dran.' : 'Alle vor dir folden.');
     if (q === 'F') return lost();
     const a = tr.opens[h].acts.find(y => y.a === q),
-      A = str['A' + h][1 + tr.opens[h].acts.indexOf(a)];
+      A = icmEigen(X, h, a);
     put(h, a.jam ? stk[h] : a.os);
     T.icmSit = null;
     draw();
@@ -292,7 +348,8 @@ async function icmPlay(keep) {
       fold(k);
     }
     if (vil < 0) return finish(T.pot - inv[h], 'Alle folden. Du gewinnst Blinds und Ante.');
-    others(vil);
+    for (let p = 0; p < vil; p++) if (p !== h) fold(p);
+    if (r !== 'J' && !a.jam) others(vil);
     const x = a.k[vil],
       key = h + q + vil,
       B = str['B' + key],
@@ -300,7 +357,10 @@ async function icmPlay(keep) {
     if (r === 'C') {
       put(vil, a.jam ? x.eff : a.os);
       plog(`${ve} ${q === 'L' ? 'checkt' : 'callt'}.`);
-      if (a.jam) return go(x.eff);
+      if (a.jam) {
+        const L = mitgeher(vil + 1, [{p: h, r: A, z: stk[h]}, {p: vil, r: B[1], z: x.eff}]);
+        return L.length ? showdown3([h, vil, ...L]) : go(x.eff);
+      }
       draw();
       await zz(450);
       return post(x.eff, A, B[1], q === 'L' ? 'none' : 'hero', 'srp');
@@ -315,6 +375,26 @@ async function icmPlay(keep) {
         put(h, x.tb);
         return post(x.eff, icmMul(A, str['T' + key][1]), B[x.acts.indexOf('T')], 'vill', q === 'L' ? 'srp' : '3b');
       }
+      if (c === 'Q') {
+        /* kleine 4-Bet: der Gegner foldet, callt oder geht All-in */
+        const v4 = X.vier[key],
+          m = cls(hands[vil]),
+          y = Math.random();
+        put(h, v4.z);
+        T.icmSit = null;
+        draw();
+        await zz(450);
+        if (y < v4.R.k[0][m]) return win();
+        if (y < v4.R.k[0][m] + v4.R.k[1][m]) {
+          put(vil, v4.z);
+          plog(`${ve} callt.`);
+          return post(x.eff, icmMul(A, X.zusR['T' + key + 'Q']), icmMul(B[x.acts.indexOf('T')], v4.R.k[1]), 'hero', '4b');
+        }
+        put(vil, stk[vil]);
+        const t2 = `${ve} geht mit ${bb(stk[vil])} All-in.`;
+        plog(t2);
+        return (await decide({t: '3bet', key: 'W' + key, o: h, k: vil, a, x, acts: ['F', 'C']}, t2)) === 'F' ? lost() : go(x.eff);
+      }
       put(h, stk[h]);
       T.icmSit = null;
       draw();
@@ -326,6 +406,17 @@ async function icmPlay(keep) {
     put(vil, stk[vil]);
     const t = `${ve} geht mit ${bb(stk[vil])} All-in.`;
     plog(t);
+    const geg = [
+        {p: vil, r: B[x.acts.indexOf('J')], z: stk[vil]},
+        {p: h, r: A, z: Math.min(stk[h], stk[vil]), mit: str['J' + key][1]}
+      ],
+      L = mitgeher(vil + 1, geg);
+    if (L.length) {
+      const zu = await decideViele(geg, [vil, ...L]);
+      if (!zu) return lost();
+      put(h, zu);
+      return showdown3([h, vil, ...L]);
+    }
     return (await decide({t: '3bet', key: 'J' + key, o: h, k: vil, a, x, acts: ['F', 'C']}, t)) === 'F'
       ? lost()
       : go(x.eff);
@@ -345,18 +436,64 @@ async function icmPlay(keep) {
   plog(t0 + '.');
   const q = await decide(S, `${t0}${h - o > 1 ? ', dazwischen folden alle' : ''}.`);
   if (q === 'F') return lost();
-  others(o);
-  const B = str['B' + key][x.acts.indexOf(q)];
+  if (a.jam) {
+    /* gegen ein All-in: Strategien der Spieler dahinter aus icmIso, wo es sie gibt, sonst rechnet jeder selbst */
+    const iso = X.iso[key],
+      w = iso && iso.w[q],
+      z = w ? w.z : x.eff,
+      R = iso && (w ? w.R : iso.C),
+      zu = Math.max(z, a.os) /* so viel kostet es die Spieler dahinter */,
+      meine = w ? R.t : str[S.key][1],
+      geg = [{p: o, r: A, z: a.os}, {p: h, r: meine, z}];
+    put(h, z);
+    T.icmSit = null;
+    draw();
+    await zz(450);
+    let K = {dabei: []};
+    if (R)
+      K = kette(
+        R.m.map((y, i) => {
+          const m = h + 1 + i;
+          return {q: m, C: y.C, J: stk[m] > zu ? y.J : null, k: y.c, zC: Math.min(zu, stk[m]), e: stk[m]};
+        }),
+        geg
+      );
+    else K.dabei = mitgeher(h + 1, geg);
+    if (K.g2) {
+      const c = await decideViele(K.g2, K.dabei);
+      if (!c) return lost();
+      put(h, c);
+    }
+    return K.dabei.length ? showdown3([h, o, ...K.dabei]) : go(x.eff);
+  }
+  const B = icmAntwR(X, key, x, q);
   if (q === 'C') {
-    if (a.jam) return go(x.eff);
+    others(o);
     put(h, a.os);
     return post(x.eff, B, A, a.a === 'L' ? 'none' : 'vill', 'srp');
   }
   T.icmSit = null;
+  if (q !== 'J') others(o);
   if (q === 'J') {
     put(h, stk[h]);
     draw();
     await zz(450);
+    const geg = [
+        {p: h, r: B, z: stk[h]},
+        {p: o, r: A, z: Math.min(stk[h], stk[o]), mit: str['J' + key][1]}
+      ],
+      L = mitgeher(h + 1, geg);
+    if (L.length) {
+      const f = mitEV(o, hands[o], geg.filter(y => y.p !== o), stk, [...inv, 1], 1500, wertICM(o));
+      if (f > 0) {
+        put(o, Math.min(stk[o], Math.max(stk[h], ...L.map(y => inv[y]))));
+        plog(`${ve} callt.`);
+        return showdown3([h, o, ...L]);
+      }
+      fold(o);
+      plog(`${ve} foldet.`);
+      return showdown3([h, ...L]);
+    }
     if (samp('J' + key, ['F', 'C'], o) === 'F') return win();
     plog(`${ve} callt.`);
     return go(x.eff);
@@ -400,10 +537,7 @@ const ICM_CH = {
   ],
   pv: [
     'Preisverteilung',
-    [
-      ['zz', 'Zufällig (bei jedem Spot anders)', 'Zufällige Preise'],
-      ...ICMD.pays.map(p => [p.k, `${p.nm} (${p.sub})`, p.nm])
-    ]
+    [] /* füllt icmPreisChips */
   ],
   st: [
     'Welche Street möchtest du üben?',
@@ -434,21 +568,41 @@ const ICM_CH = {
     ]
   ]
 };
+/* Preisverteilungen: deine eigenen Turniere zuerst. Neu aufbauen, wenn eins dazukommt oder wegfällt */
+function icmPreisChips() {
+  const f = p => [p.k, `${p.nm} (${p.sub})`, p.nm];
+  ICM_CH.pv[1] = [
+    ...ICMD.pays.filter(p => p.eigen).map(f),
+    ['zz', 'Zufällig (bei jedem Spot anders)', 'Zufällige Preise'],
+    ...ICMD.pays.filter(p => !p.eigen).map(f)
+  ];
+  const I = ICMS();
+  document.querySelectorAll('[data-ik=pv]').forEach(z => {
+    z.innerHTML = ICM_CH.pv[1]
+      .map(y => `<button class="chip" data-v="${y[0]}" aria-pressed="${I.pv.includes(y[0])}">${y[1]}</button>`)
+      .join('');
+  });
+}
+icmPreisChips();
 for (const m of ['d', 'p'])
   $('#' + m + '-icmsel').innerHTML =
     '<h3 class="sec">Turnier-Situation</h3>' +
     (m === 'd' ? ['st', 't', 'hp', 'vp', 'ph', 'fn', 'pv', 'hs'] : ['ph', 'fn', 'pv', 'hs'])
       .map(
         k =>
-          `<div data-ib="${k}"><p class="lbl">${ICM_CH[k][0]}</p><div class="chips" data-ik="${k}" role="group" aria-label="${ICM_CH[k][0]}">${ICM_CH[k][1].map(y => `<button class="chip" data-v="${y[0]}">${y[1]}</button>`).join('')}</div></div>`
+          `<div data-ib="${k}"><p class="lbl">${ICM_CH[k][0]}</p><div class="chips" data-ik="${k}" role="group" aria-label="${ICM_CH[k][0]}">${ICM_CH[k][1].map(y => `<button class="chip" data-v="${y[0]}">${y[1]}</button>`).join('')}</div>${k === 'pv' ? '<button class="linkbtn" data-ovl="t-set">Eigenes Turnier mit deinen Preisen anlegen</button>' : ''}</div>`
       )
       .join('') +
     (m === 'p'
       ? '<label class="chk"><input type="checkbox" data-ivor> Chart und Range schon vor deiner Entscheidung zeigen (sonst erst danach)</label><label class="chk"><input type="checkbox" data-iflop> Nur ab dem Flop spielen: Preflop spielt der Computer für dich, du beginnst immer am Flop</label>'
       : '') +
+    `<label class="chk"><input type="checkbox" data-iall> ${ALLE_TXT}</label>` +
     `<label class="chk"><input type="checkbox" data-iclose> Nur knappe Hände ${m === 'd' ? 'abfragen (Preflop)' : 'austeilen'}</label>` +
-    `<details class="note"><summary>So wird mit ICM gerechnet</summary><p>Jeder Stack wird in Preisgeld umgerechnet (ICM nach Malmuth-Harville), nicht in Chips. Die Preisverteilungen sind echte Auszahlungsschlüssel und Ergebnislisten von Turnieren, umgerechnet in Buy-ins: ${ICMD.pays.map(p => p.src).join(' · ')}. Bei „Zufällig“ hat jede Situation eine eigene, gewürfelte Struktur nach demselben Muster. Im Satellite sind alle Tickets gleich viel wert: Es zählt nur, ob du eins bekommst, und 1 bb steht dort für den Durchschnittswert eines Big Blinds im Turnier. Pre-Bubble heißt: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (bei 300 Spielern also 30). Die Stacks sind typische Beispiele und fertig vorgerechnet. Der Big Blind zahlt 1 bb Ante.</p>` +
-    `<p>Alle All-ins sind genau gerechnet. Was ein Call vor dem Flop wert ist, stammt aus rund 1.300 Flop-Lösungen des Solvers in Turnier-Pots, auch mit ICM-Druck ab dem Flop; für deinen Spot ist das eine Näherung. Vereinfacht: Auf eine Eröffnung antwortet höchstens ein Spieler; Spieler dahinter zählen als Risiko. Eine 4-Bet ist immer All-in. Verluste stehen in bb: 1 bb ist so viel wert wie ein Big Blind mehr in deinem Stack. Preflop gilt: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer.</p>` +
+    `<details class="note"><summary>So wird mit ICM gerechnet</summary><p>Jeder Stack wird in Preisgeld umgerechnet (ICM nach Malmuth-Harville), nicht in Chips. Die Preisverteilungen sind echte Auszahlungsschlüssel und Ergebnislisten von Turnieren, umgerechnet in Buy-ins: ${ICMD.pays
+      .filter(p => !p.eigen)
+      .map(p => p.src)
+      .join(' · ')}. Bei „Zufällig“ hat jede Situation eine eigene, gewürfelte Struktur nach demselben Muster. Im Satellite sind alle Tickets gleich viel wert: Es zählt nur, ob du eins bekommst, und 1 bb steht dort für den Durchschnittswert eines Big Blinds im Turnier. Pre-Bubble heißt: Bis zum Geld müssen noch 10 % aller gestarteten Spieler ausscheiden (bei 300 Spielern also 30). Die Stacks sind typische Beispiele und fertig vorgerechnet. Der Big Blind zahlt 1 bb Ante.</p>` +
+    `<p>Alle All-ins sind genau gerechnet. Was ein Call vor dem Flop wert ist, stammt aus rund 1.300 Flop-Lösungen des Solvers in Turnier-Pots, auch mit ICM-Druck ab dem Flop; für deinen Spot ist das eine Näherung. Vereinfacht: In der Bewertung antwortet auf eine Eröffnung höchstens ein Spieler; Spieler dahinter zählen als Risiko. Gegen ein All-in kennt die Lösung nur Fold und Call; für dein eigenes All-in oder einen Raise wird extra gerechnet, wer dahinter noch mitgeht (Näherung). In der gespielten Hand können bei einem All-in auch mehrere Spieler mitgehen, mit Side Pots. Eine 4-Bet ist immer All-in. Verluste stehen in bb: 1 bb ist so viel wert wie ein Big Blind mehr in deinem Stack. Preflop gilt: bis 0,1 bb Guter Zug, bis 0,35 bb Ungenauigkeit, bis 1 bb Fehler, darüber Patzer.</p>` +
     (m === 'd'
       ? '<p>Nach der Entscheidung kommt der nächste Spot. Ganze Turnierhände spielst du im Tab „ICM“.</p>'
       : '<p>Auch ab dem Flop rechnet der Solver mit ICM: Jedes mögliche Ende der Hand zählt für dich und deinen Gegner in Preisgeld, nicht in Chips. Beide spielen danach. Mit Grafikkarte rechnet er dabei genauer als im Cash Game: am Flop bis 0,4 %, am Turn bis 0,2 % und am River bis 0,1 % vom Pot an die Lösung heran, mit mehr Bet-Größen und längerer Rechenzeit.</p>') +
@@ -482,17 +636,17 @@ function icmUI() {
   document.querySelectorAll('select.pmode').forEach(b => {
     b.hidden = pc;
   });
-  document.querySelectorAll('.dgame:not(#p-game),#s-hsrc [data-v=t],#s-src [data-v=i],#s-src [data-v=t]').forEach(b => {
+  document.querySelectorAll('.dgame:not(#p-game):not(#d-game),#d-game [data-g],#s-hsrc [data-v=t],#s-src [data-v=i],#s-src [data-v=t]').forEach(b => {
     b.style.display = pc ? '' : 'none';
   });
-  for (const [m, on, close] of [
-    ['d', icmOn(), SET.L.d.close],
-    ['p', icmPOn(), SET.L.s.close]
+  for (const [m, on, close, all] of [
+    ['d', icmOn(), SET.L.d.close, SET.L.d.all],
+    ['p', icmPOn(), SET.L.s.close, SET.L.s.all]
   ]) {
     $(m === 'd' ? '#v-drill' : '#v-spielen').classList.toggle('icm', on);
     $('#' + m + '-set').classList.toggle('icmd', on);
     document
-      .querySelectorAll('#' + m + '-game .chip')
+      .querySelectorAll('#' + m + '-game [data-g]')
       .forEach(b => b.setAttribute('aria-pressed', (b.dataset.g === 'icm') === on));
     document
       .querySelectorAll(`#${m}-icmsel [data-ik]`)
@@ -507,9 +661,12 @@ function icmUI() {
           )
       );
     const cb = $(`#${m}-icmsel [data-iclose]`),
+      ca = $(`#${m}-icmsel [data-iall]`),
       flop = m === 'p' && !!SET.L.s.flop;
     cb.checked = !!close;
-    cb.parentNode.style.display = flop ? 'none' : '';
+    ca.checked = !!all;
+    ca.parentNode.style.display = flop ? 'none' : '';
+    cb.parentNode.style.display = flop || all ? 'none' : '';
     if (m === 'p') {
       $('#p-icmsel [data-iflop]').checked = flop;
       $('#p-icmsel [data-ivor]').checked = !!I.vor;
@@ -518,7 +675,8 @@ function icmUI() {
     $(`#${m}-icmsel [data-ib=pv]`).style.display = I.ph.some(x => x !== 'sat') ? '' : 'none';
     if (m === 'd') {
       const pr = I.st.includes('pre');
-      $('#d-icmsel [data-ib=t]').style.display = cb.parentNode.style.display = pr ? '' : 'none';
+      $('#d-icmsel [data-ib=t]').style.display = ca.parentNode.style.display = pr ? '' : 'none';
+      cb.parentNode.style.display = pr && !all ? '' : 'none';
       $('#d-icmsel [data-ib=vp]').style.display = icmNoOpp(I) ? 'none' : '';
       for (const k of ['hp', 'vp'])
         for (const b of document.querySelectorAll(`#d-icmsel [data-ik=${k}] .chip`))
@@ -551,18 +709,20 @@ function icmUI() {
         .join(' · ');
     if (m === 'd') {
       $('#d-sel-sum').textContent = 'Spots: ' + (sum || 'alle Turnier-Spots');
-      $('#d-loc-sum').textContent = !I.st.includes('pre') ? '' : close ? 'nur knappe Hände' : 'alle Hände';
+      $('#d-loc-sum').textContent = !I.st.includes('pre') ? '' : all ? 'alle Hände zufällig' : close ? 'nur knappe Hände' : 'alle Hände';
     } else
       $('#p-loc-sum').textContent =
-        (sum || 'alle Turnier-Situationen') + (flop ? ' · nur ab dem Flop' : close ? ' · nur knappe Hände' : '');
+        (sum || 'alle Turnier-Situationen') + (flop ? ' · nur ab dem Flop' : all ? ' · alle Hände zufällig' : close ? ' · nur knappe Hände' : '');
   }
+  flopUI();
 }
 for (const m of ['d', 'p']) {
   const go = () => (m === 'd' ? newDrill() : playHand());
   $('#' + m + '-game').onclick = e => {
-    const b = e.target.closest('.chip');
+    const b = e.target.closest('[data-g]');
     if (!b) return;
     const on = b.dataset.g === 'icm';
+    if (m === 'd' && kzAn()) return void trStartKz(on ? 'icm' : 'chip');
     if (on === (m === 'd' ? icmOn() : icmPOn())) return;
     ICMS()[m === 'd' ? 'on' : 'onP'] = on;
     if (!on) $('#' + m + '-pay').innerHTML = '';
@@ -602,12 +762,16 @@ for (const m of ['d', 'p']) {
       go();
     };
   }
-  $(`#${m}-icmsel [data-iclose]`).onchange = e => {
-    SET.L[m === 'd' ? 'd' : 's'].close = e.target.checked;
-    saveSet();
-    syncSetUI();
-    go();
-  };
+  for (const [z, k] of [
+    ['iclose', 'close'],
+    ['iall', 'all']
+  ])
+    $(`#${m}-icmsel [data-${z}]`).onchange = e => {
+      SET.L[m === 'd' ? 'd' : 's'][k] = e.target.checked;
+      saveSet();
+      syncSetUI();
+      go();
+    };
 }
 ICM_W.addEventListener('change', () => {
   const I = ICMS();

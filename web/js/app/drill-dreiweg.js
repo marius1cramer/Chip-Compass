@@ -12,12 +12,15 @@ async function api3(path, body) {
   if (d.error) throw new Error(d.error);
   return d;
 }
-function spot3(e0, pf, sel) {
+function spot3(e0, pf, sel, vf = -1) {
   if (N < 3) return null;
   const e = Math.max(60, e0);
-  for (let t = 0; t < 40; t++) {
+  for (let t = 0; t < (vf >= 0 ? 1500 : 40); t++) {
     let o, c;
-    if (pf === N - 1 || (pf < 0 && Math.random() < 1 / 3)) {
+    if (vf >= 0) {
+      o = rnd(N - 2);
+      c = o + 1 + rnd(N - 2 - o);
+    } else if (pf === N - 1 || (pf < 0 && Math.random() < 1 / 3)) {
       o = rnd(N - 2);
       c = o + 1 + rnd(N - 2 - o);
     } else if (pf === N - 2) {
@@ -44,7 +47,7 @@ function spot3(e0, pf, sel) {
     const b = N - 1,
       trio = [o, c, b];
     const h = pf >= 0 ? pf : trio[rnd(3)];
-    if (!trio.includes(h)) continue;
+    if (!trio.includes(h) || (vf >= 0 && (h === vf || !trio.includes(vf)))) continue;
     const R = {};
     R[o] = at(e, () => baseRfi(o)).r;
     R[c] = at(e, () => baseOpen(c, o)).c;
@@ -178,8 +181,9 @@ async function drill3(my, street, e0, opt, seedOff) {
   const dry = !!opt.dry,
     F = opt.filters,
     sel = F ? F.sel : texSel(),
-    pf = F ? F.pf : +$('#d-pos').value;
-  const S = spot3(e0, pf, sel);
+    pf = F ? F.pf : +$('#d-pos').value,
+    vf = F ? (F.vf ?? -1) : drillVf();
+  const S = spot3(e0, pf, sel, vf);
   seedOff();
   if (!S) return 'retry';
   /* höchstens 1 vorausgerechneter 3-Wege-Spot (jede Lösung braucht 2–4 GB Arbeitsspeicher) */
@@ -380,6 +384,7 @@ async function drill3(my, street, e0, opt, seedOff) {
     const k = opts.indexOf(o),
       pot0 = T.pot;
     const f = solverGrade(res, opts, o, 0, Z.st, pot0, hands[h], false);
+    hvLoesung(res.freq, res.ev);
     logPost({
       s: Z.st,
       pt: 'mw',
@@ -395,7 +400,8 @@ async function drill3(my, street, e0, opt, seedOff) {
       kd: f.q > 0 && f.t !== 'Beste Aktion' ? f.t : '',
       l: f.loss,
       lp: f.loss / pot0,
-      a: actBucket(o, pot0)
+      a: actBucket(o, pot0),
+      ...postPlus(hands[h], POS[h], S.e, opts, res)
     });
     stAdd('d', Z.st + 1, f.g, f.loss, f.loss / pot0);
     ST.den++;

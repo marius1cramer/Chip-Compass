@@ -1,10 +1,25 @@
 /* ---------- Ablauf ab dem Flop: heads-up bis zum Showdown ---------- */
+/* Lernt man an diesem Spot nichts? 'spread' = alle Optionen fast gleich gut, 'all' = alles richtig, '' = lehrreich.
+   Lehrreich ist ein Spot nur, wenn mindestens eine Option ein echter Fehler ist (Fehler oder Patzer); reine Ungenauigkeiten zwischen
+   fast gleichwertigen Optionen zählen nicht. Drill: ein einzelner Ausreißer (z. B. nur der Overbet/All-in ist falsch) macht einen Spot
+   nicht lehrreich. Ab 4 Optionen zählt deshalb der Abstand ohne die schlechteste Option, und „nur eine Option falsch“ gilt als „alles richtig“. */
+function spotLangweilig(r, opts, st, pot, cb, drill) {
+  /* sehr große Raises und das tiefe All-in (extra) stehen immer zur Wahl und sind oft falsch: das allein macht keinen Spot lehrreich */
+  const mx = Math.max(...r.ev),
+    kern = opts.map((x, k) => k).filter(k => !opts[k].extra),
+    evs = kern.map(k => r.ev[k]).sort((x, y) => x - y),
+    nBad = kern.filter(k => solverQ(r, opts, k, st, pot, cb) >= 3).length,
+    many = drill && kern.length >= 4,
+    spread = mx - evs[many ? 1 : 0];
+  if (SET.skipEq > 0 && spread <= (SET.skipEq / 100) * STREETM[st] * pot) return 'spread';
+  return (nBad === 0 || (many && nBad <= 1)) && (drill || SET.skipEq > 0) ? 'all' : '';
+}
 async function postflop(ctx) {
   const {T, d, hi, v, hands, finish, draw, say} = ctx,
     hero = hands[hi],
-    vh = hands[v],
     N = T.seats.length,
     POS = TABLES[N];
+  let vh = hands[v];
   const plog = ctx.plog || plogMain,
     pid = playId,
     dead = () => (ctx.alive ? !ctx.alive() : playId !== pid);
@@ -27,7 +42,7 @@ async function postflop(ctx) {
   let prevAgg = ctx.agg === 'hero' ? 'h' : ctx.agg === 'vill' ? 'v' : '',
     curAgg = '';
   /* Drill „GTO + Population-Exploits“ (nur mit dem nativen Solver): Gegner spielt wie die Population, bewertet wird die beste Antwort */
-  const POPM = !!(SET.L.d.pop && (ctx.drill || ctx.mode === 'd') && !ctx.icm && window.ptNative);
+  const POPM = !!((ctx.alle && !ctx.icm ? ctx.alle.pop : SET.L.d.pop) && (ctx.drill || ctx.mode === 'd') && !ctx.icm && window.ptNative);
   const eff = ctx.eff,
     stk = ctx.stk;
   const board = [];
@@ -35,8 +50,8 @@ async function postflop(ctx) {
   if (!(vR[cls(vh)] > 0)) vR[cls(vh)] = 0.3;
   let hR = ctx.hR;
   if (!hR.some(w => w > 0)) hR = rfi(Math.min(hi, N - 2));
-  const NAMES = ['Flop', 'Turn', 'River'],
-    va = Math.min(vh[0], vh[1]),
+  const NAMES = ['Flop', 'Turn', 'River'];
+  let va = Math.min(vh[0], vh[1]),
     vb_ = Math.max(vh[0], vh[1]);
   /* Stand der Hand: Reststacks, Ranges beider Spieler (Kombos mit Gewicht), nächste Karte */
   let hs = eff - ctx.inv[hi],
@@ -87,6 +102,14 @@ async function postflop(ctx) {
     }
     return act;
   };
+  /* Züge vor dem Drill-Spot: gezogen und in ctx.meta gemerkt oder aus ctx.linie wiederholt (gleicher Ablauf mit anderer eigener Hand) */
+  let zugNr = 0;
+  const lineZug = pol => {
+    if (ctx.linie && zugNr < ctx.linie.length) return ctx.linie[zugNr++];
+    const act = draw1(pol());
+    if (ctx.meta) (ctx.meta.linie = ctx.meta.linie || []).push(act);
+    return act;
+  };
   /* Check: beendet die Street, wenn beide gecheckt haben */
   const checked = next => {
     checks++;
@@ -94,7 +117,7 @@ async function postflop(ctx) {
     return checks === 2 ? 'next' : null;
   };
 
-  /* Eine Street spielen. Ergebnis: 'next', 'hfold', 'vfold', im Drill auch 'done', 'skip', 'abort', 'prefetch' */
+  /* Eine Street spielen. Ergebnis: 'next', 'hfold', 'vfold', im Drill auch 'done', 'skip', 'abort', 'andere', 'prefetch' */
   async function round(street) {
     st = street;
     str = strengths(vC, hC, board);
@@ -116,6 +139,20 @@ async function postflop(ctx) {
     }
   }
 
+  /* Gespeicherter Flop: Er kommt öfter dran, der Gegner soll dabei nicht jedes Mal dieselbe Hand haben. Gezogen aus seiner Range an dieser
+     Stelle; seine Züge bis hierher und die Lösung bleiben gleich */
+  function neueGegnerhand() {
+    const weg = [...hero, ...d.slice(2 * N, 2 * N + 5)],
+      c = vC.filter(x => !weg.includes(x.a) && !weg.includes(x.b));
+    let y = RANDOM0() * c.reduce((s, x) => s + x.w, 0);
+    const z = c.find(x => (y -= x.w) <= 0);
+    if (!z) return;
+    vh = hands[v] = [z.a, z.b];
+    va = Math.min(z.a, z.b);
+    vb_ = Math.max(z.a, z.b);
+    sv = str[vC.indexOf(z)];
+  }
+
   /* Drill: Streets vor der gewählten spielt der Computer auch für dich */
   function heroByPolicy() {
     const toCall = vb - hb,
@@ -126,7 +163,7 @@ async function postflop(ctx) {
         agg: ctx.agg === 'hero',
         canRaise: raises < 2 && hs > toCall && vs > 0
       },
-      act = draw1(policy(heroEquity(hero, vC, board, 250), cc));
+      act = lineZug(() => policy(heroEquity(hero, vC, board, 250), cc));
     if (act === 'fold') return 'abort';
     if (SET.solver) {
       const sH = strengths(hC, vC, board);
@@ -154,7 +191,11 @@ async function postflop(ctx) {
     return null;
   }
 
-  function heroOptions(toCall) {
+  /* Raises gegen eine Bet. Turnier-Flops behalten die alte Auswahl: Die 1000 vorausgerechneten Flops (icm/flops.js) hängen daran */
+  const raisesFor = (from, cap, potCall, alt) =>
+    alt || (ctx.icm && st === 0) ? raiseSteps(from, cap, potCall, raises).map(to => ({to})) : raiseMenu(from, cap, potCall, raises, st);
+  /* alt: Auswahl bis Version 154, damit Spots der Bibliothek zu ihrer gespeicherten Lösung passen */
+  function heroOptions(toCall, alt) {
     if (toCall <= 0) {
       say(`${NAMES[st]}: Du hast ${made}.${checks ? ` ${POS[v]} checkt.` : ''}`);
       return [
@@ -167,7 +208,7 @@ async function postflop(ctx) {
     return [
       {k: 'fold', a: 'fold', label: 'Fold'},
       {k: 'call', a: 'call', label: 'Call', sub: fmt(toCall) + ' bb'},
-      ...(vs > 0 ? raiseSteps(vb, cap, T.pot + toCall, raises).map(to => raiseOption(to, cap)) : [])
+      ...(vs > 0 ? raisesFor(vb, cap, T.pot + toCall, alt).map(x => ({...raiseOption(x.to, cap), extra: x.extra})) : [])
     ];
   }
 
@@ -198,19 +239,8 @@ async function postflop(ctx) {
       await halt();
     }
     if (!r0) return out;
-    const mx = Math.max(...r0.ev),
-      mn = Math.min(...r0.ev);
-    out.spread = mx - mn;
-    /* lehrreich ist ein Spot nur, wenn mindestens eine Option ein echter Fehler ist (Fehler oder Patzer);
-       reine Ungenauigkeiten zwischen fast gleichwertigen Optionen zählen nicht */
-    const cb = heroIP && ctx.agg === 'hero',
-      nBad = opts.filter((x, k) => solverQ(r0, opts, k, st, T.pot, cb) >= 3).length;
-    /* Drill: ein einzelner Ausreißer (z. B. nur der Overbet/All-in ist falsch) macht einen Spot nicht lehrreich.
-       Ab 4 Optionen zählt deshalb der Abstand ohne die schlechteste Option, und „nur eine Option falsch“ gilt als „alles richtig“. */
-    const many = ctx.drill && opts.length >= 4,
-      spreadD = many ? mx - [...r0.ev].sort((x, y) => x - y)[1] : out.spread;
-    if (SET.skipEq > 0 && spreadD <= (SET.skipEq / 100) * STREETM[st] * T.pot) out.why = 'spread';
-    else if ((nBad === 0 || (many && nBad <= 1)) && (ctx.drill || SET.skipEq > 0)) out.why = 'all';
+    out.spread = Math.max(...r0.ev) - Math.min(...r0.ev);
+    out.why = spotLangweilig(r0, opts, st, T.pot, heroIP && ctx.agg === 'hero', !!ctx.drill);
     if (out.why) {
       let bf = 0;
       r0.freq.forEach((x, k) => {
@@ -237,6 +267,16 @@ async function postflop(ctx) {
     });
   }
 
+  /* Range des Gegners an dieser Stelle anzeigen */
+  function showRange() {
+    if (ctx.onRange && vC)
+      ctx.onRange(
+        vC.map(x => [x.a, x.b, x.w]),
+        board.slice(),
+        st
+      );
+  }
+
   /* Alle Optionen gleich gut: die Aktion o wird für dich gespielt, ohne Bewertung */
   async function playAuto(sq, {job, auto: o, why, spread}) {
     try {
@@ -245,8 +285,15 @@ async function postflop(ctx) {
     if (dead()) await halt();
     const lab = o.a === 'raise' ? (o.label === 'All-in' ? 'All-in' : 'Raise auf ' + fmt(o.to) + ' bb') : o.label;
     const fbEl = ctx.fb || P.fb;
+    /* Drill: die Bewertung davor sichern, bevor dieser Text sie ersetzt */
+    if (ctx.mode === 'd') {
+      decGrab();
+      blindGrab();
+      BLIND.at = `${NAMES[st]}: automatisch gespielt`;
+    }
     fbEl.className = 'fb';
     fbEl.innerHTML = `<strong>Automatisch gespielt</strong><p>${NAMES[st]}: ${lab}. ${why === 'all' ? 'Jede Option wäre hier mindestens ein guter Zug' : `Alle Optionen liegen nur ${fmt(Math.round((spread / sq.pot) * 1000) / 10)} % des Pots auseinander`}, hier kannst du nichts falsch machen.</p>`;
+    showRange();
     log(`Du spielst automatisch ${lab} (alle Optionen fast gleich).`);
     trace(sq, o, {auto: why, spread});
     if (ctx.drill) ctx.drill.live = true;
@@ -304,6 +351,7 @@ async function postflop(ctx) {
       t: f.t
     });
     const lossPot = f.loss !== undefined ? f.loss / pot0 : undefined;
+    if (res) hvLoesung(res.freq, res.ev);
     logPost({
       s: st,
       n: T.seats.length,
@@ -314,6 +362,7 @@ async function postflop(ctx) {
       fb: toCall > 0 ? 1 : 0,
       tx: texOf(board),
       hs: (evalHand([...hero, ...board]) / M) | 0,
+      eq: r2(eq), /* Equity gegen die Range des Gegners (ab Version 166), für die Muster in konzepte.js */
       sp: hs / pot0 < 2 ? 0 : hs / pot0 < 6 ? 1 : 2,
       k: grp(ctx.eff),
       m: ctx.mode || (ctx.drill ? 'd' : 's'),
@@ -321,7 +370,9 @@ async function postflop(ctx) {
       kd: f.q > 0 && f.t !== 'Beste Aktion' ? f.t : '',
       l: f.loss,
       lp: lossPot,
-      a: actBucket(o, pot0)
+      a: actBucket(o, pot0),
+      ...(hb > 0 && toCall > 0 ? {rf: 1} : {}),
+      ...postPlus(hero, TABLES[T.seats.length][ctx.hi], ctx.eff, opts, res, T.icmU && ctx.icm ? {u: +T.icmU.info.bb.toPrecision(5), sc: T.icmU.sc} : null)
     });
     const icmMode = ctx.mode === 't' || ctx.mode === 'i';
     stAdd(icmMode ? ctx.mode : isDrill() ? 'd' : 'p', st + 1, f.g, f.loss, lossPot !== undefined ? lossPot : null);
@@ -348,19 +399,15 @@ async function postflop(ctx) {
       f.html || `<p>${f.d}</p>`,
       `${NAMES[st]}, du: ${o.label}${o.a === 'call' || o.a === 'raise' ? ' ' + o.sub : ''}`
     );
-    if (ctx.onRange && vC)
-      ctx.onRange(
-        vC.map(x => [x.a, x.b, x.w]),
-        board.slice(),
-        st
-      );
+    showRange();
   }
 
   async function heroTurn() {
     const toCall = vb - hb,
-      opts = heroOptions(toCall),
+      alt = !!ctx.altMenue && drillSpot() && toCall > 0,
+      opts = heroOptions(toCall, alt),
       AC = ctx.acts || P.acts,
-      sq = {
+      sq0 = {
         board: board.slice(),
         street: st,
         pot: T.pot,
@@ -375,10 +422,16 @@ async function postflop(ctx) {
         hero,
         icm: ctx.icm,
         prefetch: !!ctx.dry,
-        pop: POPM ? 'h' : undefined
+        pop: POPM ? 'h' : undefined,
+        all: drillSpot() && ctx.alle /* gespeicherte Flops: Lösung für alle Hände (icm/flops.js, flops-rechnen.js), danach rechnet der Solver wieder deine Hand */
       };
+    let sq = sq0;
+    if (ctx.meta) ctx.meta.sq = sq;
+    if (ctx.probe) return 'prefetch'; /* nur nachsehen, vor welcher Entscheidung du stehst */
     let spot = {job: SET.solver ? startSolve(sq) : null, auto: null};
     if (ctx.meta) ctx.meta.job = spot.job;
+    if (ctx.dry && ctx.alle) return 'prefetch';
+    if (ctx.alle && drillSpot()) neueGegnerhand();
     if (ctx.onDecision) ctx.onDecision(); /* fester Zufall endet hier (Drill-Vorausrechnung) */
     /* Überspringen prüfen: nur beim Drill-Spot selbst (meist schon vorausgerechnet) und im Spielen-Modus.
        Beim Weiterspielen einer Drill-Hand erscheinen die Knöpfe sofort; der Solver rechnet, während du nachdenkst. */
@@ -388,13 +441,29 @@ async function postflop(ctx) {
       spot.job.stop();
       return 'skip';
     }
+    /* erst hier prüfen: übersprungene Spots davor gehören zum Startwert und dürfen einen anderen Gegner haben */
+    if (ctx.passt && drillSpot() && !ctx.passt()) {
+      if (spot.job) spot.job.stop();
+      return 'andere';
+    }
     if (ctx.dry)
       return 'prefetch'; /* Probelauf: Spot ist bis zur Entscheidung vorbereitet, die Lösung liegt im Programm bereit */
+    /* Bibliothek von vor Version 155: Die gespeicherte Lösung hat den Spot ausgewählt, gespielt und bewertet wird mit allen Raise-Größen.
+       Die Rechnung dafür läuft, während du nachdenkst */
+    if (alt) {
+      const neu = heroOptions(toCall);
+      if (neu.length !== opts.length) {
+        if (spot.job) spot.job.stop();
+        sq = {...sq0, opts: neu};
+        spot = {job: SET.solver ? startSolve(sq) : null, auto: null};
+        if (ctx.meta) Object.assign(ctx.meta, {sq, job: spot.job});
+      }
+    }
     let o = spot.auto;
     if (o) await playAuto(sq, spot);
     else {
       if (ctx.onPresent) ctx.onPresent(vC, board.slice(), st);
-      o = await ask(AC, opts);
+      o = await ask(AC, sq.opts);
       await gradeDecision(spot.job, sq, o, toCall, heroEquity(hero, vC, board));
       if (ctx.drill) {
         if (!ctx.drill.full) return 'done';
@@ -414,13 +483,13 @@ async function postflop(ctx) {
     return null;
   }
 
-  /* Gegner hat dieselben Optionen wie du: Bets nach betSizes, All-in, Raises 2,5×, 4× und All-in */
+  /* Gegner hat dieselben Optionen wie du: Bets nach betSizes, Raises nach raiseMenu, All-in */
   function villOptions(toCall) {
     if (toCall > 0)
       return [
         {a: 'fold'},
         {a: 'call'},
-        ...(hs > 0 && vs > toCall ? raiseSteps(hb, vb + vs, T.pot + toCall, raises).map(to => ({a: 'raise', to})) : [])
+        ...(hs > 0 && vs > toCall ? raisesFor(hb, vb + vs, T.pot + toCall).map(x => ({a: 'raise', to: x.to})) : [])
       ];
     return [{a: 'check'}, ...(hs > 0 ? betSteps(st, T.pot, vs).map(b => ({a: 'bet', amt: b.amt})) : [])];
   }
@@ -481,7 +550,7 @@ async function postflop(ctx) {
   /* Gegner nach Faustregel (ohne Solver und auf den Streets vor dem Drill-Spot) */
   function villByPolicy(toCall) {
     const c = {toCall, pot: T.pot, street: st, agg: ctx.agg === 'vill', canRaise: raises < 2 && vs > toCall && hs > 0},
-      act = draw1(policy(sv, c));
+      act = lineZug(() => policy(sv, c));
     for (let i = 0; i < vC.length; i++) vC[i].w *= Math.max(0.03, policy(str[i], c)[act]);
     if (act === 'raise') return {a: 'raise', to: Math.min(roundBet(hb * 2.5, 1), vb + vs)};
     if (act === 'betS' || act === 'betB')
@@ -545,7 +614,7 @@ async function postflop(ctx) {
       prevAgg = curAgg;
       if (r === 'prefetch') return 'prefetch';
       if (ctx.drill && !ctx.drill.live) {
-        if (r === 'done') return 'done';
+        if (r === 'done' || r === 'andere') return r;
         if (r !== 'next') return 'abort';
       }
       T.seats.forEach(s => (s.bet = 0));

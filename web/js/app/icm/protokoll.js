@@ -101,15 +101,6 @@ function icmLogFile() {
       fenster: [innerWidth, innerHeight],
       anzahl: ICMLOG.L.length
     };
-  const txt =
-      JSON.stringify(o).slice(0, -1) + ',"haende":[\n' + ICMLOG.L.map(x => JSON.stringify(x)).join(',\n') + '\n]}',
-    n = new Date(),
-    z = x => String(x).padStart(2, '0');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([txt], {type: 'application/json'}));
-  a.download = `icm-pruefprotokoll-${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const txt = JSON.stringify(o).slice(0, -1) + ',"haende":[\n' + ICMLOG.L.map(x => JSON.stringify(x)).join(',\n') + '\n]}';
+  dateiSpeichern(`icm-pruefprotokoll-${dateiZeit()}.json`, new Blob([txt], {type: 'application/json'}));
 }

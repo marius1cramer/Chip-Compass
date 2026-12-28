@@ -127,7 +127,7 @@ struct Gpu {
 
 }  // namespace
 struct GpuSolver : GpuRun {
-  enum { FWD, OWN, OPP, CHANCE, FOLD, ALLIN, SHOW, AVG, BEST, NPIPE };   // AVG/BEST ersetzen FWD/OWN bei exploitability()
+  enum { FWD, OWN, OPP, CHANCE, FOLD, ALLIN, SHOW, AVG, BEST, MEAN, NPIPE };   // AVG und BEST oder MEAN ersetzen FWD und OWN bei exploitability()
   struct Item { uint32_t num, mem, pid, rs, crs, vs, cvs, idx; float f0, f1, f2; uint32_t mlo, mhi, aux, p0, p1; };
   struct PC { uint32_t first, nT, nO, hT, hO, oB, oS, lB, lS; float wpos, wneg, wstrat; };
   struct Pass { int pipe; uint32_t first, count; bool barrier; };   // barrier: vorher auf alles Bisherige warten
@@ -139,7 +139,7 @@ struct GpuSolver : GpuRun {
   VkDescriptorSetLayout dsl = VK_NULL_HANDLE; VkPipelineLayout pl = VK_NULL_HANDLE; VkPipeline pipe[NPIPE] = {};
   VkDescriptorPool dp = VK_NULL_HANDLE; VkCommandPool cp = VK_NULL_HANDLE; VkCommandBuffer cb[3]; VkFence fe[3] = {}; bool busy[3] = {false, false, false};
   PC pcT[2]; uint32_t nplayer = 0;
-  int cur = 0, inCb = 0, perCb = 1; bool br = false; bool open_ = false; std::chrono::steady_clock::time_point last;
+  int cur = 0, inCb = 0, perCb = 1; int own = OWN; bool open_ = false; std::chrono::steady_clock::time_point last;
 
   static bool isTerm(const Node& x) { return x.type != Node::PLAYER && x.type != Node::CHANCE; }
 
@@ -290,7 +290,7 @@ struct GpuSolver : GpuRun {
     vkCheck(vkCreatePipelineLayout(g.dev, &lc, nullptr, &pl), "Vulkan");
     struct { const unsigned char* p; size_t n; } code[NPIPE] = {{spv_fwd, sizeof spv_fwd}, {spv_own, sizeof spv_own}, {spv_opp, sizeof spv_opp}, {spv_chance, sizeof spv_chance},
       {spv_fold, sizeof spv_fold}, {spv_allin, sizeof spv_allin}, {spv_show, sizeof spv_show},
-      {spv_avg, sizeof spv_avg}, {spv_best, sizeof spv_best}};
+      {spv_avg, sizeof spv_avg}, {spv_best, sizeof spv_best}, {spv_mean, sizeof spv_mean}};
     uint32_t sc[2] = {(stride + 127) / 128 * 128, WG};   // gerundet: so passen die übersetzten Programme für viele Spots
     VkSpecializationMapEntry me[2] = {{0, 0, 4}, {1, 4, 4}}; VkSpecializationInfo si{2, me, 8, sc};
     for (int k = 0; k < NPIPE; k++) {
@@ -373,7 +373,7 @@ struct GpuSolver : GpuRun {
     vkCmdBindDescriptorSets(b, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &c.set[t], 0, nullptr);
     for (auto& x : v) {
       if (x.barrier) barrier();
-      vkCmdBindPipeline(b, VK_PIPELINE_BIND_POINT_COMPUTE, pipe[br && x.pipe == FWD ? AVG : br && x.pipe == OWN ? BEST : x.pipe]);
+      vkCmdBindPipeline(b, VK_PIPELINE_BIND_POINT_COMPUTE, pipe[x.pipe == OWN ? own : x.pipe == FWD && own != OWN ? AVG : x.pipe]);
       const uint32_t lim = g.lim.maxComputeWorkGroupCount[0];
       for (uint32_t o = 0; o < x.count; o += lim) {
         p.first = x.first + o; vkCmdPushConstants(b, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof p, &p);
@@ -397,24 +397,29 @@ struct GpuSolver : GpuRun {
     passes(ch[0].up[t], ch[0], t); unit();
   }
   void iterate(int k) override {
-    last = std::chrono::steady_clock::now(); br = false;
+    last = std::chrono::steady_clock::now(); own = OWN;
     static int fail = getenv("CC_GPU_FAIL") ? atoi(getenv("CC_GPU_FAIL")) : 0;   // nur für Tests: n-ter Aufruf schlägt fehl
     if (fail > 0 && --fail == 0) throw std::runtime_error("Testfehler");
     while (k-- > 0 && !s.stop) { s.t_++; for (int t = 0; t < 2; t++) sweep(t); }
     finish();
   }
   double exploitability() override {
-    double pairW = 0, v[2] = {0, 0};
+    double pairW = 0;
     for (auto& a : s.h_[0]) for (auto& b : s.h_[1]) if (a.c1 != b.c1 && a.c1 != b.c2 && a.c2 != b.c1 && a.c2 != b.c2) pairW += double(a.w) * b.w;
     if (pairW <= 0) return 0;
-    last = std::chrono::steady_clock::now(); br = true;
-    for (int t = 0; t < 2; t++) {
-      sweep(t); finish(); copy(bVal.b, 0, stage.b, 0, size_t(n[t]) * 4);
-      const float* o = static_cast<const float*>(stage.p); for (int i = 0; i < n[t]; i++) v[t] += double(s.h_[t][i].w) * o[i];
-    }
-    br = false;
-    double own = s.pot0_; if (s.hasUtil()) { download(); own = s.profileValue(0) + s.profileValue(1); }   // ICM: eigene Werte auf dem Prozessor
-    return (v[0] / pairW + v[1] / pairW - own) / 2 / s.pot0_ * 100;
+    last = std::chrono::steady_clock::now();
+    // Summe der Werte beider Spieler: mit bester Antwort (BEST) oder mit der eigenen Durchschnittsstrategie (MEAN)
+    auto total = [&](int pass) {
+      double v = 0; own = pass;
+      for (int t = 0; t < 2; t++) {
+        sweep(t); finish(); copy(bVal.b, 0, stage.b, 0, size_t(n[t]) * 4);
+        const float* o = static_cast<const float*>(stage.p); for (int i = 0; i < n[t]; i++) v += double(s.h_[t][i].w) * o[i];
+      }
+      own = OWN;
+      return v / pairW;
+    };
+    const double best = total(BEST);
+    return (best - (s.hasUtil() ? total(MEAN) : s.pot0_)) / 2 / s.pot0_ * 100;   // ohne ICM ist die Summe immer der Pot
   }
   // Regrets und Strategiesummen: vom Solver auf die Karte (neu oder nach einer Pause) und zurück
   void upload() {

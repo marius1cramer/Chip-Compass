@@ -1,0 +1,19 @@
+﻿Chip Compass: Preflop mit allen Spielern rechnen (Preflop-Rechner 3)
+
+1. Netzteil anschließen, Deckel offen lassen.
+2. Doppelklick auf „Preflop rechnen.bat“. Das Fenster zeigt, wie weit die Rechnung ist.
+3. Wenn „Durchgang 1 ist fertig“ da steht, Claude im Projekt Bescheid sagen. Dateien schicken musst du nicht.
+
+Was gerechnet wird: Cash, 9 Spieler, ohne Rake, Stacks von 15 bis 200 bb. Alle Spieler hinter dir können callen, raisen und
+wieder raisen, bis zu 5 Spieler sehen den Flop. Kleinere Tische (6-max und so weiter) stecken als hintere Positionen mit drin.
+
+Dauer, aus Messungen hochgerechnet: je Stack etwa 45 bis 60 Minuten, Durchgang 1 (15 Stacks und eine Kontrolle) etwa 12 bis 16 Stunden.
+Durchgang 2 macht alles genauer und dauert noch einmal etwa 24 bis 30 Stunden. Er ist nicht zwingend nötig.
+Die wichtigsten Stacks kommen zuerst: 100, 30, 20, 150, 50, 25, 40, 15 bb.
+
+Anhalten: Taste S, bis zu eine Minute warten. Beim nächsten Start geht es an derselben Stelle weiter. Gespeichert wird auch alle 10 Minuten.
+Gebraucht werden bis zu 6 GB freier Arbeitsspeicher und 45 GB Platz auf der Festplatte.
+Die App Chip Compass und ihre Datenbank werden dabei nicht verändert. Am besten keine Flops in der App rechnen lassen, das bremst beides.
+Der Ordner „3-Bet-Charts“ ist überholt und wird nicht mehr gebraucht.
+
+Vereinfacht: feste Einsatzgrößen, kein Limp, ab dem Flop werden ähnliche Hände und bei mehreren Spielern ähnliche Positionen zusammengefasst.

@@ -1,4 +1,4 @@
-# Version 120: Je-Street-Tabelle im Drill (Handy) und in der Statistik, WTSD/W$SD aus zu Ende gespielten Drill-Händen, Texte entfernt
+# Version 120: Je-Street-Tabelle im Drill (Handy) und in der Statistik (dort seit 147 der Reiter „Streets“), WTSD/W$SD aus zu Ende gespielten Drill-Händen, Texte entfernt
 import cc
 import asyncio, random, time
 from playwright.async_api import async_playwright
@@ -22,13 +22,13 @@ async def main():
                 await (pick[0] if pick and random.random()<0.85 else random.choice(bs)).click()
             await pg.wait_for_timeout(250)
         rows=await pg.evaluate("LOG.filter(r=>r.s==='h'&&r.m==='d').map(r=>[r.sf,r.sd,r.net])")
-        S=await pg.evaluate("(()=>{const S=hudFromLog('d'); return [S.wt,S.wsd]})()")
+        S=await pg.evaluate("(()=>{const S=stHud(LOG.map(stAusLog).filter(x=>x&&x.m==='d')); return [S.wt,S.wsd]})()")
         print('Drill-Hände',hands,'Log',rows,'WTSD/W$SD',S)
         await pg.goto(U+'#statistik'); await pg.wait_for_timeout(800)
-        await pg.evaluate("SV.tab='hud'; SV.hsrc='d'; renderStats()")
+        await pg.evaluate("Object.assign(SV,{start:1,o:'t',ev:'chip',m:['d'],tab:'street'}); renderStats()")
         await pg.wait_for_timeout(300)
         txt=await pg.inner_text('#v-statistik')
-        hasTab='Je Street' in txt and 'Trefferquote' in txt
+        hasTab='Showdown' in txt and 'Fold gegen C-Bet' in txt
         gone=('C-Bet-Spots' not in txt) and ('ab dieser Version' not in txt) and ('WTSD und W$SD zählen nur' not in txt)
         print('Statistik: Tabelle',hasTab,'Texte weg',gone,'WTSD sichtbar','WTSD' in txt)
         await pg.screenshot(path=cc.out('stat.png'),full_page=False)

@@ -9,7 +9,7 @@ function locUI(mode) {
       mode === 'd' && L.real ? 'Preflop realistisch' : null,
       mode === 's' && L.flop ? 'ab dem Flop' : null,
       L.rand ? 'zufällige Stacks' : L.stack + ' bb',
-      L.close && !(mode === 'd' && L.real) && !(mode === 's' && L.flop) ? 'nur knappe Hände' : null,
+      (mode === 'd' && L.real) || (mode === 's' && L.flop) ? null : L.all ? 'alle Hände zufällig' : L.close ? 'nur knappe Hände' : null,
       mode === 'd' && L.full ? (L.blind !== false ? 'zu Ende spielen, Bewertung am Ende' : 'zu Ende spielen') : null
     ]
       .filter(Boolean)
@@ -20,19 +20,18 @@ function locUI(mode) {
       : '') +
     (mode === 's' && L.flop
       ? ''
-      : `<label class="chk"><input type="checkbox" data-k="close"${L.close ? ' checked' : ''}> Nur knappe Preflop-Hände ${mode === 's' ? 'austeilen' : 'abfragen'}</label>`) +
+      : (mode === 'd' && L.real
+          ? ''
+          : `<label class="chk"><input type="checkbox" data-k="all"${L.all ? ' checked' : ''}> ${ALLE_TXT}</label>`) +
+        (L.all && !(mode === 'd' && L.real) ? '' : `<label class="chk"><input type="checkbox" data-k="close"${L.close ? ' checked' : ''}> Nur knappe Preflop-Hände ${mode === 's' ? 'austeilen' : 'abfragen'}</label>`)) +
     (mode === 'd'
       ? `<label class="chk"><input type="checkbox" data-k="auto"${L.auto !== false ? ' checked' : ''}> Nach der Bewertung automatisch weiter (nach 5 Sekunden)</label><label class="chk"><input type="checkbox" data-k="full"${L.full ? ' checked' : ''}> Hand nach der Entscheidung zu Ende spielen</label>${L.full ? `<label class="chk sub"><input type="checkbox" data-k="blind"${L.blind !== false ? ' checked' : ''}> Bewertung und Lösung erst am Ende der Hand zeigen (damit sie deine Entscheidungen an Turn und River nicht beeinflussen)</label>` : ''}<label class="chk"><input type="checkbox" data-k="pop"${L.pop ? ' checked' : ''}> GTO + Population-Exploits: Gegner spielen wie die typische Spielerpopulation (3-Bets und große River-Bets fast nur Value, zu viele Folds gegen 3-Bets, Steals und am Turn); bewertet wird die beste Antwort darauf</label><label class="chk"><input type="checkbox" data-k="real"${L.real ? ' checked' : ''}> Preflop realistisch: alle Hände so oft wie am Tisch, auch klare Folds; Open-Raise, 3-Bet und 4-Bet so oft wie in echten Händen (Spot-Arten und „nur knappe Hände“ gelten dann nicht)</label>`
       : '') +
     `<label class="chk"><input type="checkbox" data-k="rand"${L.rand ? ' checked' : ''}> Zufällige Stack-Größe für jeden Spieler</label>` +
     (L.rand
-      ? `<p class="rng">Mein eigener Stack</p><div class="chips" style="margin:8px 0 12px">${[
-          ['s', 'Short (3–20 bb)'],
-          ['m', 'Mid (20–50 bb)'],
-          ['b', 'Big (50–100 bb)']
-        ]
-          .map(x => `<button class="chip" data-h="${x[0]}" aria-pressed="${L.hs.includes(x[0])}">${x[1]}</button>`)
-          .join('')}</div>`
+      ? `<p class="rng">Mein eigener Stack (mehrere Bereiche möglich)</p><div class="chips" style="margin:8px 0 12px">${HSB.map(
+          x => `<button class="chip" data-h="${x[0]}" aria-pressed="${L.hs.includes(x[0])}">${x[1]}–${x[2]} bb</button>`
+        ).join('')}</div>`
       : `<div class="row" style="margin-bottom:12px"><label for="${mode}-stk">Stack-Größe für alle Spieler</label><select id="${mode}-stk" data-k="stack">${STACKS.map(x => `<option value="${x}"${x === L.stack ? ' selected' : ''}>${x} bb</option>`).join('')}</select></div>`);
 }
 for (const mode of ['s', 'd']) {
@@ -101,6 +100,7 @@ const ovlArea = (id, o) => {
   const ov = $('#' + id);
   if (!ov) return;
   ov.hidden = !o;
+  if (o && id === 't-set') turUI();
   document.querySelectorAll(`[data-ovl="${id}"]`).forEach(b => b.setAttribute('aria-expanded', o));
   if (o) ov.querySelector('[data-close]').focus();
   else {
@@ -111,6 +111,8 @@ const ovlArea = (id, o) => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ovl]');
   if (b) {
+    const alt = b.closest('.ovl.area');
+    if (alt) ovlArea(alt.id, false);
     ovlArea(b.dataset.ovl, true);
     return;
   }
@@ -119,13 +121,14 @@ document.addEventListener('click', e => {
     ovlArea(c.closest('.ovl').id, false);
     return;
   }
-  if (e.target.classList && e.target.classList.contains('area')) ovlArea(e.target.id, false);
+  /* Klick neben das Fenster schließt es; „Eigenes Turnier“ nicht, dort wird viel getippt */
+  if (e.target.classList && e.target.classList.contains('area') && e.target.id !== 't-set') ovlArea(e.target.id, false);
 });
 /* Offenes Fenster: Tab bleibt darin */
 document.addEventListener('keydown', e => {
   const o = e.key === 'Tab' && document.querySelector('.ovl:not([hidden])');
   if (!o) return;
-  const f = [...o.querySelectorAll('button, select, input, summary, a[href]')].filter(
+  const f = [...o.querySelectorAll('button, select, input, textarea, summary, a[href]')].filter(
       x => x.checkVisibility() && !x.disabled && !(x.closest('details:not([open])') && x.tagName !== 'SUMMARY')
     ),
     to = e.shiftKey ? f[f.length - 1] : f[0],
@@ -325,6 +328,7 @@ function applySet() {
     '<option value="-1">Zufällig</option>' + POS.map((n, i) => `<option value="${i}">${n}</option>`).join('');
   $('#d-pos').innerHTML =
     '<option value="-1">Alle</option>' + POS.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  $('#d-vpos').innerHTML = $('#d-pos').innerHTML;
   dselLoad();
   C.hero = N - 3;
   C.vill = -1;
@@ -377,6 +381,7 @@ $('#set-n').onclick = e => {
 route();
 stats();
 applySet();
+trLeiste();
 if (window.ptNative) {
   $('#set-quitbox').hidden = !!window.PTAndroid; /* in der Android-App beendet das System die App */
   setInterval(() => {
@@ -403,10 +408,11 @@ for (const id of ['#d-types', '#d-pot', '#d-tex', '#d-streets'])
       dselSave();
     }, 0)
   );
-$('#d-pos').addEventListener('change', () => {
-  drillSelSum();
-  dselSave();
-});
+for (const id of ['#d-pos', '#d-vpos'])
+  $(id).addEventListener('change', () => {
+    drillSelSum();
+    dselSave();
+  });
 try {
   const wide = window.matchMedia('(min-width: 1000px)'),
     homes = [];
@@ -433,5 +439,40 @@ try {
   wide.addEventListener('change', place);
   SPALTEN3.addEventListener('change', place);
 } catch (e) {}
+/* Knöpfe „… einstellen“ im Kopf (ab 1000 px): immer gleich groß. Statt der Auswahl als Text zeigen sie, welche Streets an sind;
+   der ganze Text steht im Hinweis beim Darüberfahren. Auf dem Handy bleibt der Text (.gsum) sichtbar */
+const KNOPF_ST = [
+  ['pre', 'Preflop'],
+  ['0', 'Flop'],
+  ['1', 'Turn'],
+  ['2', 'River']
+];
+function knopfBild(m) {
+  const b = $(`.gearbar[data-ovl=${m}-set]`),
+    an =
+      m === 'p'
+        ? KNOPF_ST.map(x => x[0]).filter(x => x !== 'pre' || !SET.L.s.flop)
+        : icmOn()
+          ? ICMS().st
+          : [...document.querySelectorAll('#d-streets [aria-pressed="true"]')].map(x => x.dataset.s);
+  let v = b.querySelector('.gvis');
+  if (!v) {
+    b.insertAdjacentHTML('beforeend', '<span class="gvis" aria-hidden="true"></span>');
+    v = b.querySelector('.gvis');
+  }
+  v.innerHTML = KNOPF_ST.map(([k, n]) => `<i${an.includes(k) ? ' class="an"' : ''}>${n}</i>`).join('');
+  b.title = [...b.querySelectorAll('.gsum > span')]
+    .map(x => x.textContent.trim())
+    .filter(Boolean)
+    .join('\n');
+}
 drillUI();
 drillSelSum();
+for (const m of ['d', 'p']) {
+  knopfBild(m);
+  new MutationObserver(() => knopfBild(m)).observe($(`.gearbar[data-ovl=${m}-set] .gsum`), {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+}

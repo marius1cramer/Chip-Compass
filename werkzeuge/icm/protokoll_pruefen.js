@@ -155,23 +155,25 @@ P.haende.forEach((r, nr) => {
   ok('Karten eindeutig', new Set(used).size === used.length && used.every(c => c >= 0 && c < 52), nr, used.join());
   for (const x of r.dec) {
     if (x.s === 'Preflop') {
+      if (!X.val[x.key]) continue; /* nur mit ergänzten Aktionen erreichbar */
       const bb = E.icmBB(X.tr, h),
         u = X.val[x.key],
-        s = X.S[x.key];
+        s = X.S[x.key],
+        da = j => j < s.length; /* ergänzte Aktionen (ab Version 149) stehen nicht in der Lösung und werden nicht nachgerechnet */
       ok('ICM-Wert von 1 bb', near(x.bb / bb, 1, 1e-3), nr, `${x.bb} statt ${bb}`);
       ok(
         'Preflop-Lösung',
-        x.f.every((y, j) => near(y, s[j][x.cls], 1e-3)),
+        x.f.every((y, j) => !da(j) || near(y, s[j][x.cls], 1e-3)),
         nr,
         x.key + ' ' + x.f.join('/')
       );
       ok(
         'Preflop-EV',
-        x.ev.every((y, j) => near(y, (u[j][x.cls] - u[0][x.cls]) / bb, 2e-3)),
+        x.ev.every((y, j) => !da(j) || near(y, (u[j][x.cls] - u[0][x.cls]) / bb, 2e-3)),
         nr,
         `${x.key} ${x.ev.join('/')}`
       );
-      const ev = x.opts.map(o => x.ev[x.acts.indexOf(o)]),
+      const ev = x.opts.filter(o => da(x.acts.indexOf(o))).map(o => x.ev[x.acts.indexOf(o)]),
         c = x.acts.indexOf(x.ch),
         raw = Math.max(0, Math.max(...ev) - x.ev[c]),
         ls = x.f[c] >= 0.05 && raw <= 0.1 ? 0 : raw;

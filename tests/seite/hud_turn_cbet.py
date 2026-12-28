@@ -1,4 +1,4 @@
-"""Version 114: Turn-C-Bet nach dem Aggressor der Vor-Street; Hinweis, wie viele Turn-Entscheidungen in die C-Bet-Werte eingehen."""
+"""Version 114: Turn-C-Bet nach dem Aggressor der Vor-Street."""
 import cc
 import asyncio, sys
 from playwright.async_api import async_playwright
@@ -14,8 +14,8 @@ async def main():
           add({s:1,ag:0,la:0,fb:1,a:'Fold'});      // gegen Turn-C-Bet
           add({s:1,ag:0,la:-1,fb:1,a:'Call'});     // gegen Bet nach gechecktem Flop: zählt nicht
           add({s:1,ag:1,fb:0,a:'Check'});          // alter Eintrag ohne la: wie bisher (Preflop-Aggressor)
-          const S=hudFromLog('s'); const h=hudRender(S,'Test');
+          const S=stHud(LOG.map(stAusLog));
           LOG.length=0; keep.forEach(x=>LOG.push(x));
-          return {cb:S.cb[2],fcb:S.fcb[2],dec:S.dec[2],txt:(h.match(/<p class="hudn">[^<]*Turn[^<]*/)||[''])[0].replace('<p class="hudn">','')};}""")
-        print(r); print('Fehler',errs); await b.close()
+          return {cb:S.str[2].cb.alle,fcb:S.str[2].fcb.alle};}""")
+        print(r,errs); assert (r['cb']['n'],r['cb']['o'],r['fcb']['n'],r['fcb']['o'])==(1,2,1,1) and not errs; await b.close()
 asyncio.run(main())

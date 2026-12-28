@@ -80,12 +80,9 @@ function fzOptions(S) {
     } else {
       add('fold', 'Fold', {a: 'fold'});
       if (S.nRaise === 0) {
-        add(
-          'call',
-          p === S.N - 2 && S.limpers === 0 ? 'Komplettieren' : S.limpers ? 'Mitlimpen' : 'Limp',
-          {a: 'call'},
-          'Call ' + fzBB(Math.min(toCall, s.stack))
-        );
+        /* als Erster kein Limp, außer im Small Blind; hinter Limpern bleibt der Call */
+        if (S.limpers || p === S.N - 2)
+          add('call', S.limpers ? 'Mitlimpen' : 'Komplettieren', {a: 'call'}, 'Call ' + fzBB(Math.min(toCall, s.stack)));
         add('raise', S.limpers ? 'Iso-Raise' : 'Raise', {
           a: 'raise',
           to: S.limpers ? 4 + S.limpers : p === S.N - 2 ? 3 : 2.5
@@ -256,12 +253,10 @@ async function fzHand() {
   const my = ++FZ.id;
   const L = SET.L.s,
     FS = SET.fz || (SET.fz = {fish: 0.5, pos: -1});
-  const stk = POS.map(() => (L.rand ? STACKS_R.filter(x => x >= 20)[rnd(5)] : L.stack));
+  const heroS = L.rand ? heroStack(L) : L.stack,
+    stk = POS.map(() => (L.rand ? oppStack(heroS, 30) : L.stack));
   const hero = FS.pos >= 0 && FS.pos < N ? FS.pos : rnd(N);
-  if (L.rand) {
-    const c = heroStack(L);
-    stk[hero] = Math.max(10, c);
-  }
+  if (L.rand) stk[hero] = Math.max(10, heroS);
   const others = [...Array(N).keys()].filter(p => p !== hero);
   for (let i = others.length - 1; i > 0; i--) {
     const j = rnd(i + 1);

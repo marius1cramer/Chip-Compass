@@ -13,7 +13,7 @@ const saveER = () => {
 /* Eine zu Ende gespielte Hand zählen (Spielen und Drill „zu Ende spielen“): Hände, Bilanz, bb/100, Ergebnis je Position, Datenbank */
 /* fertige Hand in den Verlauf (s:'h'): Grundlage für Hände, Bilanz und bb/100 in der Statistik, gefiltert nach Quelle */
 function logHandRow(m, pos, stack, net, x) {
-  pushLog(Object.assign({s: 'h', m, p: pos, n: N, k: grp(stack || 0), net: Math.round(net * 100) / 100}, x || {}));
+  pushLog(Object.assign({s: 'h', m, p: pos, n: N, k: grp(stack || 0), e: r1(stack || 0), i: HAND.i, net: Math.round(net * 100) / 100}, x || {}));
 }
 function countHand(pos, hn, stack, net, mode, x) {
   if ((mode || 's') !== 'd') hbOf('p').h++;
@@ -22,7 +22,7 @@ function countHand(pos, hn, stack, net, mode, x) {
   save();
   stats();
   logHand(pos, net);
-  logHandRow(mode || 's', pos, stack, net, x);
+  logHandRow(mode || 's', pos, stack, net, Object.assign({h: hn}, x));
   if (window.ptLog) ptLog('hand', {position: pos, hand: hn, players: N, stack, net_bb: net});
 }
 function logHand(pos, net) {
@@ -39,10 +39,59 @@ const DIRS = ['tight', 'loose', 'passiv', 'aggro'],
   LOGMAX = 8000;
 let LOG = [],
   logTimer = 0;
+/* Version 147: Nichts wird mehr gelöscht. Sind es über LOGMAX Einträge, wandern die ältesten als Block nach „pokertrainer-log-a1“, „-a2“ …
+   LOG enthält immer alles; LARC.n Einträge am Anfang stehen in den Blöcken. Am PC liegen die Blöcke nur in der Datenbank (pc-start.js). */
+const LARC = {n: 0, k: 0, key: k => 'pokertrainer-log-a' + k},
+  archGet = k => (window.ptArchiv ? window.ptArchiv[LARC.key(k)] : localStorage.getItem(LARC.key(k)));
 try {
-  const l = JSON.parse(localStorage.getItem('pokertrainer-log'));
-  if (Array.isArray(l)) LOG = l;
+  for (let k = 1; ; k++) {
+    const t = archGet(k);
+    if (!t) break;
+    LARC.k = k;
+    const a = JSON.parse(t);
+    if (Array.isArray(a)) for (const r of a) LOG.push(r);
+  }
 } catch (e) {}
+LARC.n = LOG.length;
+try {
+  let l = JSON.parse(localStorage.getItem('pokertrainer-log'));
+  if (Array.isArray(l)) {
+    /* Abbruch zwischen „Block geschrieben“ und „Rest gekürzt“: der letzte Block steht dann doppelt da */
+    const z = LARC.k ? JSON.parse(archGet(LARC.k)) : [];
+    if (z.length && l.length >= z.length && JSON.stringify(l[0]) === JSON.stringify(z[0])) l = l.slice(z.length);
+    for (const r of l) LOG.push(r);
+  }
+} catch (e) {}
+function logArchiv() {
+  if (LARC.n > LOG.length) LARC.n = 0;
+  while (LOG.length - LARC.n > LOGMAX) {
+    const teil = LOG.slice(LARC.n, LARC.n + LOGMAX / 2);
+    try {
+      localStorage.setItem(LARC.key(LARC.k + 1), JSON.stringify(teil));
+    } catch (e) {
+      /* Speicher im Browser voll (nur ohne PC-Programm möglich): dann fallen wie früher die ältesten weg */
+      LOG.splice(LARC.n, teil.length);
+      continue;
+    }
+    LARC.k++;
+    LARC.n += teil.length;
+  }
+}
+function logLeeren() {
+  for (let k = 1; k <= LARC.k; k++)
+    try {
+      localStorage.setItem(LARC.key(k), '[]');
+    } catch (e) {}
+  hvLeeren();
+  LARC.n = 0;
+  LOG = [];
+  saveLOG(true);
+}
+/* Eine Kennung je Hand (i) verbindet Preflop, Flop, Turn, River und Ergebnis derselben Hand */
+let HAND = {i: ''},
+  handZ = 0;
+const neueHand = () => (HAND = {i: Date.now().toString(36) + (handZ++ % 1296).toString(36)});
+const r1 = x => Math.round(x * 10) / 10;
 /* bb pro 100 Hände: Hände und Verluste immer aus demselben Zeitraum (ST.hb[m] = {h Hände/Spots, n/l Entscheidungen/Verlust je Street}).
    Beim ersten Start ab Version 100 werden Spielen und Freies Spiel aus dem Verlauf übernommen, der Drill beginnt bei 0. */
 function hbNew(m) {
@@ -116,7 +165,7 @@ function saveLOG(now) {
   clearTimeout(logTimer);
   const w = () => {
     try {
-      localStorage.setItem('pokertrainer-log', JSON.stringify(LOG));
+      localStorage.setItem('pokertrainer-log', JSON.stringify(LARC.n ? LOG.slice(LARC.n) : LOG));
     } catch (e) {}
   };
   if (now) w();
@@ -140,6 +189,21 @@ function texOf(board) {
     paired ? 'pair' : conn ? 'conn' : 'dry'
   ];
 }
+const r2 = x => Math.round(x * 100) / 100;
+/* Zusatz für Entscheidungen ab dem Flop (Version 147): Hand, Position, Stack, Lösung [Bet/Raise, Call/Check] und Herkunft */
+const postPlus = (hero, pos, eff, opts, res, x) =>
+  Object.assign(
+    {h: clsName(cls(hero)), p: pos, e: r1(eff), i: HAND.i},
+    res && res.freq
+      ? {
+          g: ['bet raise allin', 'check call'].map(k =>
+            r2(opts.reduce((s, o, j) => s + (k.includes(o.a) ? (res.freqG || res.freq)[j] : 0), 0))
+          ),
+          gs: res.pop ? 'X' : 'B'
+        }
+      : {},
+    x || {}
+  );
 const actBucket = (o, pot) =>
   o.a === 'bet'
     ? o.amt / pot <= 0.5
@@ -157,12 +221,27 @@ const actBucket = (o, pot) =>
 function pushLog(r) {
   if (r.ts === undefined) r.ts = Date.now();
   LOG.push(r);
-  if (LOG.length > LOGMAX) LOG.splice(0, LOG.length - LOGMAX);
+  if (r.s !== 'h') hvBewertung(r);
+  logArchiv();
+  const tr = typeof trainLaeuft === 'function' && trainLaeuft(r);
+  if (tr) r.tr = tr;
   saveLOG();
 }
-function logPre(type, pos, idx, act, q, fr, close, stack, mode, loss) {
+/* zuf: Hand wurde ohne Auswahl ausgeteilt (z:1), nur solche Hände zeigen echte Tendenzen wie VPIP.
+   Ab Version 147 zusätzlich: e effektiver Stack genau, i Hand, g [Raise-, Call-Anteil der Lösung], gs Herkunft der Lösung
+   (B berechnet, N Näherung, X Exploit gegen die Population); x: v Gegner, li gegen einen Limp, u Preisgeld in Buy-ins je bb, sc Turnier-Situation, pop */
+function logPre(type, pos, idx, act, q, fr, close, stack, mode, loss, zuf, x) {
+  const e0 = stack === undefined ? SET.stack : stack,
+    icm = mode === 't' || mode === 'i',
+    plus = {e: r1(e0), i: HAND.i, g: [r2(fr.raise), r2(fr.call)], gs: x && x.pop ? 'X' : icm || e0 < PF ? 'B' : 'N'};
+  if (x) {
+    if (x.v) plus.v = x.v;
+    if (x.li) plus.li = 1;
+    if (x.u) plus.u = x.u;
+    if (x.sc) plus.sc = x.sc;
+  }
   const best = fr.raise >= fr.call && fr.raise >= fr.fold ? 'raise' : fr.call >= fr.fold ? 'call' : 'fold';
-  const am = act === 'limp' ? 'call' : act === 'allin' || act === 'raise3' ? 'raise' : act;
+  const am = act === 'limp' ? 'call' : act === 'allin' || act === 'raise3' || act === 'raise2' || act === 'raise5' ? 'raise' : act;
   const d =
     am === best && act === am
       ? -1
@@ -183,7 +262,9 @@ function logPre(type, pos, idx, act, q, fr, close, stack, mode, loss) {
         a: act,
         b: best
       },
-      loss != null ? {l: Math.round(loss * 100) / 100} : {}
+      loss != null ? {l: Math.round(loss * 100) / 100} : {},
+      zuf ? {z: 1} : {},
+      plus
     )
   );
   if (window.ptLog)
@@ -222,3 +303,5 @@ const DIR_L = {
   aggro: 'Raise statt Call'
 };
 const POS_ALL = ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+/* Spielergruppe für die Tabelle „Je Street“ in Spielen und Drill */
+const szOf = n => (!n ? '' : n >= 9 ? '9' : n >= 6 ? '8' : n >= 3 ? '5' : '2');

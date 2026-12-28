@@ -28,6 +28,7 @@ function icmFlopSetup(X, T, lg, {h, v, eff, stk, inv}) {
     xv = stk[v] - eff,
     icm = [icmUtil(X, rs, h, v, xh, xv, tot), icmUtil(X, rs, v, h, xv, xh, tot)];
   T.icmU = {
+    sc: X.id,
     u: icm[0],
     tot,
     s: me => me.stack - xh,
@@ -60,14 +61,13 @@ function icmFlopRate(X, z) {
     });
   return r;
 }
-function icmDeal() {
-  const I = ICMS(),
-    mul = icmMul;
+function icmDeal(I = ICMS()) {
+  const mul = icmMul;
   let X = null,
     pairs = [];
   for (let t = 0; t < 12000; t++) {
     if (t % 300 === 0) {
-      const id = icmPick(n => icmPairs(I, n, 'post').length);
+      const id = icmPick(n => icmPairs(I, n, 'post').length, I);
       if (!id) return null;
       X = icmLoad(id);
       pairs = icmPairs(I, X.n, 'post').filter(z => I.hs.includes(icmRole(X, z[0])));
@@ -168,12 +168,14 @@ function icmDeal() {
       vR: Array.from(h === o ? kR : oR),
       agg: agg < 0 ? 'none' : agg === h ? 'hero' : 'vill',
       pt,
+      lp: limp,
       seq
     };
   }
   return null;
 }
-async function icmDrillPost(my, street, D, seed, dry) {
+/* x: Turnier-Flops {alle: Lösung für alle Hände, probe: nur bis zur Entscheidung, meta: bekommt Anfrage und Rechnung} */
+async function icmDrillPost(my, street, D, seed, dry, x = {}) {
   const X = icmLoad(D.id),
     {n} = X,
     {h, v, d, hands, to, eff} = D,
@@ -182,7 +184,9 @@ async function icmDrillPost(my, street, D, seed, dry) {
     stk = st.map((s, p) => (p === n - 1 ? s - 1 : s)),
     blind = p => (p === n - 2 ? 0.5 : p === n - 1 ? 1 : 0),
     inv = st.map((_, p) => (p === h || p === v ? to : blind(p))),
-    hero = hands[h];
+    hero = hands[h],
+    full = !dry && !!ICMS().full,
+    env = full ? drillEnv(my) : null;
   const T = atN(n, () => newTable(h, stk)),
     rk = st.map((_, p) => X.rank(p));
   T.icm = icmHead(X, h);
@@ -243,8 +247,16 @@ async function icmDrillPost(my, street, D, seed, dry) {
       stk,
       n,
       mode: 'i',
-      drill: {street, full: false},
-      finish: async () => 'abort',
+      ...x,
+      drill: {street, full},
+      /* „Hand zu Ende spielen“: Turn und River rechnet der Solver, während du spielst */
+      finish: async (net0, msg, reveal) => {
+        if (!full) return 'abort';
+        if (reveal) T.seats[reveal.p].cards = reveal.h;
+        draw();
+        Dv.info.textContent = `${msg} Ergebnis: ${signed(Math.round((net0 - (h === n - 1 ? 1 : 0)) * 100) / 100)} bb.`;
+        return env.end();
+      },
       onDecision: () => {
         Math.random = RANDOM0;
       }
@@ -296,6 +308,7 @@ const ICMP_Q = {q: [], key: '', busy: false},
       SET.skipEq
     ]);
 async function icmPrefill() {
+  if (kzAn()) return kzFuellen();
   if (!window.ptNative || !SET.solver || !icmOn() || !ICMS().st.some(x => x !== 'pre')) return;
   const Q = ICMP_Q,
     key = icmPKey();
@@ -307,7 +320,7 @@ async function icmPrefill() {
   Q.busy = true;
   try {
     for (let g = 0; g < 60 && Q.q.length < ICMP_N && icmOn() && SET.solver && Q.key === icmPKey(); g++) {
-      const s = ICMS().st.filter(x => x !== 'pre');
+      const s = ICMS().st.filter(x => x !== 'pre' && !(x === '0' && icmFlopGenug()));
       if (!s.length) break;
       const k = Q.key,
         D = icmDeal(),
@@ -315,7 +328,7 @@ async function icmPrefill() {
         seed = (RANDOM0() * 2147483647) | 0;
       if (!D) break;
       const r = await icmDrillPost(null, street, D, seed, true);
-      if (r === 'prefetch' && Q.key === k && k === icmPKey()) Q.q.push({street, D, seed});
+      if (r === 'prefetch' && ICMD.sc[D.id] && Q.key === k && k === icmPKey()) Q.q.push({street, D, seed});
       await new Promise(z => setTimeout(z, 0));
     }
   } catch (e) {
@@ -341,9 +354,14 @@ async function icmDrillNextPost(my, sPick) {
   Dv.table.innerHTML = '';
   Dv.info.textContent = 'Nächster Spot wird vorbereitet …';
   Dv.acts.innerHTML = '';
+  if (sPick === '0') {
+    const r = await icmFlopDrill(my);
+    if (r !== 'leer') return r;
+  }
   for (let t = 0; t < 80; t++) {
-    const Q = ICMP_Q,
-      i = Q.key === icmPKey() ? Q.q.findIndex(z => String(z.street) === sPick) : -1,
+    const Q = ICMP_Q;
+    Q.q = Q.q.filter(z => ICMD.sc[z.D.id]); /* eigenes Turnier geändert: Spots an alten Tischen verfallen */
+    const i = Q.key === icmPKey() ? Q.q.findIndex(z => String(z.street) === sPick) : -1,
       z = i >= 0 ? Q.q.splice(i, 1)[0] : {street: +sPick, D: icmDeal(), seed: (RANDOM0() * 2147483647) | 0};
     if (!z.D) break;
     const r = await icmDrillPost(my, z.street, z.D, z.seed, false);
@@ -354,26 +372,28 @@ async function icmDrillNextPost(my, sPick) {
   }
   icmDrillNone('Streets');
 }
-/* Spot nach (gedämpfter) Häufigkeit ziehen */
-function icmPickWeighted(c) {
+/* Spot nach gedämpfter Häufigkeit ziehen, bei „Alle Hände zufällig“ (all) nach der echten */
+function icmPickWeighted(c, all) {
+  const g = all ? q => q.w : q => Math.sqrt(q.w);
   let z = 0;
-  for (const y of c) z += Math.sqrt(y.w);
+  for (const y of c) z += g(y);
   let y = Math.random() * z;
   for (const q of c) {
-    y -= Math.sqrt(q.w);
+    y -= g(q);
     if (y <= 0) return q;
   }
   return c[c.length - 1];
 }
-/* Hand für den Spot (Klasse 0–168, -1 = keine): nur solche, mit denen du bis hierher gekommen wärst; auf Wunsch nur knappe (kleiner Abstand zur zweitbesten Aktion, solange soft) */
-function icmPickHand(X, S, h, close, soft) {
+/* Hand für den Spot (Klasse 0–168, -1 = keine): nur solche, mit denen du bis hierher gekommen wärst; auf Wunsch nur knappe (kleiner Abstand zur zweitbesten Aktion, solange soft);
+   all: jede Hand so oft wie beim echten Austeilen, auch klare Folds */
+function icmPickHand(X, S, h, close, soft, all) {
   const own =
     S.t === '3bet'
-      ? X.str['A' + S.o][1 + X.tr.opens[S.o].acts.indexOf(S.a)]
+      ? icmEigen(X, S.o, S.a)
       : S.t === '4bet'
         ? X.str['B' + S.key.slice(1)][S.x.acts.indexOf('T')]
         : null;
-  const V = X.val[S.key],
+  const W0 = icmWerte(X, S),
     s = X.str[S.key],
     bb = icmBB(X.tr, h),
     W = new Float64Array(169);
@@ -381,10 +401,10 @@ function icmPickHand(X, S, h, close, soft) {
   for (let i = 0; i < 169; i++) {
     let w = _pc169[i] * (own ? own[i] : 1);
     if (!(w > 0)) continue;
-    const u = V.u.map(v => v[i]).sort((x, y) => y - x),
+    const u = W0.map(v => v[i]).sort((x, y) => y - x),
       mix = Math.max(...s.map(v => v[i]));
-    if (close ? (u[0] - u[1]) / bb > 0.45 && mix > 0.95 && soft : false) continue;
-    if (!close && s[0][i] > 0.99) w *= 0.25;
+    if (close && !all ? (u[0] - u[1]) / bb > 0.45 && mix > 0.95 && soft : false) continue;
+    if (!close && !all && s[0][i] > 0.99) w *= 0.25;
     sum += W[i] = w;
   }
   if (!(sum > 0)) return -1;
@@ -428,9 +448,9 @@ function icmPickSpot() {
       const ts = Object.keys(by);
       if (!ts.length) break;
       const c = by[ts[rnd(ts.length)]];
-      S = icmPickWeighted(c);
+      S = icmPickWeighted(c, L.all);
       h = S.h;
-      idx = icmPickHand(X, S, h, L.close, tr < 8);
+      idx = icmPickHand(X, S, h, L.close, tr < 8, L.all);
       if (idx < 0) continue;
       hand = pickCombo(
         Array.from({length: 169}, (_, i) => (i === idx ? 1 : 0)),
@@ -503,14 +523,23 @@ function icmShowSpot({X, S, h, hand}, vil) {
   return {T, desc, draw};
 }
 /* Mit diesen Händen spielt der Gegner so */
-function icmVillRange({tr, str}, {o, a, x, t, key}) {
+function icmVillRange(X, {o, a, x, t, key}) {
+  const {tr, str} = X;
   const open = str['A' + o][1 + tr.opens[o].acts.indexOf(a)];
   if (t === 'open') return open;
+  if (key[0] === 'W') return X.vier[key.slice(1)].rj;
   if (t === '3bet') return str['B' + key.slice(1)][x.acts.indexOf(key[0])];
   return icmMul(open, str['T' + key.slice(1)][2]);
 }
-async function icmDrillPre(my) {
-  const spot = icmPickSpot();
+/* Angaben für die Statistik: Gegner, Limp-Pot, Preisgeld je bb, Situation */
+const icmPlus = (X, S, h, r) => ({
+  v: S.t === 'rfi' ? '' : TABLES[X.n][h === S.o ? S.k : S.o],
+  li: S.t === 'open' && S.a.a === 'L',
+  u: +r.dbg.bb.toPrecision(5),
+  sc: X.id
+});
+async function icmDrillPre(my, vor) {
+  const spot = vor || icmPickSpot();
   if (!spot) return icmDrillNone('Spots');
   const {X, S, h, idx, hand} = spot,
     {n, d} = X,
@@ -544,12 +573,14 @@ async function icmDrillPre(my) {
   }
   drillG = gWorse(drillG, g);
   markDec('d', g);
-  atN(n, () => logPre(S.t, PS[h], idx, c.a, q, fr, close, nd.eff, 'i', loss));
+  atN(n, () => logPre(S.t, PS[h], idx, c.a, q, fr, close, nd.eff, 'i', loss, SET.L.d.all, icmPlus(X, S, h, {dbg})));
   stAdd('i', 0, g, loss, null);
   save();
   stats();
   Dv.fb.className = 'fb ' + g;
-  Dv.fb.innerHTML = html;
-  Dv.chart.innerHTML = icmSolHTML(nd, idx, PS[h]) + icmOppHTML(X, S, vil);
+  Dv.fb.innerHTML = html + kzNach();
+  const [, titel, text] = html.match(/^<strong>(.*?)<\/strong>([\s\S]*)$/) || [0, QN[q], html];
+  setTimeout(() => trBild(g, titel, text + kzNach()), 0);
+  Dv.chart.innerHTML = icmSolHTML(nd, idx, PS[h], c) + icmOppHTML(X, S, vil);
   return drillNext(my, `${clsName(idx)} am ${PS[h]}, ${c.label}`);
 }

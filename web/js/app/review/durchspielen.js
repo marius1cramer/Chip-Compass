@@ -128,4 +128,3 @@ function rvSim(H) {
   );
   return {P, Nr, hi, start, snaps, decs, pre, net};
 }
-const r1 = x => Math.round(x * 10) / 10;
